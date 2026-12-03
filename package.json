@@ -13,14 +13,11 @@
     "edgeone": "pnpm --filter @sigma/web edgeone",
     "re-i": "find . -path ./.git -prune -o -name node_modules -type d -prune -exec rm -rf '{}' + && pnpm i"
   },
-  "dependencies": {
-    "es-toolkit": "^1.44.0"
-  },
   "devDependencies": {
     "pretty-quick": "^4.2.2",
     "simple-git-hooks": "^2.13.1",
     "tsx": "^4.22.4",
-    "typescript": "7.0.1-rc",
+    "typescript": "7.0.2",
     "vitest": "^4.1.9"
   },
   "simple-git-hooks": {

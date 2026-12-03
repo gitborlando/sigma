@@ -21,8 +21,8 @@ export const LoginDialogComp: FC<{}> = observer(({}) => {
   }
 
   useEffect(() => {
-    if (!open) reset()
-  }, [open])
+    if (!homeState.loginDialogOpened) reset()
+  }, [homeState.loginDialogOpened])
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) reset()
@@ -36,7 +36,7 @@ export const LoginDialogComp: FC<{}> = observer(({}) => {
     setError(null)
 
     await Try(
-      authAPI.signInWithOAuth({ provider: 'google' }),
+      () => authAPI.signInWithOAuth({ provider: 'google' }),
       () => setError(t('google login failed')),
       () => setLoading(false),
     )

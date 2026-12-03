@@ -25,7 +25,7 @@ export class FileAction extends Service {
     const id = crypto.randomUUID()
     const update = Y.encodeStateAsUpdate(yDoc)
 
-    Try(
+    await Try(
       () => this.fileAPI.createFile(id, update),
       Try.throwError,
       () => yDoc.destroy(),

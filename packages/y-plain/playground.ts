@@ -134,7 +134,10 @@ console.log(
   'replace missing shape:',
   plain.replace(['shapes', 'missing'], undefined),
 )
-console.log('store Date:', plain.set(['document', 'updatedAt'] as any, new Date()))
+console.log(
+  'store Date:',
+  plain.set(['document', 'updatedAt'] as any, new Date() as any),
+)
 
 logSection('Final plain mirror')
 console.log(JSON.stringify(plain.getState(), null, 2))

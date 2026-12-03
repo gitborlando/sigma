@@ -10,17 +10,17 @@ export const Icon = forwardRef<ReactSVG, SvgIconProps>(
     beforeInjectionRef.current = beforeInjection
 
     const handleBeforeInjection: ReactSVGProps['beforeInjection'] = useCallback(
-      (svg) => {
+      (svg: SVGSVGElement) => {
         svg.setAttribute('width', 'inherit')
         svg.setAttribute('height', 'inherit')
-        svg.querySelectorAll('[stroke-width]').forEach((el) => {
+        svg.querySelectorAll<SVGElement>('[stroke-width]').forEach((el) => {
           el.setAttribute('stroke-width', `${strokeWidth}`)
         })
-        svg.querySelectorAll('[stroke]').forEach((el) => {
+        svg.querySelectorAll<SVGElement>('[stroke]').forEach((el) => {
           if (el.getAttribute('stroke')?.toLowerCase() === 'none') return
           el.setAttribute('stroke', 'currentColor')
         })
-        svg.querySelectorAll('[fill]').forEach((el) => {
+        svg.querySelectorAll<SVGElement>('[fill]').forEach((el) => {
           if (el.getAttribute('fill')?.toLowerCase() === 'none') return
           el.setAttribute('fill', 'currentColor')
         })

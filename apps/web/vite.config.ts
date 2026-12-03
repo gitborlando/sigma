@@ -1,4 +1,4 @@
-import vitePluginNestedAssets from '../../packages/nested-assets/src'
+import vitePluginNestedAssets from '@gitborlando/vite-plugin-nested-assets'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 import { defineConfig } from 'vite'
