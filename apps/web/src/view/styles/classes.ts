@@ -1,9 +1,7 @@
 import { CSSProperties } from 'react'
 
-export function classes(linaria: any) {
-  return (classes?: string) => {
-    return classes ? `${linaria}-${classes}` : linaria
-  }
+export function classes(base: string) {
+  return (sub?: string) => (sub ? `${base}-${sub}` : base)
 }
 
 export function withCssVars(

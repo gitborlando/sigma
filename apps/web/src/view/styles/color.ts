@@ -2,7 +2,7 @@ import { hslRgb } from 'src/shared/color'
 
 const hue = 280
 
-const root = document.body
+const root = document.documentElement
 root.style.setProperty('--hue', String(hue))
 root.style.setProperty('--color', hslRgb(hue, 100, 70))
 root.style.setProperty('--color-light', hslRgb(hue, 100, 70))

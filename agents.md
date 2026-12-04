@@ -34,7 +34,8 @@
 - 项目内导入统一使用路径别名导入；第三方包和 workspace 包保留包名导入
 - 优先写将大 react 组件拆分写成 小组件, 放在同一文件夹内
 - 所有文件名与文件夹名必须使用 kebab-case 风格
-- 样式参考其他用 linaria css 写法
+- 样式统一使用 `@emotion/css` + `classes()`，放在 `@layer local-components` 内，设计值使用 `tokens.css` 变量
+- 开发或修改 UI 组件/页面前必须先查阅 `apps/web/src/view/component/README.md`
 - 类型可自动推导时不要显式标注
 - 组件内部定义的函数统一使用箭头函数写法
 - 简化箭头函数简化写法, 适当压缩代码行数

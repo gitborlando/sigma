@@ -1,0 +1,33 @@
+:root {
+  --color: hsl(280, 100%, 70%);
+
+  --size-xs: 24px;
+  --size-sm: 28px;
+  --size-md: 32px;
+  --size-lg: 36px;
+
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --shadow-sm: 0px 0px 0px 1px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0px 0px 0px 1px rgba(0, 0, 0, 0.05), 0px 4px 10px rgba(0, 0, 0, 0.1);
+
+  --bg-surface: #ffffff;
+  --bg-subtle: rgba(242, 243, 244, 1);
+  --bg-hover: rgba(232, 234, 237, 1);
+  --border-color: rgba(138, 138, 138, 0.15);
+  --text-primary: rgba(0, 0, 0, 0.85);
+  --text-secondary: rgba(0, 0, 0, 0.65);
+  --text-muted: rgba(0, 0, 0, 0.45);
+  --color-danger: #e5484d;
+
+  --z-dropdown: 1000;
+  --z-popover: 1100;
+  --z-panel: 1200;
+  --z-tooltip: 1500;
+
+  --gray-bg: var(--bg-subtle);
+  --gray-border: var(--border-color);
+  --border-radius: var(--radius-md);
+  --border-radius-sm: var(--radius-sm);
+  --shadow: var(--shadow-md);
+}
