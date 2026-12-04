@@ -1,4 +1,7 @@
 :root {
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --color: hsl(280, 100%, 70%);
 
   --size-xs: 24px;
@@ -18,6 +21,10 @@
   --font-size-lg: 14px;
   --font-size-xl: 15px;
   --icon-size-sm: 16px;
+  --menu-width: 180px;
+  --menu-max-width: 280px;
+  --floating-panel-width: 240px;
+  --font-weight-heading: 600;
   --line-height-head: 12px;
   --border-width: 1px;
   --divider-width: 0.5px;
@@ -38,7 +45,7 @@
 
   --z-dropdown: 1000;
   --z-popover: 1100;
-  --z-panel: 1200;
+  --z-panel: 100;
   --z-tooltip: 1500;
 
   --gray-bg: var(--bg-subtle);

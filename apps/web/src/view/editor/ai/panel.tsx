@@ -1,6 +1,6 @@
 import { Sparkles } from 'lucide-react'
 import { Btn } from 'src/view/component/primitive/btn'
-import { DragPanel } from '../../component/drag-panel'
+import { EditorPanel } from 'src/view/editor/common/editor-panel'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { useEditorServices } from '../../hooks/use-services'
 import { AiConnectionForm } from './connection-form'
@@ -27,7 +27,7 @@ export const AiPanel = () => {
         icon={<Lucide icon={Sparkles} size={20} />}
         onClick={() => close(!show)}
       />
-      <DragPanel
+      <EditorPanel
         id='ai'
         show={show}
         width={400}
@@ -38,7 +38,7 @@ export const AiPanel = () => {
           <AiConnectionForm />
           <AiPromptForm />
         </div>
-      </DragPanel>
+      </EditorPanel>
     </>
   )
 }

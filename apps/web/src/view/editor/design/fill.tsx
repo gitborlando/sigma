@@ -5,8 +5,8 @@ import Color from 'color'
 import { Eye, EyeOff, Minus, Plus } from 'lucide-react'
 import { makeLinearGradientCss, rgbToRgba } from 'src/shared/color'
 import { Btn } from 'src/view/component/primitive/btn'
-import { Input } from 'src/view/component/input'
-import { InputNum } from 'src/view/component/input-num'
+import { Input } from 'src/view/component/control/input'
+import { InputNum } from 'src/view/component/control/input-num'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { Text } from 'src/view/component/primitive/text'
 import {
@@ -137,10 +137,10 @@ const HexInputComp: FC<{ fill: S.Fill; index: number; target: DesignFillTarget }
         className={cls('hex')}
         readOnly={!isSolidFill}
         value={value}
-        onEnd={(value) => setColor(value)}
+        onCommit={(value) => setColor(value)}
         onFocus={(e) => isSolidFill && e.target.select()}
         validate={validateColor}
-        needFocusStyle={false}
+        variant='plain'
         disabled={!isSolidFill}
       />
     )
@@ -159,14 +159,14 @@ const AlphaInputComp: FC<{ fill: S.Fill; index: number; target: DesignFillTarget
     return (
       <InputNum
         value={fill.alpha * 100}
-        onEnd={(value) => setAlpha(Number(value) ?? 0)}
+        onCommit={(value) => setAlpha(Number(value) ?? 0)}
         className={cls('alpha')}
         min={0}
         max={100}
         formatter={(value) => `${value}%`}
         parser={(value) => Number(value?.replace('%', ''))}
-        needAutoSelect
-        needFocusStyle={false}
+        autoSelect
+        variant='plain'
       />
     )
   })

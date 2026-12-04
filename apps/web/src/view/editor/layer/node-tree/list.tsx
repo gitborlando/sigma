@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ScrollArea } from 'src/view/component/scroll-area'
+import { ScrollArea } from 'src/view/component/control/scroll-area'
 import { LayerNodeTreeItemComp } from 'src/view/editor/layer/node-tree/item'
 import { useEditorServices } from 'src/view/hooks/use-services'
 

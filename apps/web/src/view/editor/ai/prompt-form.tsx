@@ -1,5 +1,5 @@
 import { Btn } from 'src/view/component/primitive/btn'
-import { Segments } from '../../component/segments'
+import { Segments } from 'src/view/component/control/segments'
 import { useEditorServices } from '../../hooks/use-services'
 
 const examples = ['AI example 1', 'AI example 2', 'AI example 3', 'AI example 4']

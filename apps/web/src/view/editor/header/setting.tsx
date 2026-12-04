@@ -1,9 +1,9 @@
 import { Settings } from 'lucide-react'
-import { CommonBalanceItem } from 'src/view/component/balance-item'
+import { FieldRow } from 'src/view/component/pattern/field-row'
 import { Btn } from 'src/view/component/primitive/btn'
-import { DragPanel } from 'src/view/component/drag-panel'
+import { EditorPanel } from 'src/view/editor/common/editor-panel'
 import { Lucide } from 'src/view/component/primitive/lucide'
-import { Segments } from 'src/view/component/segments'
+import { Segments } from 'src/view/component/control/segments'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { getLanguage, setLanguage } from 'src/view/i18n/config'
 
@@ -17,7 +17,7 @@ export const EditorHeaderSettingComp: FC<{}> = observer(({}) => {
         icon={<Lucide icon={Settings} size={20} />}
         onClick={() => setShowSetting(!showSetting)}
       />
-      <DragPanel
+      <EditorPanel
         id='setting'
         show={showSetting}
         width={400}
@@ -35,7 +35,7 @@ export const EditorHeaderSettingComp: FC<{}> = observer(({}) => {
         <G className={settingCls()} gap={8}>
           {settingType === 'common' && <CommonSettingComp />}
         </G>
-      </DragPanel>
+      </EditorPanel>
     </>
   )
 })
@@ -55,7 +55,7 @@ export const CommonSettingComp: FC<{}> = observer(({}) => {
 
   return (
     <G gap={8}>
-      <CommonBalanceItem label={t('language')}>
+      <FieldRow label={t('language')}>
         <Segments
           options={[
             { label: 'English', value: 'en' },
@@ -64,7 +64,7 @@ export const CommonSettingComp: FC<{}> = observer(({}) => {
           value={getLanguage()}
           onChange={(value) => setLanguage(value as 'zh' | 'en')}
         />
-      </CommonBalanceItem>
+      </FieldRow>
       <BooleanSettingComp
         label={t('auto save')}
         value={autosave}
@@ -110,9 +110,9 @@ const BooleanSettingComp: FC<{
   onChange: (value: boolean) => void
 }> = ({ label, value, onChange }) => {
   return (
-    <CommonBalanceItem label={label}>
+    <FieldRow label={label}>
       <SwitchComp value={value} onChange={onChange} />
-    </CommonBalanceItem>
+    </FieldRow>
   )
 }
 

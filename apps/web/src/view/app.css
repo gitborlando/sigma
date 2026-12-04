@@ -46,5 +46,5 @@
 }
 
 body {
-  font-family: 'GoogleSansCode';
+  font-family: var(--font-sans);
 }

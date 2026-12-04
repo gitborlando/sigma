@@ -2,9 +2,9 @@ import { match } from '@gitborlando/utils'
 import { ArrowUp, Check, Cloud, Menu as MenuIcon, Redo, Undo, X } from 'lucide-react'
 import { IStageCreateType } from 'src/editor/stage/interact/create'
 import { Btn } from 'src/view/component/primitive/btn'
-import { EditableText } from 'src/view/component/editable-text'
+import { EditableText } from 'src/view/component/control/editable-text'
 import { Lucide } from 'src/view/component/primitive/lucide'
-import { Menu } from 'src/view/component/menu'
+import { Menu } from 'src/view/component/control/menu'
 import { Icon } from 'src/view/component/primitive/svg-icon'
 import { EditorHeaderDevSnapshotComp } from 'src/view/editor/header/dev-snapshot'
 import { EditorHeaderHistoryComp } from 'src/view/editor/header/history'
@@ -98,9 +98,10 @@ const DocNameComp: FC<{}> = observer(({}) => {
   return (
     <EditableText
       className={docNameCls()}
-      canEdit={canEdit}
+      editing={canEdit}
       value={docName}
-      onEnd={handleRename}
+      onCommit={handleRename}
+      onCancel={() => setCanEdit(false)}
       onDoubleClick={() => setCanEdit(true)}
     />
   )

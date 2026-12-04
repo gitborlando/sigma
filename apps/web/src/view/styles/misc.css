@@ -14,8 +14,3 @@
     opacity: 1;
   }
 }
-
-@font-face {
-  font-family: 'GoogleSansCode';
-  src: url('./fonts/GoogleSansCode-Regular.ttf') format('truetype');
-}

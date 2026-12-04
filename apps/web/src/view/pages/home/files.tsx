@@ -7,7 +7,7 @@ import { Text } from 'src/view/component/primitive/text'
 import { useContextMenu } from 'src/view/features/context-menu'
 import { useGlobalServices } from 'src/view/hooks/use-services'
 import { invalidateQuery, QUERY_KEY } from 'src/view/query'
-import { ScrollArea } from 'src/view/component/scroll-area'
+import { ScrollArea } from 'src/view/component/control/scroll-area'
 
 export const HomeFilesComp = withSuspense(
   observer(() => {

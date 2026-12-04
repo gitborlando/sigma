@@ -6,7 +6,7 @@ import {
 } from 'src/editor/workbench/design/geom/field-definitions'
 import { MIXED_VALUE } from 'src/shared/constant'
 import { Btn } from 'src/view/component/primitive/btn'
-import { InputNum, type InputNumProps } from 'src/view/component/input-num'
+import { InputNum, type InputNumProps } from 'src/view/component/control/input-num'
 import { Icon } from 'src/view/component/primitive/svg-icon'
 import { useSelectNodes } from 'src/view/hooks/use-doc'
 import { useEditorServices } from 'src/view/hooks/use-services'
@@ -239,7 +239,7 @@ const GeomItem: FC<{
           (slideSessionRef.current = setupSlideGeom(nodes, geomKey))
         }
         onSlide={(delta) => slideSessionRef.current?.(delta)}
-        onEnd={handleEnd}
+        onCommit={handleEnd}
       />
     )
   },

@@ -5,7 +5,7 @@ import { DesignPickerComp } from 'src/view/editor/design/picker'
 import { DesignStrokeComp } from 'src/view/editor/design/stroke'
 import { useSelectIds } from 'src/view/hooks/use-selection'
 import { DesignGeomComp } from 'src/view/editor/design/geom'
-import { ScrollArea } from 'src/view/component/scroll-area'
+import { ScrollArea } from 'src/view/component/control/scroll-area'
 
 export const DesignPanelComp = observer(
   withPrepare(

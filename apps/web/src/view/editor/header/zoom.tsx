@@ -1,8 +1,8 @@
 import { ChevronDown } from 'lucide-react'
-import { OptionBalanceItem } from 'src/view/component/balance-item'
-import { InputNum } from 'src/view/component/input-num'
+import { ListItem } from 'src/view/component/pattern/list-item'
+import { InputNum } from 'src/view/component/control/input-num'
 import { Lucide } from 'src/view/component/primitive/lucide'
-import { Menu, MenuItem } from 'src/view/component/menu'
+import { Menu, MenuItem } from 'src/view/component/control/menu'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const EditorHeaderZoomComp: FC<{}> = observer(({}) => {
@@ -33,10 +33,10 @@ const InputZoomComp: FC<{}> = observer(({}) => {
     <InputNum
       className={inputZoomCls}
       value={~~((stageViewport.zoom || 0) * 100)}
-      onEnd={(value) => updateZoom(((value as number) || 0) / 100)}
+      onCommit={(value) => updateZoom(((value as number) || 0) / 100)}
       formatter={(value) => `${value}%`}
       parser={(value) => Number(value?.replace('%', ''))}
-      needControls
+      controls
     />
   )
 })
@@ -47,15 +47,12 @@ const ZoomingOptionsComp: FC<{}> = observer(({}) => {
 
   return (
     <>
-      <OptionBalanceItem
+      <ListItem
         label={t('zoom to 100')}
         onClick={() => stageViewport.updateZoom(1)}
       />
-      <OptionBalanceItem label={t('zoom to fit all')} onClick={zoomToFitAll} />
-      <OptionBalanceItem
-        label={t('zoom to fit selection')}
-        onClick={zoomToFitSelection}
-      />
+      <ListItem label={t('zoom to fit all')} onClick={zoomToFitAll} />
+      <ListItem label={t('zoom to fit selection')} onClick={zoomToFitSelection} />
     </>
   )
 })
@@ -65,7 +62,7 @@ const OtherOptionsComp: FC<{}> = observer(({}) => {
   const settings = setting
 
   return (
-    <OptionBalanceItem
+    <ListItem
       label={t('snap to grid')}
       checked={settings.snapToGrid}
       onChecked={(value) => {

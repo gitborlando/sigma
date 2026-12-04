@@ -2,12 +2,12 @@ import { clamp } from 'es-toolkit'
 import { Minus, Plus } from 'lucide-react'
 import { Fragment } from 'react'
 import { Btn } from 'src/view/component/primitive/btn'
-import { DragPanel } from 'src/view/component/drag-panel'
-import { InputNum } from 'src/view/component/input-num'
+import { EditorPanel } from 'src/view/editor/common/editor-panel'
+import { InputNum } from 'src/view/component/control/input-num'
 import { Lucide } from 'src/view/component/primitive/lucide'
-import { Menu, MenuItem } from 'src/view/component/menu'
-import { Segments } from 'src/view/component/segments'
-import { SelectOption } from 'src/view/component/select-option'
+import { Menu, MenuItem } from 'src/view/component/control/menu'
+import { Segments } from 'src/view/component/control/segments'
+import { Select } from 'src/view/component/control/select'
 import { Icon } from 'src/view/component/primitive/svg-icon'
 import { Text } from 'src/view/component/primitive/text'
 import { DesignFillItemComp } from 'src/view/editor/design/fill'
@@ -130,13 +130,13 @@ export const DesignStrokeComp: FC<{}> = observer(({}) => {
                     stroke.width = clamp(stroke.width + delta, 0, 1000)
                   })
                 }
-                onEnd={(value) =>
+                onCommit={(value) =>
                   setStroke(t('change stroke width'), (stroke) => {
                     stroke.width = Math.max(0, Number(value ?? 0))
                   })
                 }
               />
-              <SelectOption
+              <Select
                 className={cls('align')}
                 options={alignOptions.map((option) => ({
                   ...option,
@@ -254,7 +254,7 @@ const StrokeSettingsPanel: FC<StrokeSettingsPanelProps> = observer(
           icon={<Icon src={Assets.editor.design.misc.config} />}
           onClick={togglePanel}
         />
-        <DragPanel
+        <EditorPanel
           show={show}
           title={t('stroke settings')}
           width={strokeSettingsPanelWidth}
@@ -264,7 +264,7 @@ const StrokeSettingsPanel: FC<StrokeSettingsPanelProps> = observer(
           onShow={setShow}>
           <G vertical gap={8} className={cls('settings-body')}>
             <StrokeSettingRow label={t('style')}>
-              <SelectOption
+              <Select
                 options={styleOptions.map((option) => ({
                   ...option,
                   label: t(option.label),
@@ -292,7 +292,7 @@ const StrokeSettingsPanel: FC<StrokeSettingsPanelProps> = observer(
                         stroke.dash = clamp(stroke.dash + delta, 0, 1000)
                       })
                     }
-                    onEnd={(value) =>
+                    onCommit={(value) =>
                       setStroke(t('change stroke dash'), (stroke) => {
                         stroke.dash = Math.max(0, Number(value ?? 0))
                       })
@@ -312,7 +312,7 @@ const StrokeSettingsPanel: FC<StrokeSettingsPanelProps> = observer(
                         stroke.gap = clamp(stroke.gap + delta, 0, 1000)
                       })
                     }
-                    onEnd={(value) =>
+                    onCommit={(value) =>
                       setStroke(t('change stroke gap'), (stroke) => {
                         stroke.gap = Math.max(0, Number(value ?? 0))
                       })
@@ -356,7 +356,7 @@ const StrokeSettingsPanel: FC<StrokeSettingsPanelProps> = observer(
               />
             </StrokeSettingRow>
           </G>
-        </DragPanel>
+        </EditorPanel>
       </>
     )
   },

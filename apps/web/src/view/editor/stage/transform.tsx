@@ -210,7 +210,7 @@ const SizeLabelComp: FC<{}> = observer(({}) => {
   const textWidth =
     elemDrawer.textBreaker?.measureWidth(
       label,
-      `500 ${FONT_SIZE}px GoogleSansCode`,
+      `500 ${FONT_SIZE}px system-ui, sans-serif`,
     ) || TEXT_WIDTH
   const gap = 4 / zoom
   const labelWidth = ceil(textWidth + 6) / zoom
@@ -253,7 +253,7 @@ const SizeLabelComp: FC<{}> = observer(({}) => {
       fontSize: FONT_SIZE / zoom,
       fontWeight: 500,
       align: 'center',
-      fontFamily: 'GoogleSansCode',
+      fontFamily: 'system-ui, sans-serif',
       fontStyle: 'normal',
       letterSpacing: 0,
       lineHeight: LINE_HEIGHT / zoom,

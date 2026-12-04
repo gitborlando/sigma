@@ -2,7 +2,7 @@ import { stopPropagation } from '@gitborlando/utils/browser'
 import { ChevronRight } from 'lucide-react'
 import { DocHelper } from 'src/editor/doc/helper'
 import { LayerNodeTreeInfo } from 'src/editor/workbench/layer/node-tree'
-import { EditableText } from 'src/view/component/editable-text'
+import { EditableText } from 'src/view/component/control/editable-text'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { Icon } from 'src/view/component/primitive/svg-icon'
 import { useContextMenu } from 'src/view/features/context-menu'
@@ -92,9 +92,10 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
           />
         )}
         <EditableText
-          canEdit={nodeAction.renamingNodeId === id}
+          editing={nodeAction.renamingNodeId === id}
           value={node.name || '未命名'}
-          onEnd={(name) => nodeAction.renameNode(id, name)}
+          onCommit={(name) => nodeAction.renameNode(id, name)}
+          onCancel={() => (nodeAction.renamingNodeId = '')}
         />
       </G>
     )

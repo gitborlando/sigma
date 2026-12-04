@@ -3,8 +3,8 @@ import { useClean, withPrepare } from '@gitborlando/utils/react'
 import Color from 'color'
 import { DocCreator } from 'src/editor/doc/creator'
 import { IRGBA } from 'src/shared/color'
-import { DragPanel } from 'src/view/component/drag-panel'
-import { Segments } from 'src/view/component/segments'
+import { EditorPanel } from 'src/view/editor/common/editor-panel'
+import { Segments } from 'src/view/component/control/segments'
 import { ColorPicker } from 'src/view/editor/design/picker/color-picker'
 import { PickerImageComp } from 'src/view/editor/design/picker/image'
 import { PickerLinearComp } from 'src/view/editor/design/picker/linear'
@@ -45,7 +45,7 @@ export const DesignPickerComp = observer(
       }
 
       return (
-        <DragPanel
+        <EditorPanel
           title={t('color picker')}
           clickAwayClose={true}
           xy={pickerPos}
@@ -68,7 +68,7 @@ export const DesignPickerComp = observer(
               image: (fill) => <PickerImageComp fill={fill} index={fillIndex} />,
             })}
           </G>
-        </DragPanel>
+        </EditorPanel>
       )
     }),
   ),

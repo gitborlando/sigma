@@ -1,10 +1,11 @@
 import { objectId } from '@gitborlando/utils'
 import { Braces, Copy, History } from 'lucide-react'
-import { ScrollArea } from 'src/view/component/scroll-area'
+import { ScrollArea } from 'src/view/component/control/scroll-area'
 import type { UndoInfo } from 'src/editor/action/undo'
-import { BalanceItem, OptionBalanceItem } from 'src/view/component/balance-item'
+import { FieldRow } from 'src/view/component/pattern/field-row'
+import { ListItem } from 'src/view/component/pattern/list-item'
 import { Btn } from 'src/view/component/primitive/btn'
-import { DragPanel } from 'src/view/component/drag-panel'
+import { EditorPanel } from 'src/view/editor/common/editor-panel'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { Text } from 'src/view/component/primitive/text'
 import { useEditorServices } from 'src/view/hooks/use-services'
@@ -20,7 +21,7 @@ export const EditorHeaderHistoryComp: FC<{}> = observer(({}) => {
         icon={<Lucide icon={History} size={20} />}
         onClick={() => setShowHistory(!showHistory)}
       />
-      <DragPanel
+      <EditorPanel
         id='history'
         show={showHistory}
         center
@@ -39,7 +40,7 @@ export const EditorHeaderHistoryComp: FC<{}> = observer(({}) => {
         }
         menuSlot={
           isDEV && (
-            <OptionBalanceItem
+            <ListItem
               label='Log undo/redo info'
               checked={setting.dev.logUndoRedoInfo}
               onChecked={(value) => {
@@ -58,7 +59,7 @@ export const EditorHeaderHistoryComp: FC<{}> = observer(({}) => {
             />
           ))}
         </ScrollArea>
-      </DragPanel>
+      </EditorPanel>
     </>
   )
 })
@@ -78,7 +79,7 @@ const HistoryItemComp: FC<{ info: UndoInfo; active: boolean }> = observer(
     }
 
     return (
-      <BalanceItem
+      <FieldRow
         ref={ref}
         className={cls('item')}
         data-active={active}

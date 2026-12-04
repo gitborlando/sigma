@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import { Menu } from 'src/view/component/menu'
+import { Menu } from 'src/view/component/control/menu'
 import { ContextMenuState } from 'src/view/features/context-menu/state'
 
 export const ContextMenuComp: FC<{}> = observer(({}) => {

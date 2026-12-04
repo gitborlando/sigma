@@ -55,7 +55,7 @@ const FrameLabelComp: FC<{ frame: S.Frame }> = observer(({ frame }) => {
   const textWidth =
     elemDrawer.textBreaker?.measureWidth(
       frame.name || 'no name',
-      `500 ${FONT_SIZE}px GoogleSansCode`,
+      `500 ${FONT_SIZE}px system-ui, sans-serif`,
     ) || TEXT_WIDTH
 
   const getTextMatrix = (rotation: number, x: number, y: number) =>
@@ -94,7 +94,7 @@ const FrameLabelComp: FC<{ frame: S.Frame }> = observer(({ frame }) => {
       fontSize: FONT_SIZE / zoom,
       fontWeight: 500,
       align: 'center',
-      fontFamily: 'GoogleSansCode',
+      fontFamily: 'system-ui, sans-serif',
       fontStyle: 'normal',
       letterSpacing: 0,
       lineHeight: LINE_HEIGHT / zoom,

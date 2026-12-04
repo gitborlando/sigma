@@ -1,5 +1,5 @@
 import { Drag } from 'src/shared/drag'
-import { ScrollArea } from 'src/view/component/scroll-area'
+import { ScrollArea } from 'src/view/component/control/scroll-area'
 import { useDoc } from 'src/view/hooks/use-doc'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { LayerPageListHeaderComp } from 'src/view/editor/layer/page-list/header'
