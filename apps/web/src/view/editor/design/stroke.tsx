@@ -1,15 +1,15 @@
 import { clamp } from 'es-toolkit'
 import { Minus, Plus } from 'lucide-react'
 import { Fragment } from 'react'
-import { Btn } from 'src/view/component/btn'
+import { Btn } from 'src/view/component/primitive/btn'
 import { DragPanel } from 'src/view/component/drag-panel'
 import { InputNum } from 'src/view/component/input-num'
-import { Lucide } from 'src/view/component/lucide'
+import { Lucide } from 'src/view/component/primitive/lucide'
 import { Menu, MenuItem } from 'src/view/component/menu'
 import { Segments } from 'src/view/component/segments'
 import { SelectOption } from 'src/view/component/select-option'
-import { Icon } from 'src/view/component/svg-icon'
-import { Text } from 'src/view/component/text'
+import { Icon } from 'src/view/component/primitive/svg-icon'
+import { Text } from 'src/view/component/primitive/text'
 import { DesignFillItemComp } from 'src/view/editor/design/fill'
 import {
   DesignFieldComp,
@@ -107,7 +107,7 @@ export const DesignStrokeComp: FC<{}> = observer(({}) => {
           <Fragment>
             {(stroke?.fills?.length || 0) > 0 && <StrokeSideSelect />}
             <Btn
-              size={30}
+              size='sm'
               title={t('add stroke fill')}
               icon={<Lucide icon={Plus} />}
               onClick={addFill}
@@ -161,7 +161,7 @@ export const DesignStrokeComp: FC<{}> = observer(({}) => {
                 <G horizontal='1fr auto' center gap={8} key={index}>
                   <DesignFillItemComp fill={fill} index={index} target='stroke' />
                   <Btn
-                    size={30}
+                    size='sm'
                     title={t('delete stroke fill')}
                     icon={<Lucide icon={Minus} />}
                     onClick={() => {
@@ -207,7 +207,7 @@ const StrokeSideSelect: FC<{}> = observer(({}) => {
       menus={menus}
       className={cls('side-menu')}>
       <Btn
-        size={30}
+        size='sm'
         title={t('stroke side')}
         icon={<Icon src={selectedOption.icon} />}
       />
@@ -248,7 +248,7 @@ const StrokeSettingsPanel: FC<StrokeSettingsPanelProps> = observer(
       <>
         <Btn
           ref={triggerRef}
-          size={30}
+          size='sm'
           title={t('stroke settings')}
           active={show}
           icon={<Icon src={Assets.editor.design.misc.config} />}

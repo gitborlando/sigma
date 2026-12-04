@@ -4,11 +4,11 @@ import { withSuspense } from '@gitborlando/utils/react'
 import Color from 'color'
 import { Eye, EyeOff, Minus, Plus } from 'lucide-react'
 import { makeLinearGradientCss, rgbToRgba } from 'src/shared/color'
-import { Btn } from 'src/view/component/btn'
+import { Btn } from 'src/view/component/primitive/btn'
 import { Input } from 'src/view/component/input'
 import { InputNum } from 'src/view/component/input-num'
-import { Lucide } from 'src/view/component/lucide'
-import { Text } from 'src/view/component/text'
+import { Lucide } from 'src/view/component/primitive/lucide'
+import { Text } from 'src/view/component/primitive/text'
 import {
   DesignFieldComp,
   DesignFieldContentComp,
@@ -25,7 +25,7 @@ export const DesignFillComp: FC<{}> = observer(({}) => {
       <DesignFieldHeaderComp
         title={t('fill')}
         headerSlot={
-          <Btn size={30} icon={<Lucide icon={Plus} />} onClick={addFill} />
+          <Btn size='sm' icon={<Lucide icon={Plus} />} onClick={addFill} />
         }
       />
       {fills && fills.length > 0 && (
@@ -34,7 +34,7 @@ export const DesignFillComp: FC<{}> = observer(({}) => {
             <G horizontal='1fr auto' center gap={8} key={index}>
               <DesignFillItemComp fill={fill} index={index} />
               <Btn
-                size={30}
+                size='sm'
                 icon={<Lucide icon={Minus} />}
                 onClick={() => deleteFill(index)}
               />

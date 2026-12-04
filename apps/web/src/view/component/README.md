@@ -51,26 +51,31 @@
 | 兼容别名 | `--gray-bg / gray-border`                     | 指向 `--bg-subtle / border-color`          |
 | 兼容别名 | `--border-radius / border-radius-sm / shadow` | 指向 `--radius-md / radius-sm / shadow-md` |
 
-以下为已有核心组件待迁清单，关键 Props 为**当前**接口，后续任务逐项更新路径与契约。
+以下列出已迁移的原子组件及其余待迁组件，关键 Props 为**当前**接口。
 
-| 路径（相对本目录）  | 组件                                                | 用途                     | 关键 Props                                              |
-| ------------------- | --------------------------------------------------- | ------------------------ | ------------------------------------------------------- |
-| `btn.tsx`           | Btn                                                 | 按钮                     | variant、size（数字，待统一）、active、icon             |
-| `input.tsx`         | Input                                               | 文本输入                 | value、onChange、onEnd（待改 onCommit）、prefix、suffix |
-| `input-num.tsx`     | InputNum                                            | 数值输入                 | value、onChange、onEnd（待改 onCommit）、specialValue   |
-| `select-option.tsx` | SelectOption                                        | 下拉选择                 | options、value、onChange、placeholder                   |
-| `segments.tsx`      | Segments                                            | 分段选择                 | options、value、onChange、size                          |
-| `menu.tsx`          | Menu                                                | 菜单                     | menus、triggerType、children                            |
-| `editable-text.tsx` | EditableText                                        | 就地编辑                 | canEdit、value、onEnd（待改 onCommit）                  |
-| `kbd.tsx`           | Kbd                                                 | 快捷键提示               | keys、separator、size（待统一）                         |
-| `svg-icon.tsx`      | Icon                                                | SVG 图标                 | src、strokeWidth                                        |
-| `divider.tsx`       | Divider                                             | 分隔线                   | orientation、space、length                              |
-| `text.tsx`          | Text                                                | 文字                     | variant                                                 |
-| `grid.tsx`          | Grid / G / HC / VC / CC                             | 布局                     | horizontal、vertical、gap、center                       |
-| `balance-item.tsx`  | BalanceItem / CommonBalanceItem / OptionBalanceItem | 双侧内容行               | left/right、label、checked                              |
-| `popover-card.tsx`  | PopoverCard                                         | 浮层卡片                 | 原生 div 属性                                           |
-| `scroll-area.tsx`   | ScrollArea                                          | 滚动容器                 | className、style、children、viewportRef                 |
-| `drag-panel.tsx`    | DragPanel                                           | 拖拽面板（待剥离持久化） | show、onShow、xy、onMove                                |
+| 路径（相对本目录）       | 组件                                                | 用途                     | 关键 Props                                                                                 |
+| ------------------------ | --------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
+| `primitive/btn.tsx`      | Btn                                                 | 按钮（已迁移）           | variant（solid/outline/ghost/danger）、size（xs/sm/md/lg）、active、icon；默认 type=button |
+| `input.tsx`              | Input                                               | 文本输入                 | value、onChange、onEnd（待改 onCommit）、prefix、suffix                                    |
+| `input-num.tsx`          | InputNum                                            | 数值输入                 | value、onChange、onEnd（待改 onCommit）、specialValue                                      |
+| `select-option.tsx`      | SelectOption                                        | 下拉选择                 | options、value、onChange、placeholder                                                      |
+| `segments.tsx`           | Segments                                            | 分段选择                 | options、value、onChange、size                                                             |
+| `menu.tsx`               | Menu                                                | 菜单                     | menus、triggerType、children                                                               |
+| `editable-text.tsx`      | EditableText                                        | 就地编辑                 | canEdit、value、onEnd（待改 onCommit）                                                     |
+| `primitive/kbd.tsx`      | Kbd                                                 | 快捷键提示（已迁移）     | keys、separator、size（xs/sm/md/lg，默认 xs）                                              |
+| `primitive/svg-icon.tsx` | Icon                                                | SVG 图标（已迁移）       | src、strokeWidth、preserveColor（默认 false）；按需解析缓存                                |
+| `primitive/divider.tsx`  | Divider                                             | 分隔线（已迁移）         | 原生 hr 属性、orientation、space、length                                                   |
+| `primitive/text.tsx`     | Text                                                | 文字（已迁移）           | 原生 span 属性、variant、tone、truncate                                                    |
+| `primitive/grid.tsx`     | Grid / G                                            | 布局（已迁移）           | horizontal、vertical、gap、center、fit、jc/ji/ac/ai                                        |
+| `balance-item.tsx`       | BalanceItem / CommonBalanceItem / OptionBalanceItem | 双侧内容行               | left/right、label、checked                                                                 |
+| `popover-card.tsx`       | PopoverCard                                         | 浮层卡片                 | 原生 div 属性                                                                              |
+| `scroll-area.tsx`        | ScrollArea                                          | 滚动容器                 | className、style、children、viewportRef                                                    |
+| `drag-panel.tsx`         | DragPanel                                           | 拖拽面板（待剥离持久化） | show、onShow、xy、onMove                                                                   |
+| `primitive/lucide.tsx`   | Lucide                                              | Lucide 图标（已迁移）    | icon（按需导入）、active、原生 SVG 属性与 ref                                              |
+| `primitive/loading.tsx`  | Loading                                             | 加载动画（已迁移）       | 原生 div 属性与 ref、size（数字）、className/style；color 或 --uib-color 覆盖颜色          |
+
+补充基础 Token：`--space-xs/sm/md/lg/xl/2xl`、`--font-size-xs/sm/md/lg/xl`、
+`--icon-size-sm`、`--line-height-head`、`--border-width`、`--divider-width`。
 
 ## 4. 极简组件骨架
 

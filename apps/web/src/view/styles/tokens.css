@@ -6,6 +6,22 @@
   --size-md: 32px;
   --size-lg: 36px;
 
+  --space-xs: 4px;
+  --space-sm: 6px;
+  --space-md: 8px;
+  --space-lg: 10px;
+  --space-xl: 14px;
+  --space-2xl: 22px;
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-md: 13px;
+  --font-size-lg: 14px;
+  --font-size-xl: 15px;
+  --icon-size-sm: 16px;
+  --line-height-head: 12px;
+  --border-width: 1px;
+  --divider-width: 0.5px;
+
   --radius-sm: 3px;
   --radius-md: 6px;
   --shadow-sm: 0px 0px 0px 1px rgba(0, 0, 0, 0.05);

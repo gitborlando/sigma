@@ -1,4 +1,4 @@
-import { Btn } from '../../component/btn'
+import { Btn } from 'src/view/component/primitive/btn'
 import { Segments } from '../../component/segments'
 import { useEditorServices } from '../../hooks/use-services'
 

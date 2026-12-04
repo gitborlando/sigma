@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react'
-import { Lucide } from 'src/view/component/lucide'
-import { Text } from 'src/view/component/text'
+import { Lucide } from 'src/view/component/primitive/lucide'
+import { Text } from 'src/view/component/primitive/text'
 
 export const BalanceItem = forwardRef<
   HTMLDivElement,

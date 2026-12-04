@@ -4,8 +4,8 @@ import { EllipsisVertical, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { Drag } from 'src/shared/drag'
 import { CommonBalanceItem } from 'src/view/component/balance-item'
-import { Btn } from 'src/view/component/btn'
-import { Lucide } from 'src/view/component/lucide'
+import { Btn } from 'src/view/component/primitive/btn'
+import { Lucide } from 'src/view/component/primitive/lucide'
 import { Menu } from 'src/view/component/menu'
 import { z } from 'zod'
 
@@ -167,14 +167,14 @@ export const DragPanel: FC<DragPanelProps> = ({
                 ...(menuSlot ? [[{ name: 'slot', render: () => menuSlot }]] : []),
               ]}>
               <Btn
-                size={24}
+                size='xs'
                 icon={<Lucide icon={EllipsisVertical} />}
                 onMouseDown={stopPropagation()}
               />
             </Menu>
           )}
           <Btn
-            size={24}
+            size='xs'
             icon={<Lucide icon={X} />}
             onMouseDown={stopPropagation()}
             onClick={() => onShow(false)}

@@ -5,8 +5,8 @@ import { createContext, Dispatch, RefObject, SetStateAction } from 'react'
 import { max, min } from 'src/editor/geometry'
 import { IRGBA } from 'src/shared/color'
 import { Drag } from 'src/shared/drag'
-import { Btn } from 'src/view/component/btn'
-import { Lucide } from 'src/view/component/lucide'
+import { Btn } from 'src/view/component/primitive/btn'
+import { Lucide } from 'src/view/component/primitive/lucide'
 
 const createColorState = (color: Parameters<typeof Color>[0]) => {
   const result = Color(color)
@@ -218,7 +218,7 @@ const EyeDropperComp: FC<{}> = observer(({}) => {
   }
   return (
     <Btn
-      size={30}
+      size='sm'
       icon={<Lucide icon={PipetteIcon} />}
       style={{ border: '1px solid var(--gray-border)' }}
       onClick={handleEyeDropper}

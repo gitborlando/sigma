@@ -6,8 +6,8 @@ import type { UndoInfo } from 'src/editor/action/undo'
 import { type IMatrix, Matrix } from 'src/editor/geometry'
 import type { SelectState } from 'src/editor/select'
 import { GRAPHS } from 'src/shared/constant'
-import { Btn } from 'src/view/component/btn'
-import { Lucide } from 'src/view/component/lucide'
+import { Btn } from 'src/view/component/primitive/btn'
+import { Lucide } from 'src/view/component/primitive/lucide'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 type SnapshotState = {
@@ -171,7 +171,7 @@ export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
 
   return (
     <Btn
-      size={32}
+      size='md'
       active={active}
       className={cx(recording && cls('recording'), appliedRecord && cls('applied'))}
       title={title}

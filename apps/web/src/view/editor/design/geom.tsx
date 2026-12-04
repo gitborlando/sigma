@@ -5,9 +5,9 @@ import {
   type DesignGeomKey,
 } from 'src/editor/workbench/design/geom/field-definitions'
 import { MIXED_VALUE } from 'src/shared/constant'
-import { Btn } from 'src/view/component/btn'
+import { Btn } from 'src/view/component/primitive/btn'
 import { InputNum, type InputNumProps } from 'src/view/component/input-num'
-import { Icon } from 'src/view/component/svg-icon'
+import { Icon } from 'src/view/component/primitive/svg-icon'
 import { useSelectNodes } from 'src/view/hooks/use-doc'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
@@ -122,7 +122,7 @@ const FlipComp: FC<{}> = observer(({}) => {
     <G className={flipCls()} horizontal='repeat(3, minmax(0, 1fr))'>
       <Btn
         type='button'
-        size={30}
+        size='sm'
         className={flipCls('button')}
         title='flipX'
         onClick={() => handleFlip(1)}
@@ -130,7 +130,7 @@ const FlipComp: FC<{}> = observer(({}) => {
       />
       <Btn
         type='button'
-        size={30}
+        size='sm'
         className={flipCls('button')}
         title='flipY'
         onClick={() => handleFlip(2)}
@@ -138,7 +138,7 @@ const FlipComp: FC<{}> = observer(({}) => {
       />
       <Btn
         type='button'
-        size={30}
+        size='sm'
         className={flipCls('button')}
         title='rotate90'
         onClick={handleRotate90}

@@ -1,6 +1,6 @@
 import { ChevronsUp } from 'lucide-react'
-import { Btn } from 'src/view/component/btn'
-import { Lucide } from 'src/view/component/lucide'
+import { Btn } from 'src/view/component/primitive/btn'
+import { Lucide } from 'src/view/component/primitive/lucide'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const LayerNodeTreeHeaderComp: FC<{}> = observer(({}) => {

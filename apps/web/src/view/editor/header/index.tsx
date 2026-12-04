@@ -1,11 +1,11 @@
 import { match } from '@gitborlando/utils'
-import { ArrowUp, Check, Cloud, X } from 'lucide-react'
+import { ArrowUp, Check, Cloud, Menu as MenuIcon, Redo, Undo, X } from 'lucide-react'
 import { IStageCreateType } from 'src/editor/stage/interact/create'
-import { Btn } from 'src/view/component/btn'
+import { Btn } from 'src/view/component/primitive/btn'
 import { EditableText } from 'src/view/component/editable-text'
-import { Lucide } from 'src/view/component/lucide'
+import { Lucide } from 'src/view/component/primitive/lucide'
 import { Menu } from 'src/view/component/menu'
-import { Icon } from 'src/view/component/svg-icon'
+import { Icon } from 'src/view/component/primitive/svg-icon'
 import { EditorHeaderDevSnapshotComp } from 'src/view/editor/header/dev-snapshot'
 import { EditorHeaderHistoryComp } from 'src/view/editor/header/history'
 import { EditorHeaderSettingComp } from 'src/view/editor/header/setting'
@@ -26,8 +26,8 @@ export const EditorHeaderComp: FC<{}> = observer(({}) => {
       <G center horizontal gap={4} jc='flex-start'>
         <Menu menus={[[{ name: '返回', callback: () => history.back() }]]}>
           <Btn
-            icon={<Lucide size={20} icon={Lucide.Menu} />}
-            size={32}
+            icon={<Lucide size={20} icon={MenuIcon} />}
+            size='md'
             variant='ghost'
           />
         </Menu>
@@ -112,7 +112,7 @@ const StageOperateIcon: FC<{ type: 'select' | 'move' }> = observer(({ type }) =>
 
   return (
     <Btn
-      size={32}
+      size='md'
       active={isActive}
       icon={
         <Icon className={cls('centerGroup-icon')} src={Assets.editor.header[type]} />
@@ -129,7 +129,7 @@ const CreateShapeIcon: FC<{ type: IStageCreateType }> = observer(({ type }) => {
 
   return (
     <Btn
-      size={32}
+      size='md'
       icon={
         <Icon className={cls('centerGroup-icon')} src={Assets.editor.node[type]} />
       }
@@ -147,14 +147,14 @@ const UndoGroup: FC<{}> = observer(() => {
   return (
     <G horizontal gap={4}>
       <Btn
-        size={32}
-        icon={<Lucide icon={Lucide.Undo} />}
+        size='md'
+        icon={<Lucide icon={Undo} />}
         disabled={!undo.canUndo}
         onClick={undo.undo}
       />
       <Btn
-        size={32}
-        icon={<Lucide icon={Lucide.Redo} />}
+        size='md'
+        icon={<Lucide icon={Redo} />}
         disabled={!undo.canRedo}
         onClick={undo.redo}
       />

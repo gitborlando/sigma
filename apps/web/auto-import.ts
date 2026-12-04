@@ -20,7 +20,7 @@ export const autoImportConfig = autoImportPlugin({
       '@gitborlando/geo': ['AABB', 'OBB', 'XY', 'Angle'],
       'src/shared/common': ['isDEV'],
       'src/view/assets/assets': ['Assets'],
-      'src/view/component/grid': ['Grid', 'G'],
+      'src/view/component/primitive/grid': ['Grid', 'G'],
       'src/view/styles/styles': ['styles'],
       'src/view/styles/classes': ['classes'],
       'src/view/i18n/config': ['t'],

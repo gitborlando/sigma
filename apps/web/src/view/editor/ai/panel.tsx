@@ -1,7 +1,7 @@
 import { Sparkles } from 'lucide-react'
-import { Btn } from '../../component/btn'
+import { Btn } from 'src/view/component/primitive/btn'
 import { DragPanel } from '../../component/drag-panel'
-import { Lucide } from '../../component/lucide'
+import { Lucide } from 'src/view/component/primitive/lucide'
 import { useEditorServices } from '../../hooks/use-services'
 import { AiConnectionForm } from './connection-form'
 import { AiPromptForm } from './prompt-form'
@@ -21,7 +21,7 @@ export const AiPanel = () => {
   return (
     <>
       <Btn
-        size={32}
+        size='md'
         variant='ghost'
         aria-label='AI'
         icon={<Lucide icon={Sparkles} size={20} />}

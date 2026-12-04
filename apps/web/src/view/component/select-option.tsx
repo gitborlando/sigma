@@ -1,7 +1,7 @@
 import { Portal, Select, createListCollection } from '@ark-ui/react'
 import { Check, ChevronDown } from 'lucide-react'
 import { OptionBalanceItem } from 'src/view/component/balance-item'
-import { Lucide } from 'src/view/component/lucide'
+import { Lucide } from 'src/view/component/primitive/lucide'
 
 export type SelectOptionItem = { label: string; value: string; disabled?: boolean }
 

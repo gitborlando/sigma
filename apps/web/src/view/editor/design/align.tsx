@@ -1,5 +1,5 @@
-import { Btn } from 'src/view/component/btn'
-import { Icon } from 'src/view/component/svg-icon'
+import { Btn } from 'src/view/component/primitive/btn'
+import { Icon } from 'src/view/component/primitive/svg-icon'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const DesignAlignComp: FC<{}> = observer(({}) => {
@@ -11,7 +11,7 @@ export const DesignAlignComp: FC<{}> = observer(({}) => {
       {alignTypes.map((type) => (
         <Btn
           key={type}
-          size={30}
+          size='sm'
           disabled={!canAlign}
           onClick={() => setAlign(type)}
           icon={<Icon src={Assets.editor.design.align[type]} />}

@@ -3,8 +3,8 @@ import { Menu as ArkMenu, Portal } from '@ark-ui/react'
 import { iife, match } from '@gitborlando/utils'
 import { Fragment } from 'react'
 import { OptionBalanceItem } from 'src/view/component/balance-item'
-import { Divider } from 'src/view/component/divider'
-import { Text } from 'src/view/component/text'
+import { Divider } from 'src/view/component/primitive/divider'
+import { Text } from 'src/view/component/primitive/text'
 
 export type MenuItem = (
   | { callback: (context: any) => any; shortcut?: string }

@@ -3,10 +3,10 @@ import { Braces, Copy, History } from 'lucide-react'
 import { ScrollArea } from 'src/view/component/scroll-area'
 import type { UndoInfo } from 'src/editor/action/undo'
 import { BalanceItem, OptionBalanceItem } from 'src/view/component/balance-item'
-import { Btn } from 'src/view/component/btn'
+import { Btn } from 'src/view/component/primitive/btn'
 import { DragPanel } from 'src/view/component/drag-panel'
-import { Lucide } from 'src/view/component/lucide'
-import { Text } from 'src/view/component/text'
+import { Lucide } from 'src/view/component/primitive/lucide'
+import { Text } from 'src/view/component/primitive/text'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const EditorHeaderHistoryComp: FC<{}> = observer(({}) => {
@@ -16,7 +16,7 @@ export const EditorHeaderHistoryComp: FC<{}> = observer(({}) => {
   return (
     <>
       <Btn
-        size={32}
+        size='md'
         icon={<Lucide icon={History} size={20} />}
         onClick={() => setShowHistory(!showHistory)}
       />
@@ -29,7 +29,7 @@ export const EditorHeaderHistoryComp: FC<{}> = observer(({}) => {
         headerSlot={
           isDEV && (
             <Btn
-              size={24}
+              size='xs'
               title='Print current doc'
               icon={<Lucide icon={Braces} />}
               onMouseDown={(e) => e.stopPropagation()}
@@ -86,7 +86,7 @@ const HistoryItemComp: FC<{ info: UndoInfo; active: boolean }> = observer(
         right={
           <Btn
             className={cls('copy')}
-            size={24}
+            size='xs'
             title={t('copy')}
             icon={<Lucide icon={Copy} size={14} />}
             onClick={copyDescription}

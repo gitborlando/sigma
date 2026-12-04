@@ -1,5 +1,5 @@
 import { ArrowLeft, LoaderCircle, QrCode, ShieldCheck } from 'lucide-react'
-import { Lucide } from 'src/view/component/lucide'
+import { Lucide } from 'src/view/component/primitive/lucide'
 
 export type LoginContentProps = {
   mode: 'options' | 'wechat'

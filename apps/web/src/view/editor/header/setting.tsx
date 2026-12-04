@@ -1,8 +1,8 @@
 import { Settings } from 'lucide-react'
 import { CommonBalanceItem } from 'src/view/component/balance-item'
-import { Btn } from 'src/view/component/btn'
+import { Btn } from 'src/view/component/primitive/btn'
 import { DragPanel } from 'src/view/component/drag-panel'
-import { Lucide } from 'src/view/component/lucide'
+import { Lucide } from 'src/view/component/primitive/lucide'
 import { Segments } from 'src/view/component/segments'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { getLanguage, setLanguage } from 'src/view/i18n/config'
@@ -13,7 +13,7 @@ export const EditorHeaderSettingComp: FC<{}> = observer(({}) => {
   return (
     <>
       <Btn
-        size={32}
+        size='md'
         icon={<Lucide icon={Settings} size={20} />}
         onClick={() => setShowSetting(!showSetting)}
       />
