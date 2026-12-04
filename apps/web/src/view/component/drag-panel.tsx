@@ -216,6 +216,8 @@ const cls = classes(css`
   }
   &-content {
     height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
   &-menu {
     min-width: 160px;

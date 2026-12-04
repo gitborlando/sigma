@@ -1,6 +1,5 @@
 import { iife } from '@gitborlando/utils'
 import { withPrepare, withSuspense } from '@gitborlando/utils/react'
-import { ReactSVG } from 'react-svg'
 import { Editor } from 'src/editor'
 import { createTextBreaker } from 'src/editor/render/text-break/text-breaker'
 import { LeftPanelComp } from 'src/view/editor/left-panel'
@@ -8,14 +7,14 @@ import { RightPanelComp } from 'src/view/editor/right-panel'
 import { StageComp } from 'src/view/editor/stage/stage'
 import { EditorContext, useGlobal } from 'src/view/hooks/use-services'
 import { suspend } from 'suspend-react'
-import { EditorHeaderComp } from './header'
+import { EditorHeaderComp } from 'src/view/editor/header'
 
 const SkeletonLoading: FC<{}> = observer(({}) => {
   return (
-    <ReactSVG
-      wrapper='svg'
+    <img
       src={Assets.editor.skeleton}
-      style={{ width: '100vw', height: '100vh' }}
+      alt=''
+      style={{ width: '100vw', height: '100vh', display: 'block' }}
     />
   )
 })

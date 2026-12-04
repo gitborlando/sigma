@@ -1,5 +1,5 @@
 import { useEditorServices } from 'src/view/hooks/use-services'
-import { DesignPanelComp } from './design'
+import { DesignPanelComp } from 'src/view/editor/design'
 
 export const RightPanelComp: FC<{}> = observer(({}) => {
   const { stageViewport } = useEditorServices()
@@ -12,4 +12,6 @@ export const RightPanelComp: FC<{}> = observer(({}) => {
 
 const cls = classes(css`
   border-left: 1px solid var(--gray-border);
+  min-height: 0;
+  overflow: hidden;
 `)

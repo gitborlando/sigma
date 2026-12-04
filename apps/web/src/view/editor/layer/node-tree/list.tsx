@@ -1,24 +1,23 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import Scrollbars from 'react-custom-scrollbars-2'
+import { ScrollArea } from 'src/view/component/scroll-area'
 import { LayerNodeTreeItemComp } from 'src/view/editor/layer/node-tree/item'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const LayerNodeTreeListComp: FC<{}> = observer(({}) => {
   const { layerNodeTree } = useEditorServices()
   const { nodeInfoList } = layerNodeTree
-  const scrollBarsRef = useRef<Scrollbars>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   const virtualizer = useVirtualizer({
     count: nodeInfoList.length,
-    overscan: 0,
+    overscan: 8,
     estimateSize: () => 32,
     getItemKey: (index) => nodeInfoList[index].id,
-    getScrollElement: () =>
-      scrollBarsRef.current?.container?.firstElementChild || null,
+    getScrollElement: () => scrollRef.current,
   })
 
   return (
-    <Scrollbars autoHide ref={scrollBarsRef} className={cls()}>
+    <ScrollArea viewportRef={scrollRef} className={cls()}>
       <G style={{ height: nodeInfoList.length * 32 }}>
         {virtualizer.getVirtualItems().map((virtualItem) => {
           const nodeInfo = nodeInfoList[virtualItem.index]
@@ -33,7 +32,7 @@ export const LayerNodeTreeListComp: FC<{}> = observer(({}) => {
           )
         })}
       </G>
-    </Scrollbars>
+    </ScrollArea>
   )
 })
 

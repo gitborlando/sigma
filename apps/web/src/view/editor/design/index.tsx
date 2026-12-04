@@ -1,11 +1,11 @@
 import { withPrepare } from '@gitborlando/utils/react'
-import Scrollbars from 'react-custom-scrollbars-2'
 import { DesignAlignComp } from 'src/view/editor/design/align'
 import { DesignFillComp } from 'src/view/editor/design/fill'
 import { DesignPickerComp } from 'src/view/editor/design/picker'
 import { DesignStrokeComp } from 'src/view/editor/design/stroke'
 import { useSelectIds } from 'src/view/hooks/use-selection'
-import { DesignGeomComp } from './geom'
+import { DesignGeomComp } from 'src/view/editor/design/geom'
+import { ScrollArea } from 'src/view/component/scroll-area'
 
 export const DesignPanelComp = observer(
   withPrepare(
@@ -14,13 +14,13 @@ export const DesignPanelComp = observer(
       return selectIds.length ? { selectIds } : null
     },
     () => (
-      <Scrollbars>
+      <ScrollArea>
         <DesignAlignComp />
         <DesignGeomComp />
         <DesignFillComp />
         <DesignStrokeComp />
         <DesignPickerComp />
-      </Scrollbars>
+      </ScrollArea>
     ),
   ),
 )

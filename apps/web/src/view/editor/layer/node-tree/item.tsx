@@ -1,5 +1,3 @@
-import { useSortable } from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
 import { stopPropagation } from '@gitborlando/utils/browser'
 import { ChevronRight } from 'lucide-react'
 import { DocHelper } from 'src/editor/doc/helper'
@@ -11,7 +9,7 @@ import { useContextMenu } from 'src/view/features/context-menu'
 import { useDoc } from 'src/view/hooks/use-doc'
 import { useSelection } from 'src/view/hooks/use-selection'
 import { useEditorServices } from 'src/view/hooks/use-services'
-import { LayerNodeTreePathIcon } from './path-icon'
+import { LayerNodeTreePathIcon } from 'src/view/editor/layer/node-tree/path-icon'
 
 export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observer(
   ({ nodeInfo }) => {
@@ -34,9 +32,6 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
     const selection = useSelection()
     const selected = selection[id]
     const subSelected = ancestorIds.some((ancestor) => selection[ancestor])
-
-    const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-      useSortable({ id, disabled: false })
 
     const handleToggleExpand = stopPropagation(() => {
       toggleNodeExpanded(id, !expanded)
@@ -62,22 +57,13 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
 
     return (
       <G
-        ref={setNodeRef}
-        style={{
-          transition,
-          transform: CSS.Transform.toString(transform),
-          opacity: isDragging ? 0.5 : 1,
-          paddingLeft: 8 + indent * 16,
-        }}
+        style={{ paddingLeft: 8 + indent * 16 }}
         gap={4}
-        {...attributes}
-        {...listeners}
         horizontal='auto auto 1fr auto'
         center
         data-hover={stageEvent.hoverId === id}
         data-selected={selected}
         data-sub-selected={subSelected}
-        data-dragging={isDragging}
         className={cls()}
         onMouseDown={select}
         onDoubleClick={handleDoubleClick}
@@ -129,8 +115,5 @@ const cls = classes(css`
   }
   &[data-sub-selected='true'] {
     background-color: var(--color-bg-half);
-  }
-  &[data-dragging='true'] {
-    opacity: 0.5;
   }
 `)

@@ -1,6 +1,6 @@
 import { objectId } from '@gitborlando/utils'
 import { Braces, Copy, History } from 'lucide-react'
-import Scrollbars from 'react-custom-scrollbars-2'
+import { ScrollArea } from 'src/view/component/scroll-area'
 import type { UndoInfo } from 'src/editor/action/undo'
 import { BalanceItem, OptionBalanceItem } from 'src/view/component/balance-item'
 import { Btn } from 'src/view/component/btn'
@@ -49,7 +49,7 @@ export const EditorHeaderHistoryComp: FC<{}> = observer(({}) => {
           )
         }
         height={innerHeight * 0.8}>
-        <Scrollbars>
+        <ScrollArea>
           {stack.map((info, i) => (
             <HistoryItemComp
               key={objectId(info)}
@@ -57,7 +57,7 @@ export const EditorHeaderHistoryComp: FC<{}> = observer(({}) => {
               active={next === i + 1}
             />
           ))}
-        </Scrollbars>
+        </ScrollArea>
       </DragPanel>
     </>
   )

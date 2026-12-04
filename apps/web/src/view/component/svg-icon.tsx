@@ -1,42 +1,50 @@
-import { ReactSVG, type Props as ReactSVGProps } from 'react-svg'
+const svgSources = import.meta.glob<string>('../assets/**/*.svg', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
+const svgUrls = import.meta.glob<string>('../assets/**/*.svg', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+const svgByUrl = new Map(
+  Object.entries(svgSources).map(([path, source]) => {
+    const svg = new DOMParser().parseFromString(
+      source,
+      'image/svg+xml',
+    ).documentElement
+    svg.removeAttribute('width')
+    svg.removeAttribute('height')
+    for (const element of [svg, ...svg.querySelectorAll('[stroke], [fill]')]) {
+      for (const attribute of ['stroke', 'fill']) {
+        const value = element.getAttribute(attribute)
+        if (value && value.toLowerCase() !== 'none') {
+          element.setAttribute(attribute, 'currentColor')
+        }
+      }
+    }
+    return [svgUrls[path], svg.outerHTML]
+  }),
+)
 
-export interface SvgIconProps extends ReactSVGProps {
+export interface SvgIconProps extends ComponentPropsWithRef<'span'> {
+  src: string
   strokeWidth?: number
 }
 
-export const Icon = forwardRef<ReactSVG, SvgIconProps>(
-  ({ beforeInjection, strokeWidth = 1.5, className, ...rest }, ref) => {
-    const beforeInjectionRef = useRef(beforeInjection)
-    beforeInjectionRef.current = beforeInjection
-
-    const handleBeforeInjection: ReactSVGProps['beforeInjection'] = useCallback(
-      (svg: SVGSVGElement) => {
-        svg.setAttribute('width', 'inherit')
-        svg.setAttribute('height', 'inherit')
-        svg.querySelectorAll<SVGElement>('[stroke-width]').forEach((el) => {
-          el.setAttribute('stroke-width', `${strokeWidth}`)
-        })
-        svg.querySelectorAll<SVGElement>('[stroke]').forEach((el) => {
-          if (el.getAttribute('stroke')?.toLowerCase() === 'none') return
-          el.setAttribute('stroke', 'currentColor')
-        })
-        svg.querySelectorAll<SVGElement>('[fill]').forEach((el) => {
-          if (el.getAttribute('fill')?.toLowerCase() === 'none') return
-          el.setAttribute('fill', 'currentColor')
-        })
-        beforeInjectionRef.current?.(svg)
-      },
-      [strokeWidth],
+export const Icon = forwardRef<HTMLSpanElement, SvgIconProps>(
+  ({ src, strokeWidth = 1.5, className, ...rest }, ref) => {
+    const __html = (svgByUrl.get(src) ?? '').replace(
+      /stroke-width="[^"]*"/g,
+      `stroke-width="${strokeWidth}"`,
     )
-
     return (
-      <ReactSVG
-        wrapper='svg'
-        useRequestCache
+      <span
+        {...rest}
         ref={ref}
         className={cx(cls(), className, 'svg-icon')}
-        beforeInjection={handleBeforeInjection}
-        {...rest}
+        dangerouslySetInnerHTML={{ __html }}
       />
     )
   },
@@ -44,7 +52,13 @@ export const Icon = forwardRef<ReactSVG, SvgIconProps>(
 
 const cls = classes(css`
   @layer local-components {
+    display: inline-flex;
     width: 16px;
     height: 16px;
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
   }
 `)

@@ -2,12 +2,12 @@ import { withSuspense } from '@gitborlando/utils/react'
 import { FileSchema } from '@sigma/api'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import dayjs from 'dayjs'
-import Scrollbars from 'react-custom-scrollbars-2'
 import { Loading } from 'src/view/component/loading'
 import { Text } from 'src/view/component/text'
 import { useContextMenu } from 'src/view/features/context-menu'
 import { useGlobalServices } from 'src/view/hooks/use-services'
 import { invalidateQuery, QUERY_KEY } from 'src/view/query'
+import { ScrollArea } from 'src/view/component/scroll-area'
 
 export const HomeFilesComp = withSuspense(
   observer(() => {
@@ -18,14 +18,14 @@ export const HomeFilesComp = withSuspense(
     })
 
     return (
-      <G style={{ minHeight: 0, minWidth: 0, overflow: 'auto' }}>
-        <Scrollbars>
+      <G style={{ minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
+        <ScrollArea>
           <G className={cls()} horizontal='repeat(auto-fill, 320px)' gap={24}>
             {data?.map((file) => (
               <FileItemComp key={file.id} file={file} />
             ))}
           </G>
-        </Scrollbars>
+        </ScrollArea>
       </G>
     )
   }),
