@@ -1,6 +1,5 @@
 import { type AnyObject } from '@gitborlando/utils'
-import { DocGuards } from './guards'
-import { T } from 'src/shared/common'
+import { DocGuards } from 'src/editor/doc/guards'
 
 export type GraphTraverseOptions<ExtendCtx extends AnyObject = {}> = {
   getDoc: () => S.Doc
@@ -70,8 +69,8 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
 
       let isContinue = enter?.(ctx) ?? true
 
-      if (isContinue && childIds) {
-        traverse(T<S.Parent>(graph), childIds, depth + 1, ctx)
+      if (isContinue && childIds && DocGuards.isParent(graph)) {
+        traverse(graph, childIds, depth + 1, ctx)
       }
 
       leave?.(ctx)

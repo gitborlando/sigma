@@ -31,12 +31,10 @@ export const DesignGeomComp: FC<{}> = observer(({}) => {
 
   useLayoutEffect(() => setupGeom(nodes), [nodes, setupGeom])
 
+  if (!nodes.length) return null
+
   return (
-    <G
-      x-if={nodes.length > 0}
-      className={designGeomCls()}
-      horizontal='auto auto'
-      gap={8}>
+    <G className={designGeomCls()} horizontal='auto auto' gap={8}>
       <GeomItem
         label={<Icon src={Assets.editor.design.geom.x} />}
         geomKey='x'
@@ -84,14 +82,15 @@ export const DesignGeomComp: FC<{}> = observer(({}) => {
         parser={angleParser}
       />
       <FlipComp />
-      <GeomItem
-        x-if={currentKeys.has('radius')}
-        label={<Icon src={Assets.editor.design.geom.cornerRadius} />}
-        geomKey='radius'
-        value={currentGeom.radius as number | typeof MIXED_VALUE}
-        slideRate={1 / zoom}
-      />
-      <ArcGeomComp x-if={currentKeys.has('startAngle')} />
+      {currentKeys.has('radius') && (
+        <GeomItem
+          label={<Icon src={Assets.editor.design.geom.cornerRadius} />}
+          geomKey='radius'
+          value={currentGeom.radius as number | typeof MIXED_VALUE}
+          slideRate={1 / zoom}
+        />
+      )}
+      {currentKeys.has('startAngle') && <ArcGeomComp />}
     </G>
   )
 })

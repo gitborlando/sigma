@@ -153,25 +153,26 @@ export const DragPanel: FC<DragPanelProps> = ({
         onMouseDown={handleHeaderMouseDown}>
         <G horizontal center className={cls('header-actions')}>
           <G className={cls('header-slot')}>{headerSlot}</G>
-          <Menu
-            x-if={!!id || !!menuSlot}
-            className={cls('menu')}
-            menus={[
-              [
-                {
-                  name: t('auto popup'),
-                  checked: autoPopup,
-                  onChecked: handleAutoPopupChange,
-                },
-              ],
-              ...(menuSlot ? [[{ name: 'slot', render: () => menuSlot }]] : []),
-            ]}>
-            <Btn
-              size={24}
-              icon={<Lucide icon={EllipsisVertical} />}
-              onMouseDown={stopPropagation()}
-            />
-          </Menu>
+          {(!!id || !!menuSlot) && (
+            <Menu
+              className={cls('menu')}
+              menus={[
+                [
+                  {
+                    name: t('auto popup'),
+                    checked: autoPopup,
+                    onChecked: handleAutoPopupChange,
+                  },
+                ],
+                ...(menuSlot ? [[{ name: 'slot', render: () => menuSlot }]] : []),
+              ]}>
+              <Btn
+                size={24}
+                icon={<Lucide icon={EllipsisVertical} />}
+                onMouseDown={stopPropagation()}
+              />
+            </Menu>
+          )}
           <Btn
             size={24}
             icon={<Lucide icon={X} />}

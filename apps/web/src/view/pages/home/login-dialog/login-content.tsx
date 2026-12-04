@@ -13,11 +13,7 @@ export type LoginContentProps = {
 }
 
 const BrandIcon: FC<{ brand: 'google' | 'wechat' }> = ({ brand }) => {
-  const cls = classes(css`
-    width: 28px;
-    height: 28px;
-  `)
-  return <img className={cls()} src={Assets.home.login[brand]} />
+  return <img className={brandIconCls()} src={Assets.home.login[brand]} />
 }
 
 export const LoginContentComp: FC<LoginContentProps> = ({
@@ -304,4 +300,9 @@ const cls = classes(css`
       opacity: 1;
     }
   }
+`)
+
+const brandIconCls = classes(css`
+  width: 28px;
+  height: 28px;
 `)

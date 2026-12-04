@@ -105,7 +105,7 @@ export const DesignStrokeComp: FC<{}> = observer(({}) => {
         title={t('stroke')}
         headerSlot={
           <Fragment>
-            <StrokeSideSelect x-if={(stroke?.fills?.length || 0) > 0} />
+            {(stroke?.fills?.length || 0) > 0 && <StrokeSideSelect />}
             <Btn
               size={30}
               title={t('add stroke fill')}
@@ -187,6 +187,7 @@ export const DesignStrokeComp: FC<{}> = observer(({}) => {
 const StrokeSideSelect: FC<{}> = observer(({}) => {
   const { designStroke } = useEditorServices()
   const { strokeSide } = designStroke
+  if (!strokeSide) return null
   const selectedOption =
     strokeSideOptions.find((option) => option.value === strokeSide?.type) ??
     strokeSideOptions[0]
@@ -206,7 +207,6 @@ const StrokeSideSelect: FC<{}> = observer(({}) => {
       menus={menus}
       className={cls('side-menu')}>
       <Btn
-        x-if={!!strokeSide}
         size={30}
         title={t('stroke side')}
         icon={<Icon src={selectedOption.icon} />}

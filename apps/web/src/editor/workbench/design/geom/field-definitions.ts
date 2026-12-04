@@ -115,7 +115,7 @@ const createNumberField = (
   key,
   interaction: 'number',
   supports,
-  read: (node) => T<any>(node)[key],
+  read: (node) => (node as any)[key],
   apply: (node, value, context) => {
     context.yDoc.set<any>([GRAPHS, node.id, key], normalize(value))
   },

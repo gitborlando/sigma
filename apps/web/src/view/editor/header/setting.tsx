@@ -33,7 +33,7 @@ export const EditorHeaderSettingComp: FC<{}> = observer(({}) => {
           onChange={(value) => setSettingType(value as 'common' | 'dev')}
         /> */}
         <G className={settingCls()} gap={8}>
-          <CommonSettingComp x-if={settingType === 'common'} />
+          {settingType === 'common' && <CommonSettingComp />}
         </G>
       </DragPanel>
     </>

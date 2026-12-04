@@ -119,14 +119,15 @@ const HexInputComp: FC<{ fill: S.Fill; index: number; target: DesignFillTarget }
     const setColor = (color: string | Nil) => {
       if (!isSolidFill) return
       const setter = (fill: S.Fill) => {
-        T<S.FillColor>(fill).color = Color(`#${color}`).toString()
+        if (fill.type !== 'color') return
+        fill.color = Color(`#${color}`).toString()
       }
       if (target === 'fill') designFill.setFill(index, setter)
       else designStroke.setFill(index, setter)
     }
 
     const value = match(fill.type, {
-      color: Color(T<S.FillColor>(fill).color).hex().slice(1),
+      color: fill.type === 'color' ? Color(fill.color).hex().slice(1) : '',
       linear: t('linear gradient fill'),
       image: t('image fill'),
     })

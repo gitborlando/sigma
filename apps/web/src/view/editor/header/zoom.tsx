@@ -9,16 +9,6 @@ export const EditorHeaderZoomComp: FC<{}> = observer(({}) => {
   const { stageViewport } = useEditorServices()
   const zoom = ~~((stageViewport.zoom || 0) * 100)
 
-  const cls = classes(css`
-    width: fit-content;
-    height: 32px;
-    padding: 8px;
-    cursor: pointer;
-    ${styles.bgHoverGray}
-    ${styles.borderRadius}
-    ${styles.textCommon}
-  `)
-
   const menus: MenuItem[][] = [
     [{ name: 'input zoom', render: () => <InputZoomComp /> }],
     [{ name: 'zooming options', render: () => <ZoomingOptionsComp /> }],
@@ -27,7 +17,7 @@ export const EditorHeaderZoomComp: FC<{}> = observer(({}) => {
 
   return (
     <Menu positioning={{ placement: 'bottom' }} menus={menus}>
-      <G center horizontal className={cls()}>
+      <G center horizontal className={zoomCls()}>
         <G>{zoom}%</G>
         <Lucide icon={ChevronDown} size={16} />
       </G>
@@ -41,10 +31,7 @@ const InputZoomComp: FC<{}> = observer(({}) => {
 
   return (
     <InputNum
-      className={css`
-        width: 100%;
-        ${styles.borderRadiusSM}
-      `}
+      className={inputZoomCls}
       value={~~((stageViewport.zoom || 0) * 100)}
       onEnd={(value) => updateZoom(((value as number) || 0) / 100)}
       formatter={(value) => `${value}%`}
@@ -87,3 +74,18 @@ const OtherOptionsComp: FC<{}> = observer(({}) => {
     />
   )
 })
+
+const zoomCls = classes(css`
+  width: fit-content;
+  height: 32px;
+  padding: 8px;
+  cursor: pointer;
+  ${styles.bgHoverGray}
+  ${styles.borderRadius}
+  ${styles.textCommon}
+`)
+
+const inputZoomCls = css`
+  width: 100%;
+  ${styles.borderRadiusSM}
+`

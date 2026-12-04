@@ -73,16 +73,13 @@ const SingleOutline = observer(
 
       if ('strokeSide' in outline) outline.strokeSide = { type: 'all' }
 
-      if (node.variant === 'text') {
-        T<S.Text>(outline).style.decoration = docCreator.textDecoration({
+      if (outline.variant === 'text') {
+        outline.style.decoration = docCreator.textDecoration({
           color: strokeColor!,
           width: strokeWidth / zoom,
         })
       } else if (strokeWidth) {
-        T<S.Node>(outline).stroke = docCreator.solidStroke(
-          strokeColor,
-          strokeWidth / zoom,
-        )
+        outline.stroke = docCreator.solidStroke(strokeColor, strokeWidth / zoom)
       }
 
       return <elem node={outline} />

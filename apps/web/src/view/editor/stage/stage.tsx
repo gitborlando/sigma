@@ -1,4 +1,4 @@
-import { AiPreviewComp } from '../ai/preview'
+import { AiPreviewComp } from 'src/view/editor/ai/preview'
 import { iife } from '@gitborlando/utils'
 import { CSSProperties } from 'react'
 import { renderElem } from 'src/editor/render/react/reconciler'
@@ -78,14 +78,9 @@ const SurfaceComp: FC<{}> = observer(({}) => {
     contextMenu.open(e)
   }
 
-  const cls = classes(css`
-    /* background-color: #f7f8fa; */
-    background-color: var(--gray-bg);
-  `)
-
   return (
     <G
-      className={cls()}
+      className={surfaceCls()}
       ref={renderSurface.setContainer}
       onContextMenu={handleContextMenu}>
       <canvas ref={renderSurface.setCanvas} />
@@ -101,14 +96,21 @@ const CooperateObservingBorderComp = observer<{}>(({}) => {
 
   const client = yAware.others[observingClientId]
 
-  const cls = classes(css`
-    position: absolute;
-    top: 0;
-    left: 0;
-    border: 2px solid var(--color);
-  `)
-
   return (
-    <G className={cls()} style={{ '--color': client.color } as CSSProperties}></G>
+    <G
+      className={observingBorderCls()}
+      style={{ '--color': client.color } as CSSProperties}></G>
   )
 })
+
+const surfaceCls = classes(css`
+  /* background-color: #f7f8fa; */
+  background-color: var(--gray-bg);
+`)
+
+const observingBorderCls = classes(css`
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 2px solid var(--color);
+`)

@@ -13,31 +13,37 @@ export const LayerPageListComp: FC<{}> = observer(({}) => {
   return (
     <G vertical className={cls()}>
       <LayerPageListHeaderComp />
-      <G
-        vertical
-        className={cls('content')}
-        x-if={!isCollapsed}
-        style={{ height: panelHeight - 37 }}>
-        <ScrollArea>
-          {meta.pageIds.map((id) => {
-            const page = docFinder.findPage(id)
-            return (
-              <LayerPageListItemComp key={page.id} name={page.name} id={page.id} />
-            )
-          })}
-        </ScrollArea>
-      </G>
-      <G
-        className={cls('resize')}
-        x-if={!isCollapsed}
-        onMouseDown={() => {
-          let lastHeight = panelHeight
-          Drag.onMove(({ shift }) => {
-            let newHeight = lastHeight + shift.y
-            if (newHeight <= 69 || newHeight >= 800) return
-            layerPageList.panelHeight = newHeight
-          }).start()
-        }}></G>
+      {!isCollapsed && (
+        <>
+          <G
+            vertical
+            className={cls('content')}
+            style={{ height: panelHeight - 37 }}>
+            <ScrollArea>
+              {meta.pageIds.map((id) => {
+                const page = docFinder.findPage(id)
+                return (
+                  <LayerPageListItemComp
+                    key={page.id}
+                    name={page.name}
+                    id={page.id}
+                  />
+                )
+              })}
+            </ScrollArea>
+          </G>
+          <G
+            className={cls('resize')}
+            onMouseDown={() => {
+              let lastHeight = panelHeight
+              Drag.onMove(({ shift }) => {
+                let newHeight = lastHeight + shift.y
+                if (newHeight <= 69 || newHeight >= 800) return
+                layerPageList.panelHeight = newHeight
+              }).start()
+            }}></G>
+        </>
+      )}
     </G>
   )
 })

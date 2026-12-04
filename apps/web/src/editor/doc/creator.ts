@@ -5,7 +5,6 @@ import { getLatestVersion } from 'src/editor/doc/migrate'
 import { MRect } from 'src/editor/geometry'
 import { createLine } from 'src/editor/geometry/point'
 import { COLOR } from 'src/shared/color'
-import { T } from 'src/shared/common'
 import { mergeOverrideArray } from 'src/shared/export'
 import { t } from 'src/view/i18n/config'
 import { themeColor } from 'src/view/styles/color'
@@ -130,26 +129,24 @@ export class DocCreator extends Service {
 
   text(option?: NestPartial<S.Text>): S.Text {
     const nodeBase = this.createNodeBase()
-    return T<S.Text>(
-      mergeOverrideArray(
-        {
-          ...nodeBase,
-          variant: 'text',
-          content: '文本1',
-          style: {
-            fontSize: 16,
-            fontWeight: 500,
-            align: 'center',
-            fontFamily: 'Arial',
-            fontStyle: 'normal',
-            letterSpacing: 0,
-            lineHeight: 16,
-          },
-          fills: [this.fillColor(COLOR.black, 1)],
+    return mergeOverrideArray(
+      {
+        ...nodeBase,
+        variant: 'text',
+        content: '文本1',
+        style: {
+          fontSize: 16,
+          fontWeight: 500,
+          align: 'center',
+          fontFamily: 'Arial',
+          fontStyle: 'normal',
+          letterSpacing: 0,
+          lineHeight: 16,
         },
-        { ...option },
-      ),
-    )
+        fills: [this.fillColor(COLOR.black, 1)],
+      },
+      { ...option },
+    ) as S.Text
   }
 
   fillColor(color = COLOR.gray, alpha = 1): S.FillColor {

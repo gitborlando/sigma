@@ -32,7 +32,7 @@ export const LayerPageListItemComp: FC<IPageItemComp> = observer(({ name, id }) 
         <G horizontal center>
           {name}
         </G>
-        <Check x-if={selected} className={cls('check')} size={16} />
+        {selected && <Check className={cls('check')} size={16} />}
       </G>
     </Menu>
   )

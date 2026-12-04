@@ -41,22 +41,6 @@ export const Menu = forwardRef<HTMLDivElement, MenuProps>(
 export const MenuContent: FC<{ className?: string; menus: MenuItem[][] }> = observer(
   ({ className, menus }) => {
     //Todo: translate to local
-    const cls = classes(css`
-      @layer local-components {
-        & {
-          ${styles.borderRadius}
-          ${styles.shadow}
-          background-color: white;
-          padding: 6px;
-          width: 180px;
-          min-height: fit-content;
-          outline: none;
-        }
-        & .menu-item {
-          padding-inline-end: 8px;
-        }
-      }
-    `)
 
     const getMenuContent = (menus: MenuItem[][]) => {
       return menus.map((group, groupIndex) => {
@@ -85,7 +69,7 @@ export const MenuContent: FC<{ className?: string; menus: MenuItem[][] }> = obse
                 reserveIconSpace={false}
                 disabled={disabled}
                 onClick={() => !disabled && item.callback({})}>
-                <Text x-if={!!item.shortcut}>{item.shortcut}</Text>
+                {!!item.shortcut && <Text>{item.shortcut}</Text>}
               </OptionBalanceItem>
             )
           })
@@ -101,10 +85,9 @@ export const MenuContent: FC<{ className?: string; menus: MenuItem[][] }> = obse
                   {menuItem}
                 </ArkMenu.Item>
               )}
-              <Divider
-                x-if={index === group.length - 1 && groupIndex !== menus.length - 1}
-                key={`divider-${index}`}
-              />
+              {index === group.length - 1 && groupIndex !== menus.length - 1 && (
+                <Divider key={`divider-${index}`} />
+              )}
             </Fragment>
           )
         })
@@ -132,3 +115,20 @@ export const MenuTriggerItem: FC<{ trigger: ReactNode; children: ReactNode }> =
       </ArkMenu.Root>
     )
   })
+
+const cls = classes(css`
+  @layer local-components {
+    & {
+      ${styles.borderRadius}
+      ${styles.shadow}
+      background-color: white;
+      padding: 6px;
+      width: 180px;
+      min-height: fit-content;
+      outline: none;
+    }
+    & .menu-item {
+      padding-inline-end: 8px;
+    }
+  }
+`)

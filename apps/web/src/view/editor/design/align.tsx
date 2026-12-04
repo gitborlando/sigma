@@ -25,8 +25,4 @@ const cls = classes(css`
   height: 40px;
   justify-items: center;
   ${styles.borderBottom}
-  & .g-icon {
-    width: 16px;
-    height: 16px;
-  }
 `)

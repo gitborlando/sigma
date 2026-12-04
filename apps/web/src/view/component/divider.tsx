@@ -20,22 +20,6 @@ export const Divider = forwardRef<HTMLHRElement, DividerProps>(
     },
     ref,
   ) => {
-    const cls = classes(css`
-      flex-shrink: 0;
-      border: none;
-      background-color: rgb(229, 230, 235);
-      &[data-orientation='horizontal'] {
-        width: var(--length);
-        height: 0.5px;
-        margin-block: var(--space);
-      }
-      &[data-orientation='vertical'] {
-        width: 0.5px;
-        height: var(--length);
-        margin-inline: var(--space);
-      }
-    `)
-
     if (isNumber(length)) length = `${length}px`
 
     return (
@@ -49,3 +33,19 @@ export const Divider = forwardRef<HTMLHRElement, DividerProps>(
     )
   },
 )
+
+const cls = classes(css`
+  flex-shrink: 0;
+  border: none;
+  background-color: rgb(229, 230, 235);
+  &[data-orientation='horizontal'] {
+    width: var(--length);
+    height: 0.5px;
+    margin-block: var(--space);
+  }
+  &[data-orientation='vertical'] {
+    width: 0.5px;
+    height: var(--length);
+    margin-inline: var(--space);
+  }
+`)

@@ -70,18 +70,19 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
         onContextMenu={handleOpenMenu}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}>
-        <Lucide
-          x-if={isParent}
-          size={14}
-          icon={ChevronRight}
-          onClick={handleToggleExpand}
-          onMouseDown={stopPropagation()}
-          style={{
-            visibility: isParent && node.childIds.length ? 'visible' : 'hidden',
-            transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
-            transition: 'transform 0.2s',
-          }}
-        />
+        {isParent && (
+          <Lucide
+            size={14}
+            icon={ChevronRight}
+            onClick={handleToggleExpand}
+            onMouseDown={stopPropagation()}
+            style={{
+              visibility: isParent && node.childIds.length ? 'visible' : 'hidden',
+              transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
+              transition: 'transform 0.2s',
+            }}
+          />
+        )}
         {!isParent && <G style={{ width: 12, height: 12 }} />}
         {node.variant === 'path' ? (
           <LayerNodeTreePathIcon node={node} />

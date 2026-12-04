@@ -69,7 +69,7 @@ const FileItemComp: FC<{ file: FileSchema['file'] }> = ({ file }) => {
         />
       </G>
       <G className={cls('item-meta')}>
-        <Text variant='head' className='text-[14px]'>
+        <Text variant='head' className={cls('item-name')}>
           {decodeURIComponent(file.name || t('untitled'))}
         </Text>
         <Text variant='common'>{dayjs(file.createAt).format('YYYY/MM/DD')}</Text>
@@ -91,8 +91,8 @@ const cls = classes(css`
       outline: 2px solid var(--color);
       outline-offset: 1px;
     }
-    &:hover &-meta-action {
-      display: flex;
+    &-name {
+      font-size: 14px;
     }
     &-cover {
       width: 100%;

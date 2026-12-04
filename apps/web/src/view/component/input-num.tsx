@@ -172,11 +172,6 @@ interface InputNumSliderProps {
 
 const SliderWrapperComp: FC<InputNumSliderProps & { children: ReactNode }> =
   observer(({ children, slideRate = 1, beforeSlide, onSlide, afterSlide }) => {
-    const cls = css`
-      ${styles.fitContent}
-      cursor: e-resize;
-    `
-
     const handleMouseDown = (e: React.MouseEvent) => {
       new Dragger({})
         .needInfinity()
@@ -187,7 +182,7 @@ const SliderWrapperComp: FC<InputNumSliderProps & { children: ReactNode }> =
     }
 
     return (
-      <G onMouseDown={handleMouseDown} className={cls}>
+      <G onMouseDown={handleMouseDown} className={sliderWrapperCls}>
         {children}
       </G>
     )
@@ -252,3 +247,8 @@ const cls = classes(css`
     }
   }
 `)
+
+const sliderWrapperCls = css`
+  ${styles.fitContent}
+  cursor: e-resize;
+`

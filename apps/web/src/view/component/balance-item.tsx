@@ -6,18 +6,12 @@ export const BalanceItem = forwardRef<
   HTMLDivElement,
   ComponentPropsWithRef<'div'> & { left: ReactNode; right: ReactNode }
 >(({ className, children, left, right, ...rest }, ref) => {
-  const cls = classes(css`
-    width: 100%;
-    height: 32px;
-    justify-content: space-between;
-  `)
-
   return (
     <G
       horizontal='auto auto'
       center
       gap={8}
-      className={cx(cls(), className)}
+      className={cx(balanceItemCls(), className)}
       {...rest}
       ref={ref}>
       <G>{left}</G>
@@ -34,17 +28,16 @@ export interface CommonBalanceItemProps extends ComponentPropsWithRef<'div'> {
 
 export const CommonBalanceItem = forwardRef<HTMLDivElement, CommonBalanceItemProps>(
   ({ className, label, icon, children, isHeader = false, ...rest }, ref) => {
-    const cls = classes(css`
-      &-label-header {
-        ${styles.textHead}
-      }
-    `)
     return (
       <BalanceItem
         className={className}
         {...rest}
         ref={ref}
-        left={<Text className={cx(isHeader && cls('label-header'))}>{label}</Text>}
+        left={
+          <Text className={cx(isHeader && commonBalanceItemCls('label-header'))}>
+            {label}
+          </Text>
+        }
         right={children}
       />
     )
@@ -78,37 +71,14 @@ export const OptionBalanceItem = forwardRef<HTMLDivElement, OptionBalanceItemPro
     },
     ref,
   ) => {
-    const cls = classes(css`
-      padding-inline: 8px 20px;
-      cursor: pointer;
-      ${styles.borderRadiusSM}
-      &-has-icon {
-        padding-inline-start: 4px;
-      }
-      &-disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-      &-hover:hover:not(&-disabled) {
-        color: white;
-        background-color: var(--color);
-      }
-      &-hover:hover:not(&-disabled) &-icon-checked {
-        color: white;
-      }
-      &-icon {
-        min-width: 16px;
-        &-checked {
-          color: var(--color);
-          translate: 0 1px;
-        }
-      }
-    `)
-
     const isCheckableItem = checked !== undefined && onChecked !== undefined
     if (isCheckableItem) {
       icon = checked ? (
-        <Lucide icon={Check} size={16} className={cls('icon-checked')} />
+        <Lucide
+          icon={Check}
+          size={16}
+          className={optionBalanceItemCls('icon-checked')}
+        />
       ) : null
     }
 
@@ -121,16 +91,20 @@ export const OptionBalanceItem = forwardRef<HTMLDivElement, OptionBalanceItemPro
       <BalanceItem
         {...rest}
         className={cx(
-          cls(),
-          needHoverStyle && cls('hover'),
-          disabled && cls('disabled'),
-          reserveIconSpace && cls('has-icon'),
+          optionBalanceItemCls(),
+          needHoverStyle && optionBalanceItemCls('hover'),
+          disabled && optionBalanceItemCls('disabled'),
+          reserveIconSpace && optionBalanceItemCls('has-icon'),
           className,
         )}
         ref={ref}
         left={
           <G horizontal='auto 1fr' center gap={2}>
-            {reserveIconSpace ? <G className={cls('icon')}>{icon}</G> : icon}
+            {reserveIconSpace ? (
+              <G className={optionBalanceItemCls('icon')}>{icon}</G>
+            ) : (
+              icon
+            )}
             <Text>{label}</Text>
           </G>
         }
@@ -140,3 +114,42 @@ export const OptionBalanceItem = forwardRef<HTMLDivElement, OptionBalanceItemPro
     )
   },
 )
+
+const balanceItemCls = classes(css`
+  width: 100%;
+  height: 32px;
+  justify-content: space-between;
+`)
+
+const commonBalanceItemCls = classes(css`
+  &-label-header {
+    ${styles.textHead}
+  }
+`)
+
+const optionBalanceItemCls = classes(css`
+  padding-inline: 8px 20px;
+  cursor: pointer;
+  ${styles.borderRadiusSM}
+  &-has-icon {
+    padding-inline-start: 4px;
+  }
+  &-disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  &-hover:hover:not(&-disabled) {
+    color: white;
+    background-color: var(--color);
+  }
+  &-hover:hover:not(&-disabled) &-icon-checked {
+    color: white;
+  }
+  &-icon {
+    min-width: 16px;
+    &-checked {
+      color: var(--color);
+      translate: 0 1px;
+    }
+  }
+`)

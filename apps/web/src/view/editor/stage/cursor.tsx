@@ -12,9 +12,12 @@ export const StageCursorsComp: FC<{}> = observer(({}) => {
   }))
   return (
     <>
-      {cursors.map((cursor) => (
-        <CursorComp x-if={cursor.xy} {...cursor} />
-      ))}
+      {cursors.map(
+        (cursor) =>
+          cursor.xy && (
+            <CursorComp key={cursor.name} xy={cursor.xy} name={cursor.name} />
+          ),
+      )}
     </>
   )
 })

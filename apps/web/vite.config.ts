@@ -2,7 +2,6 @@ import vitePluginNestedAssets from '@gitborlando/vite-plugin-nested-assets'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 import { defineConfig } from 'vite'
-import reactXIf from 'vite-plugin-react-x-if'
 import { autoImportConfig } from './auto-import'
 
 export default defineConfig(() => {
@@ -19,7 +18,6 @@ export default defineConfig(() => {
           ],
         },
       }),
-      reactXIf(),
     ],
     resolve: {
       alias: {

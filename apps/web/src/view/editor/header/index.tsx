@@ -12,7 +12,7 @@ import { EditorHeaderSettingComp } from 'src/view/editor/header/setting'
 import { EditorHeaderZoomComp } from 'src/view/editor/header/zoom'
 import { useDoc } from 'src/view/hooks/use-doc'
 import { useEditorServices } from 'src/view/hooks/use-services'
-import { AiPanel } from '../ai/panel'
+import { AiPanel } from 'src/view/editor/ai/panel'
 
 export const EditorHeaderComp: FC<{}> = observer(({}) => {
   const { stageViewport, stageCreate } = useEditorServices()
@@ -48,7 +48,7 @@ export const EditorHeaderComp: FC<{}> = observer(({}) => {
       </G>
       <G center horizontal gap={8} jc='flex-end'>
         <AiPanel />
-        <EditorHeaderDevSnapshotComp x-if={isDEV} />
+        {isDEV && <EditorHeaderDevSnapshotComp />}
         <EditorHeaderHistoryComp />
         <EditorHeaderSettingComp />
         <EditorHeaderZoomComp />
@@ -95,25 +95,9 @@ const DocNameComp: FC<{}> = observer(({}) => {
     setCanEdit(false)
   }
 
-  const DocNameCls = classes(css`
-    & .div {
-      font-size: 14px;
-      line-height: 14px;
-      font-weight: 600;
-      transform: translateY(1px);
-    }
-    & .input {
-      height: 14px;
-      & input {
-        font-size: 14px;
-        line-height: 14px;
-      }
-    }
-  `)
-
   return (
     <EditableText
-      className={DocNameCls()}
+      className={docNameCls()}
       canEdit={canEdit}
       value={docName}
       onEnd={handleRename}
@@ -213,6 +197,22 @@ const cls = classes(css`
     &-icon {
       width: 20px;
       height: 20px;
+    }
+  }
+`)
+
+const docNameCls = classes(css`
+  & .div {
+    font-size: 14px;
+    line-height: 14px;
+    font-weight: 600;
+    transform: translateY(1px);
+  }
+  & .input {
+    height: 14px;
+    & input {
+      font-size: 14px;
+      line-height: 14px;
     }
   }
 `)

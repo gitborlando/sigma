@@ -43,7 +43,7 @@ export const StageTransformComp: FC<{}> = observer(({}) => {
 
   if (stageTransformer.isSelectOneLine) {
     return (
-      <elem x-if={selectNodes.length > 0} node={node} events={{ mousedown }}>
+      <elem node={node} events={{ mousedown }}>
         <LineComp type='top' index={0} />
         <VertexComp type='top-left' index={0} />
         <VertexComp type='top-right' index={1} />
@@ -52,7 +52,7 @@ export const StageTransformComp: FC<{}> = observer(({}) => {
   }
 
   return (
-    <elem x-if={selectNodes.length > 0} node={node} events={{ mousedown }}>
+    <elem node={node} events={{ mousedown }}>
       <LineComp type='top' index={0} />
       <LineComp type='right' index={1} />
       <LineComp type='bottom' index={2} />
