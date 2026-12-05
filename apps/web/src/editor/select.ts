@@ -1,9 +1,7 @@
 import { Service } from '@gitborlando/di-service'
-import { MobxUndoSlice } from '@gitborlando/mobx-undo'
 import { Signal } from '@gitborlando/signal'
 import equal from 'fast-deep-equal'
-import { intercept, makeObservable, untracked } from 'mobx'
-import { Undo } from 'src/editor/action/undo'
+import { intercept, makeObservable, runInAction, untracked } from 'mobx'
 import { DocFinder } from 'src/editor/doc/finder'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 
@@ -17,11 +15,8 @@ export class Select extends Service {
   @observable selectPageId: ID | '' = ''
   afterSelect = Signal.create<void>()
 
-  private selectUndo: MobxUndoSlice<SelectState>
-
   constructor(
     private readonly docFinder: DocFinder,
-    private readonly undo: Undo,
     private readonly yDoc: YDoc,
   ) {
     super()
@@ -33,10 +28,6 @@ export class Select extends Service {
       }),
       this.yDoc.settler$.hook(this.dropMissingSelection),
     )
-    this.selectUndo = this.undo.mobxUndo.register('select', this, [
-      'selection',
-      'selectPageId',
-    ])
   }
 
   @computed get selectIds() {
@@ -54,39 +45,34 @@ export class Select extends Service {
   }
 
   getSelectedPage() {
+    this.yDoc.observeGraphsReset()
     return this.docFinder.findPage(untracked(() => this.selectPageId))
   }
 
   select(id: ID) {
     if (this.selection[id]) return
 
-    this.selectUndo.set((state) => {
-      state.selection[id] = true
-    })
+    this.selection = { ...this.selection, [id]: true }
   }
 
   unselect(id: ID) {
     if (!this.selection[id]) return
 
-    this.selectUndo.set((state) => {
-      delete state.selection[id]
-    })
+    const selection = { ...this.selection }
+    delete selection[id]
+    this.selection = selection
   }
 
   clearSelect() {
     if (Object.keys(this.selection).length === 0) return
 
-    this.selectUndo.set((state) => {
-      state.selection = {}
-    })
+    this.selection = {}
   }
 
   replaceSelection(selection: Selection) {
     if (equal(this.selection, selection)) return
 
-    this.selectUndo.set((state) => {
-      state.selection = { ...selection }
-    })
+    this.selection = { ...selection }
   }
 
   appendSelection(selection: Selection) {
@@ -114,9 +100,23 @@ export class Select extends Service {
   selectPage(id: ID) {
     if (this.selectPageId === id && Object.keys(this.selection).length === 0) return
 
-    this.selectUndo.set((state) => {
-      state.selectPageId = id
-      state.selection = {}
+    runInAction(() => {
+      this.selectPageId = id
+      this.selection = {}
+    })
+  }
+
+  getSnapshot(): SelectState {
+    return { selection: { ...this.selection }, selectPageId: this.selectPageId }
+  }
+
+  restoreSnapshot(state: SelectState) {
+    const pageIds = this.yDoc.doc.meta.pageIds
+    runInAction(() => {
+      this.selectPageId = pageIds.includes(state.selectPageId)
+        ? state.selectPageId
+        : (pageIds[0] ?? '')
+      this.replaceSelection(state.selection)
     })
   }
 }

@@ -24,11 +24,11 @@ export class YDoc extends Service {
   private batchCallback?: () => unknown
   private batch: (fn: () => void) => void = (fn) => fn()
 
-  private patches: YDocPatch[] = []
   private downstream = new Set<YDocDownstream>()
 
   private graphAtomMap = new Map<ID, IAtom>()
   private graphsAtom = createAtom('YDoc.graphs')
+  private graphsResetAtom = createAtom('YDoc.graphsReset')
 
   constructor() {
     super()
@@ -48,6 +48,10 @@ export class YDoc extends Service {
   observedGraphs() {
     this.graphsAtom.reportObserved()
     return this.doc.graphs
+  }
+
+  observeGraphsReset() {
+    this.graphsResetAtom.reportObserved()
   }
 
   get doc() {
@@ -71,7 +75,6 @@ export class YDoc extends Service {
   }
 
   async setup(id: string, doc?: S.Doc) {
-    this.patches = []
     this.yDoc = new Y.Doc()
 
     this.persistence = new IndexeddbPersistence(id, this.yDoc)
@@ -87,7 +90,7 @@ export class YDoc extends Service {
     this.effect(this.plain.subscribe(this.distribute))
   }
 
-  transact(callback: () => void, origin = Y_STATE_LOCAL_ORIGIN) {
+  transact(callback: () => void, origin: unknown = Y_STATE_LOCAL_ORIGIN) {
     this.runBatch(() => this.plain.transact(origin, callback))
   }
 
@@ -123,29 +126,30 @@ export class YDoc extends Service {
     this.effect(this.flushPatch$.hook(hook))
   }
 
-  getPatches() {
-    const patches = [...this.patches]
-    this.patches = []
-    return patches
-  }
-
   private distribute = ({ patches }: YPlainChange<S.Doc>) => {
     this.runBatch(() => {
       this.settler$.dispatch()
       if (!patches.length) return
       isDEV && (ThisAsAny.doc = this.doc)
 
-      this.patches.push(...patches)
       this.downstream.forEach((handle) => handle(patches))
-      patches.forEach((patch) => this.flushPatch$.dispatch(patch))
+      patches.forEach((patch) => {
+        // Whole-document restores rebuild the page through graphsResetAtom.
+        if (patch.keys[0] === GRAPHS && patch.keys.length === 1) return
+        this.flushPatch$.dispatch(patch)
+      })
 
       runInAction(() => {
         for (const { keys, type } of patches) {
-          const rootPath = keys[0]
-          const nextPath = keys[1]
-          if (rootPath !== GRAPHS || typeof nextPath !== 'string') continue
-
-          const id = nextPath
+          const [root, id] = keys
+          if (root !== GRAPHS) continue
+          if (keys.length === 1) {
+            this.graphAtomMap.forEach((atom) => atom.reportChanged())
+            this.graphsAtom.reportChanged()
+            this.graphsResetAtom.reportChanged()
+            continue
+          }
+          if (typeof id !== 'string') continue
           this.graphAtomMap.get(id)?.reportChanged()
 
           if (keys.length !== 2 || type === 'replace') continue

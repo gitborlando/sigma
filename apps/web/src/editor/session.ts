@@ -55,10 +55,8 @@ export class Session extends Service {
     //   clientId: this.yDoc.doc.clientID,
     //   awareness: this.ySync.awareness,
     // })
-    this.undo.setup()
-
     this.select.selectPage(this.yDoc.doc.meta.pageIds[0])
-    this.undo.mobxUndo.rebase()
+    this.undo.setup()
 
     this.sessionId = id
     this.effect(() => (this.sessionId = ''))

@@ -1,38 +1,27 @@
-import type { MobxUndoState } from '@gitborlando/mobx-undo'
 import { Circle, Play, Square } from 'lucide-react'
+import { runInAction } from 'mobx'
 import { useSearchParams } from 'react-router'
-import type { EditorServices } from 'src/editor'
-import type { UndoInfo } from 'src/editor/action/undo'
 import { type IMatrix, Matrix } from 'src/editor/geometry'
 import type { SelectState } from 'src/editor/select'
-import { GRAPHS } from 'src/shared/constant'
 import { Btn } from 'src/view/component/primitive/btn'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
-type SnapshotState = {
+type DevSnapshot = {
   doc: S.Doc
-  undoStack: UndoInfo[]
-  undoNext: number
-  savedAt: number
+  select?: SelectState
   sceneMatrix: IMatrix
+  savedAt: number
 }
-
-type DevSnapshot = SnapshotState & { base?: SnapshotState }
-
-type YDoc = EditorServices['yDoc']
-type Undo = EditorServices['undo']
-type StageViewport = EditorServices['stageViewport']
 
 const STORAGE_KEY_PREFIX = 'sigma:dev-snapshot'
 
 export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
-  const { yDoc, undo, stageViewport } = useEditorServices()
+  const { yDoc, undo, select, stageViewport } = useEditorServices()
   const { fileId } = useParams<{ fileId: string }>()
   const [searchParams] = useSearchParams()
   const applyRecord = searchParams.get('applyRecord') === 'true'
   const storageKey = getStorageKey(fileId)
-  const baseSnapshotRef = useRef<SnapshotState>()
   const appliedRecordKeyRef = useRef<string>()
   const [recording, setRecording] = useState(false)
   const [appliedRecord, setAppliedRecord] = useState(false)
@@ -41,40 +30,47 @@ export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
   useEffect(() => {
     setRecording(false)
     setAppliedRecord(false)
-    baseSnapshotRef.current = undefined
     setHasSnapshot(hasStoredSnapshot(storageKey))
   }, [storageKey])
 
-  const saveSnapshot = useCallback(
-    (base = baseSnapshotRef.current) => {
-      if (!storageKey) return
+  const saveSnapshot = useCallback(() => {
+    if (!storageKey) return
 
-      const snapshot: DevSnapshot = {
-        ...createSnapshotState(yDoc, undo, stageViewport),
-        base,
-      }
-
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(snapshot))
-        setHasSnapshot(true)
-      } catch (error) {
-        console.warn('Save dev snapshot failed', error)
-      }
-    },
-    [stageViewport, storageKey, undo, yDoc],
-  )
+    const snapshot: DevSnapshot = {
+      doc: yDoc.doc,
+      select: select.getSnapshot(),
+      sceneMatrix: Matrix.plain(stageViewport.sceneMatrix),
+      savedAt: Date.now(),
+    }
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(snapshot))
+      setHasSnapshot(true)
+    } catch (error) {
+      console.warn('Save dev snapshot failed', error)
+    }
+  }, [select, stageViewport, storageKey, yDoc])
 
   const restoreSnapshot = useCallback(() => {
     const snapshot = readSnapshot(storageKey)
     if (!snapshot) return false
 
-    if (snapshot.base) {
-      restoreReplayableSnapshot(yDoc, undo, stageViewport, snapshot)
-    } else {
-      restoreFinalSnapshot(yDoc, undo, stageViewport, snapshot)
+    const selection = snapshot.select ?? select.getSnapshot()
+    const restored = runInAction(() => {
+      let replaced = false
+      undo.untrack(() => {
+        replaced = yDoc.plain.setState(snapshot.doc)
+      })
+      if (!replaced) return false
+
+      select.restoreSnapshot(selection)
+      undo.setup()
+      return true
+    })
+    if (restored && snapshot.sceneMatrix) {
+      stageViewport.sceneMatrix = Matrix.of(snapshot.sceneMatrix)
     }
-    return true
-  }, [stageViewport, storageKey, undo, yDoc])
+    return restored
+  }, [select, stageViewport, storageKey, undo, yDoc])
 
   useEffect(() => {
     if (!applyRecord || !storageKey) return
@@ -94,12 +90,10 @@ export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
   }, [storageKey])
 
   const startRecording = useCallback(() => {
-    const base = createSnapshotState(yDoc, undo, stageViewport)
-    baseSnapshotRef.current = base
-    saveSnapshot(base)
+    saveSnapshot()
     setAppliedRecord(false)
     setRecording(true)
-  }, [saveSnapshot, stageViewport, undo, yDoc])
+  }, [saveSnapshot])
 
   const stopRecording = useCallback(() => {
     saveSnapshot()
@@ -114,9 +108,9 @@ export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
       window.clearTimeout(timer)
       timer = window.setTimeout(saveSnapshot, 300)
     }
-    const unSub = yDoc.flushPatch$.hook(scheduleSave)
-    const disposeHistoryReaction = reaction(
-      () => [undo.next, undo.stack.length],
+    const unregister = yDoc.register(scheduleSave)
+    const disposeSelectionReaction = reaction(
+      () => [select.selection, select.selectPageId],
       scheduleSave,
     )
     const disposeSceneMatrixReaction = reaction(
@@ -127,11 +121,11 @@ export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
     return () => {
       window.clearTimeout(timer)
       saveSnapshot()
-      unSub()
-      disposeHistoryReaction()
+      unregister()
+      disposeSelectionReaction()
       disposeSceneMatrixReaction()
     }
-  }, [recording, saveSnapshot, stageViewport, undo, yDoc])
+  }, [recording, saveSnapshot, select, stageViewport, yDoc])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -211,179 +205,6 @@ function readSnapshot(storageKey: string) {
   } catch {
     localStorage.removeItem(storageKey)
   }
-}
-
-function createSnapshotState(
-  yDoc: YDoc,
-  undo: Undo,
-  stageViewport: StageViewport,
-): SnapshotState {
-  return {
-    doc: toPlain(yDoc.doc),
-    undoStack: toPlain(undo.stack),
-    undoNext: undo.next,
-    savedAt: Date.now(),
-    sceneMatrix: Matrix.plain(stageViewport.sceneMatrix),
-  }
-}
-
-function restoreFinalSnapshot(
-  yDoc: YDoc,
-  undo: Undo,
-  stageViewport: StageViewport,
-  snapshot: SnapshotState,
-) {
-  replaceDoc(yDoc, snapshot.doc)
-  restoreUndo(yDoc, undo, snapshot)
-  restoreSceneMatrix(stageViewport, snapshot)
-}
-
-function restoreReplayableSnapshot(
-  yDoc: YDoc,
-  undo: Undo,
-  stageViewport: StageViewport,
-  snapshot: DevSnapshot,
-) {
-  const base = snapshot.base
-  if (!base) return restoreFinalSnapshot(yDoc, undo, stageViewport, snapshot)
-
-  replaceDoc(yDoc, base.doc)
-  if (!resetUndo(yDoc, undo)) return
-
-  replayHistoryFromBase(yDoc, undo, snapshot, base)
-  restoreSceneMatrix(stageViewport, snapshot)
-}
-
-function restoreSceneMatrix(stageViewport: StageViewport, snapshot: SnapshotState) {
-  if (!snapshot.sceneMatrix) return
-  stageViewport.sceneMatrix = Matrix.of(snapshot.sceneMatrix)
-}
-
-function replaceDoc(yDoc: YDoc, doc: S.Doc) {
-  const currentKeys = Object.keys(yDoc.doc.graphs)
-  const nextKeys = Object.keys(doc.graphs)
-
-  yDoc.transact(() => {
-    currentKeys.forEach((key) => {
-      if (!(key in doc)) yDoc.delete<any>([GRAPHS, key])
-    })
-    nextKeys.forEach((key) => yDoc.set<any>([GRAPHS, key], doc.graphs[key]))
-  })
-}
-
-function restoreUndo(yDoc: YDoc, undo: Undo, snapshot: SnapshotState) {
-  if (!resetUndo(yDoc, undo)) return
-
-  undo.restoreHistory(toPlain(snapshot.undoStack || []), snapshot.undoNext || 0)
-}
-
-function resetUndo(yDoc: YDoc, undo: Undo) {
-  undo.setup()
-  return true
-}
-
-function replayHistoryFromBase(
-  yDoc: YDoc,
-  undo: Undo,
-  snapshot: DevSnapshot,
-  base: SnapshotState,
-) {
-  const stack = snapshot.undoStack || []
-  const start = Math.min(base.undoNext || 0, stack.length)
-  const end = Math.min(snapshot.undoNext || 0, stack.length)
-
-  stack.slice(start, end).forEach((info) => replayHistoryInfo(yDoc, undo, info))
-
-  undo.restoreHistory(toPlain(stack), end)
-}
-
-function replayHistoryInfo(yDoc: YDoc, undo: Undo, info: UndoInfo) {
-  if (info.type === 'client') {
-    applyReplayLocalState(yDoc, undo, info)
-    undo.track(info.type, info.description)
-    return
-  }
-
-  yDoc.transact(() => applyDocPatches(yDoc, info.statePatches))
-  if (info.type === 'all') applyReplayLocalState(yDoc, undo, info)
-
-  undo.track(info.type, info.description)
-}
-
-function applyReplayLocalState(yDoc: YDoc, undo: Undo, info: UndoInfo) {
-  const { mobxUndo } = undo
-  const localState = info.clientState
-  if (localState) {
-    mobxUndo.applyDoc(normalizeLocalState(yDoc, localState))
-    return
-  }
-
-  if (mobxUndo.has('select')) {
-    const select = mobxUndo.get<SelectState>('select')
-    mobxUndo.applyDoc({ select: normalizeSelectState(yDoc, select) })
-  }
-}
-
-function normalizeLocalState(yDoc: YDoc, state: MobxUndoState) {
-  if (!state.select) return state
-
-  return {
-    ...state,
-    select: normalizeSelectState(yDoc, state.select as SelectState),
-  }
-}
-
-function normalizeSelectState(yDoc: YDoc, state: SelectState) {
-  return {
-    ...state,
-    selection: Object.fromEntries(
-      Object.entries(state.selection || {}).filter(([id]) => yDoc.doc.graphs[id]),
-    ),
-    selectPageId: getValidPageId(yDoc, state.selectPageId),
-  }
-}
-
-function getValidPageId(yDoc: YDoc, pageId: string) {
-  if (pageId && yDoc.doc.graphs[pageId]) return pageId
-  return yDoc.doc.meta?.pageIds[0] || ''
-}
-
-function applyDocPatches(yDoc: YDoc, patches: UndoInfo['statePatches']) {
-  patches?.forEach((patch) => {
-    const plainYDoc = yDoc as any
-    const keys = patch.keys as [string, ...Array<string | number>]
-    switch (patch.type) {
-      case 'add':
-        if (shouldInsertPatch(yDoc, keys))
-          plainYDoc.insert(keys, toPlain(patch.value))
-        else plainYDoc.set(keys, toPlain(patch.value))
-        return
-      case 'replace':
-        plainYDoc.set(keys, toPlain(patch.value))
-        return
-      case 'remove':
-        plainYDoc.delete(keys)
-    }
-  })
-}
-
-function shouldInsertPatch(yDoc: YDoc, keys: readonly (string | number)[]) {
-  const lastIndex = Number(keys[keys.length - 1])
-  if (Number.isNaN(lastIndex)) return false
-
-  return Array.isArray(getDocValue(yDoc, keys.slice(0, -1)))
-}
-
-function getDocValue(yDoc: YDoc, keys: readonly (string | number)[]) {
-  let current: any = yDoc.doc
-  keys.forEach((key) => {
-    current = current?.[key]
-  })
-  return current
-}
-
-function toPlain<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T
 }
 
 function getButtonTitle(

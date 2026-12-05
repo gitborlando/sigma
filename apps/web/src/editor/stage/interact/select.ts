@@ -161,11 +161,14 @@ export class StageSelect extends Service {
             : marqueeSelection,
         )
       })
-      .onDestroy(() => {
+      .onDestroy(({ moved }) => {
         this.marquee = { x: 0, y: 0, width: 0, height: 0 }
 
         if (!equal(this.select.selection, this.lastSelection)) {
-          this.undo.track('client', t('select nodes with marquee'))
+          this.undo.track(
+            'client',
+            moved ? t('select nodes with marquee') : 'clear selection',
+          )
         }
       })
       .start()

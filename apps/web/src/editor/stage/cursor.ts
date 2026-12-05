@@ -63,7 +63,7 @@ export class StageCursor extends Service {
         rotate: '12 12',
         _: '5 5',
       })
-      return `url('data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}') ${hotspot}, auto`
+      return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}") ${hotspot}, auto`
     })
   }
 

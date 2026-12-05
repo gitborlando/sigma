@@ -16,7 +16,6 @@
     "@emotion/css": "^11.13.5",
     "@gitborlando/di-service": "workspace:*",
     "@gitborlando/geo": "^5.3.0",
-    "@gitborlando/mobx-undo": "workspace:*",
     "@gitborlando/signal": "^1.0.2",
     "@gitborlando/toolkit": "workspace:*",
     "@gitborlando/utils": "^5.9.0",

@@ -13,9 +13,11 @@ export class SelectAction extends Service {
     autoBind(this)
   }
 
-  clearSelect() {
-    if (hotkeys.shift) return
+  clearSelect(trackMsg?: string) {
+    if (hotkeys.shift || Object.keys(this.select.selection).length === 0) return
+
     this.select.clearSelect()
+    if (trackMsg) this.undo.track('client', trackMsg)
   }
 
   onStageSelect(id: ID) {
