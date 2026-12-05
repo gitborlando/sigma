@@ -24,7 +24,11 @@ export type DesignGeomInfo = Record<
   DesignGeomFieldValue | typeof MIXED_VALUE
 >
 
-export type DesignGeomFieldContext = { docMutator: DocMutator; yDoc: YDoc }
+export type DesignGeomFieldContext = {
+  docHelper: DocHelper
+  docMutator: DocMutator
+  yDoc: YDoc
+}
 
 type DesignGeomFieldBase<Value extends DesignGeomFieldValue> = {
   key: DesignGeomKey
@@ -79,11 +83,11 @@ const createMRectField = (key: DesignOBBKey): DesignNumberField => ({
   key,
   interaction: 'number',
   supports: () => true,
-  read: (node) => DocHelper.getMRect(node)[key],
-  apply: (node, value, { docMutator, yDoc }) => {
+  read: (node, { docHelper }) => docHelper.getMRect(node)[key],
+  apply: (node, value, { docHelper, docMutator, yDoc }) => {
     if (key === 'height' && node.variant === 'line') return
 
-    const mrect = DocHelper.getMRect(node)
+    const mrect = docHelper.getMRect(node)
     mrect[key] = value
 
     if (key === 'x' || key === 'y' || key === 'rotation') {
@@ -99,9 +103,9 @@ const aspectRatioField: DesignToggleField = {
   key: 'aspectRatio',
   interaction: 'toggle',
   supports: () => true,
-  read: (node) => DocHelper.getMRect(node).aspectRatio > 0,
-  apply: (node, value, { yDoc }) => {
-    const mrect = DocHelper.getMRect(node)
+  read: (node, { docHelper }) => docHelper.getMRect(node).aspectRatio > 0,
+  apply: (node, value, { docHelper, yDoc }) => {
+    const mrect = docHelper.getMRect(node)
     mrect.lockAspectRatio(value)
     yDoc.set<S.Node>([GRAPHS, node.id, 'aspectRatio'], mrect.aspectRatio)
   },

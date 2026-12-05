@@ -8,7 +8,8 @@ import { LRU } from 'tiny-lru'
 export type ImageRT = { width: number; height: number; image: HTMLImageElement }
 
 export class ImageMgr extends Service {
-  private imageCache = new LRU<ImageRT>(300)
+  private imageRTCache = new LRU<ImageRT>(300)
+  private pending = new Map<string, Promise<ImageRT | undefined>>()
 
   constructor() {
     super()
@@ -17,33 +18,44 @@ export class ImageMgr extends Service {
 
   getImage(key: string) {
     if (!key) return
-    return this.imageCache.get(key)
+    return this.imageRTCache.get(key)
   }
 
   async getImageAsync(key: string) {
-    const image = this.getImage(key)
-    if (image) return await image
+    if (!key) return
 
-    const loadedImage = await this.loadImage(key)
-    this.imageCache.set(key, loadedImage)
-    return loadedImage
+    const image = this.getImage(key)
+    if (image) return image
+
+    const existing = this.pending.get(key)
+    if (existing) return existing
+
+    const task = this.loadImage(key)
+      .then((imageRT) => {
+        if (imageRT) this.imageRTCache.set(key, imageRT)
+        return imageRT
+      })
+      .finally(() => this.pending.delete(key))
+    this.pending.set(key, task)
+    return task
   }
 
-  private async loadImage(key: string) {
-    const image = <ImageRT>{}
+  private loadImage(key: string) {
     const htmlImage = new globalThis.Image()
-    await new Promise<void>((resolve) => {
-      image.image = htmlImage
-      htmlImage.src = key
+    return new Promise<ImageRT | undefined>((resolve) => {
       htmlImage.onload = () => {
-        image.width = htmlImage.width
-        image.height = htmlImage.height
-        resolve()
+        if (htmlImage.width > 0 && htmlImage.height > 0) {
+          resolve({
+            width: htmlImage.width,
+            height: htmlImage.height,
+            image: htmlImage,
+          })
+        } else {
+          resolve(undefined)
+        }
       }
-      htmlImage.onerror = () => {
-        resolve()
-      }
+      htmlImage.onerror = () => resolve(undefined)
+      htmlImage.src = key
     })
-    return image
   }
 }

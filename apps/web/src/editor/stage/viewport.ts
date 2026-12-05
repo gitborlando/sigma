@@ -162,6 +162,8 @@ export class StageViewport extends Service {
       this.bound.width = window.innerWidth - left - right
       this.bound.height = window.innerHeight - top - bottom
       this.boundAABB = new AABB(0, 0, this.bound.width, this.bound.height)
+      this.sceneAABB = this.sceneMatrix.invertAABB(this.boundAABB)
+      this.prevSceneAABB = this.prevSceneMatrix.invertAABB(this.boundAABB)
     })
     setBound()
     return listen('resize', setBound)

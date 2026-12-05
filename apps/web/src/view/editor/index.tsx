@@ -1,70 +1,52 @@
 import { iife } from '@gitborlando/utils'
-import { withPrepare, withSuspense } from '@gitborlando/utils/react'
 import { Editor } from 'src/editor'
-import { createTextBreaker } from 'src/editor/render/text-break/text-breaker'
+import { EditorHeaderComp } from 'src/view/editor/header'
 import { LeftPanelComp } from 'src/view/editor/left-panel'
 import { RightPanelComp } from 'src/view/editor/right-panel'
 import { StageComp } from 'src/view/editor/stage/stage'
 import { EditorContext, useGlobal } from 'src/view/hooks/use-services'
-import { suspend } from 'suspend-react'
-import { EditorHeaderComp } from 'src/view/editor/header'
 
-const SkeletonLoading: FC<{}> = observer(({}) => {
-  return (
-    <img
-      src={Assets.editor.skeleton}
-      alt=''
-      style={{ width: '100vw', height: '100vh', display: 'block' }}
-    />
-  )
-})
-
-export const EditorComp = withSuspense(
-  withPrepare(
-    () => {
-      const textBreaker = suspend(createTextBreaker, ['text-breaker'])
-      return { textBreaker }
-    },
-    ({ textBreaker }) => {
-      const global = useGlobal()
-      const { fileId } = useParams<{ fileId: string }>()
-      const [editor] = useState(() => new Editor(global))
-      const [isSetup, setIsSetup] = useState(false)
-
-      const elemDrawer = editor.resolve('elemDrawer')
-      const session = editor.resolve('session')
-
-      useEffect(() => {
-        let disposed = false
-        elemDrawer.setTextBreaker(textBreaker)
-        iife(async () => {
-          await session.setupFile(fileId!)
-          if (!disposed) setIsSetup(true)
-        })
-        return () => {
-          editor.dispose()
-          disposed = true
-        }
-      }, [])
-
-      useEffect(() => {
-        if (isSetup) return session.onCanvasInited()
-      }, [isSetup])
-
-      if (!isSetup) return <SkeletonLoading />
-      return (
-        <EditorContext.Provider value={editor}>
-          <G vertical='auto 1fr'>
-            <EditorHeaderComp />
-            <G horizontal='auto 1fr auto'>
-              <LeftPanelComp />
-              <StageComp />
-              <RightPanelComp />
-            </G>
-          </G>
-        </EditorContext.Provider>
-      )
-    },
-  ),
-  <SkeletonLoading />,
+const SkeletonLoading: FC = () => (
+  <img
+    src={Assets.editor.skeleton}
+    alt=''
+    style={{ width: '100vw', height: '100vh', display: 'block' }}
+  />
 )
+
+export const EditorComp: FC = () => {
+  const global = useGlobal()
+  const { fileId } = useParams<{ fileId: string }>()
+  const [editor, setEditor] = useState<Editor | null>(null)
+
+  useEffect(() => {
+    setEditor(null)
+    if (!fileId) return
+
+    let disposed = false
+    const editor = new Editor(global)
+    iife(async () => {
+      await editor.resolve('session').setupFile(fileId)
+      if (!disposed) setEditor(editor)
+    })
+    return () => {
+      disposed = true
+      editor.dispose()
+      setEditor(null)
+    }
+  }, [fileId, global])
+
+  if (!editor) return <SkeletonLoading />
+  return (
+    <EditorContext.Provider value={editor}>
+      <G vertical='auto 1fr'>
+        <EditorHeaderComp />
+        <G horizontal='auto 1fr auto'>
+          <LeftPanelComp />
+          <StageComp />
+          <RightPanelComp />
+        </G>
+      </G>
+    </EditorContext.Provider>
+  )
+}

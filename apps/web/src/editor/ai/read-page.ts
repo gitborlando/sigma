@@ -1,5 +1,5 @@
 import Color from 'color'
-import { DocHelper } from '../doc/helper'
+import { MRect } from 'src/editor/geometry'
 import type { AiFill, AiPageSnapshot, AiSnapshotNode } from './schema'
 
 const toHex = (value: string) => {
@@ -68,7 +68,7 @@ export const readAiPage = (doc: S.Doc, pageId: string): AiPageSnapshot => {
     }
     nodes.push(item)
     if (supported) {
-      const rect = DocHelper.getMRect(node)
+      const rect = MRect.of(node)
       Object.assign(item, {
         x: rect.x,
         y: rect.y,

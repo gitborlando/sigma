@@ -1,8 +1,8 @@
-import { getSet } from '@gitborlando/utils'
+import { Service } from '@gitborlando/di-service'
+import { getSet, match } from '@gitborlando/utils'
 import { listen } from '@gitborlando/utils/browser'
 import { floor } from 'src/editor/geometry/base'
 import { RenderSurface } from 'src/editor/render/surface'
-import { Service } from '@gitborlando/di-service'
 
 export type StageCursorType =
   | 'select'
@@ -56,19 +56,14 @@ export class StageCursor extends Service {
 
   private getSvgUrl() {
     return getSet(this.svgCache, `${this.type}-${this.rotation}`, () => {
-      if (this.type === 'resize') {
-        return `url('${URL.createObjectURL(
-          new Blob([this.resizeSvg(this.rotation)], { type: 'image/svg+xml' }),
-        )}') 14 14, auto`
-      }
-      if (this.type === 'rotate') {
-        return `url('${URL.createObjectURL(
-          new Blob([this[this.type]], { type: 'image/svg+xml' }),
-        )}') 12 12, auto`
-      }
-      return `url('${URL.createObjectURL(
-        new Blob([this[this.type]], { type: 'image/svg+xml' }),
-      )}') 5 5, auto`
+      const svg =
+        this.type === 'resize' ? this.resizeSvg(this.rotation) : this[this.type]
+      const hotspot = match(this.type, {
+        resize: '14 14',
+        rotate: '12 12',
+        _: '5 5',
+      })
+      return `url('data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}') ${hotspot}, auto`
     })
   }
 

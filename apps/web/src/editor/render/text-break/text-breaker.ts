@@ -193,9 +193,16 @@ export class TextBreaker {
   }
 }
 
-export async function createTextBreaker() {
-  const trieBuffer = new Uint8Array(
-    await (await fetch(lineBreakClassesTrieUrl)).arrayBuffer(),
-  )
-  return new TextBreaker(trieBuffer)
+let textBreakerPromise: Promise<TextBreaker> | undefined
+
+export const createTextBreaker = () => {
+  if (textBreakerPromise) return textBreakerPromise
+  textBreakerPromise = fetch(lineBreakClassesTrieUrl)
+    .then((res) => res.arrayBuffer())
+    .then((buf) => new TextBreaker(new Uint8Array(buf)))
+    .catch((err) => {
+      textBreakerPromise = undefined
+      throw err
+    })
+  return textBreakerPromise
 }

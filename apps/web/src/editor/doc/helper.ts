@@ -22,12 +22,12 @@ export class DocHelper extends Service {
     return mergeOverrideArray(newItem, option || {}) as T
   }
 
-  static getMRect(node: S.Node) {
+  private mrectCache = new Map<ID, MRect>()
+
+  getMRect(node: S.Node) {
     const compare = [node.width, node.height, node.matrix, node.aspectRatio]
     return getSet(this.mrectCache, node.id, () => MRect.of(node), compare)
   }
-
-  private static mrectCache = new Map<ID, MRect>()
 
   isPageById(id: ID): boolean {
     const item = this.finder.findGraph(id)

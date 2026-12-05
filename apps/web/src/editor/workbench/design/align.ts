@@ -119,7 +119,7 @@ export class DesignAlign extends Service {
   private setAlignState(node: S.Node, shift: IXY) {
     if (shift.x === 0 && shift.y === 0) return
 
-    const mrect = DocHelper.getMRect(node)
+    const mrect = this.docHelper.getMRect(node)
     const newMRect = MRect.of(mrect).shift(shift)
     this.yDoc.set<S.Node>([GRAPHS, node.id, 'matrix'], newMRect.matrix)
     this.aligned = true

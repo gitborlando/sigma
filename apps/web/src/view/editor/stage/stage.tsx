@@ -19,7 +19,7 @@ import {
 
 export const StageComp: FC<{}> = observer(({}) => {
   const editor = useEditor()
-  const { renderTree } = useEditorServices()
+  const { renderTree, session } = useEditorServices()
 
   useEffect(() => {
     return renderElem(
@@ -35,6 +35,10 @@ export const StageComp: FC<{}> = observer(({}) => {
       renderTree.widgetRoot,
     )
   }, [editor, renderTree])
+
+  useEffect(() => {
+    session.onCanvasInited()
+  }, [session])
 
   return (
     <G>

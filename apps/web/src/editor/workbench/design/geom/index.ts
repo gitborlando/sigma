@@ -1,6 +1,7 @@
 import { Service } from '@gitborlando/di-service'
 import { objKeys } from '@gitborlando/utils'
 import { reflection } from 'first-di'
+import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { MIXED_VALUE } from 'src/shared/constant'
@@ -27,6 +28,7 @@ export class DesignGeom extends Service {
   @observable.ref currentFields = <DesignGeomField[]>[]
 
   constructor(
+    private readonly docHelper: DocHelper,
     private readonly docMutator: DocMutator,
     private readonly yDoc: YDoc,
   ) {
@@ -99,7 +101,11 @@ export class DesignGeom extends Service {
   }
 
   private createFieldContext(): DesignGeomFieldContext {
-    return { docMutator: this.docMutator, yDoc: this.yDoc }
+    return {
+      docHelper: this.docHelper,
+      docMutator: this.docMutator,
+      yDoc: this.yDoc,
+    }
   }
 
   private applyChangeToNode(

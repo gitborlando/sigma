@@ -306,7 +306,7 @@ export class ElemDrawer extends Service {
         const image = this.imageMgr.getImage(url)
         if (!image) {
           const elem = this.elem
-          this.imageMgr.getImageAsync(url).then(() => elem.dirty())
+          this.imageMgr.getImageAsync(url).then((img) => img && elem.dirty())
         } else {
           const { width, height } = this.node
           const rate = iife(() => {
@@ -399,7 +399,7 @@ export class ElemDrawer extends Service {
     const image = this.imageMgr.getImage(url)
     if (!image) {
       const elem = this.elem
-      this.imageMgr.getImageAsync(url).then(() => elem.dirty())
+      this.imageMgr.getImageAsync(url).then((img) => img && elem.dirty())
       return
     }
 
