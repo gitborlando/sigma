@@ -1,4 +1,4 @@
-import type { IXY } from '@gitborlando/geo'
+import { AABB, type IXY } from '@gitborlando/geo'
 import { firstOne, type NoopFunc } from '@gitborlando/utils'
 import { listen } from '@gitborlando/utils/browser'
 import { untracked } from 'mobx'
@@ -82,6 +82,7 @@ export class StageEvent extends Service {
       hitList?: Elem[]
       xy?: IXY
       globalXY?: IXY
+      inBounds?: boolean
     }) => any,
   ) {
     let stopped = false
@@ -94,10 +95,18 @@ export class StageEvent extends Service {
       for (let i = items.length - 1; i >= 0; i--) callback(items[i], i)
     }
 
+    const { x, y } = this.eventXY
+    const pointBounds = new AABB(x, y, x, y)
     const traverse = (props: { elem: Elem; hitList?: Elem[]; xy?: IXY }) => {
       const { elem, hitList } = props
       let xy = props.xy
-      if (!this.isElemVisible(elem)) return
+      if (elem.hidden) return
+      const inBounds =
+        elem.type !== 'sceneElem' ||
+        !elem.node ||
+        AABB.collide(elem.estimatedPaintRect, pointBounds)
+      if (elem.clip && !inBounds) return
+      if (!this.isElemVisible(elem) && !elem.children.length) return
 
       if (xy) {
         if (elem.node?.matrix) xy = Matrix.of(elem.renderMatrix).invertXY(xy)
@@ -107,7 +116,15 @@ export class StageEvent extends Service {
           traverse({ elem: child, hitList: hitChildElems, xy }),
         )
         if (elem.type === 'sceneElem') this.hitSceneElems.push(...hitChildElems)
-        walk({ elem, stopped, stopPropagation, hitList, xy, globalXY: this.eventXY })
+        walk({
+          elem,
+          stopped,
+          stopPropagation,
+          hitList,
+          xy,
+          inBounds,
+          globalXY: this.eventXY,
+        })
       } else {
         reverseFor(elem.children, (child) => {
           traverse({ elem: child })
@@ -136,8 +153,8 @@ export class StageEvent extends Service {
     this.prepareHitTest(XY.client(e))
 
     this.traverseRootElems(
-      ({ elem, stopped, stopPropagation, hitList, xy, globalXY }) => {
-        const hit = elem.hitTest(xy!)
+      ({ elem, stopped, stopPropagation, hitList, xy, globalXY, inBounds }) => {
+        const hit = !!xy && inBounds !== false && elem.hitTest(xy)
 
         if (hit) {
           hitList?.push(elem)
