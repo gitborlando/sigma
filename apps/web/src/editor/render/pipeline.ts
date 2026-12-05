@@ -5,7 +5,7 @@ import { Disposer } from '@gitborlando/toolkit/disposer'
 import { createTraverser } from '@gitborlando/toolkit/traverser'
 import type { NoopFunc } from '@gitborlando/utils'
 import { untracked } from 'mobx'
-import { max } from 'src/editor/geometry'
+import { Matrix, max } from 'src/editor/geometry'
 import { abs, round } from 'src/editor/geometry/base'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { Elem } from 'src/editor/render/elem/elem'
@@ -188,12 +188,15 @@ export class RenderPipeline extends Service {
     })
   }
 
-  private drawElem(elem: Elem) {
-    if (!this.isElemVisible(elem, this.elemLatestPaintRectMap?.get(elem))) return
+  private drawElem(elem: Elem, shouldRender?: (elem: Elem) => boolean) {
+    if (elem.hidden || (shouldRender && !shouldRender(elem))) return
+    const visible = this.isElemVisible(elem, this.elemLatestPaintRectMap?.get(elem))
+    if (!visible && (elem.clip || !elem.children.length)) return
 
+    let drawSelf = visible
     if (this.setting.ignoreUnVisible && elem.optimize) {
       const visualSize = this.renderSurface.getVisualSize(elem.aabb)
-      if (visualSize.x < 2 && visualSize.y < 2) return
+      if (visualSize.x < 2 && visualSize.y < 2) drawSelf = false
     }
 
     const resetCtx = this.renderSurface.setCurrentCtxType(
@@ -206,14 +209,16 @@ export class RenderPipeline extends Service {
 
       if (elem.node) {
         resetTransform = this.renderSurface.setTransform(elem.renderMatrix)
-        this.renderSurface.ctxSaveRestore(() => {
-          this.elemDrawer.draw(elem, ctx, path2d)
-        })
+        if (drawSelf || elem.clip) {
+          this.renderSurface.ctxSaveRestore(() =>
+            this.elemDrawer.draw(elem, ctx, path2d),
+          )
+        }
       }
 
       if (elem.children.length) {
         if (elem.clip) ctx.clip(path2d)
-        elem.children.forEach((child) => this.drawElem(child))
+        elem.children.forEach((child) => this.drawElem(child, shouldRender))
       }
 
       resetTransform()
@@ -242,11 +247,16 @@ export class RenderPipeline extends Service {
     if (this.fullRenderElemsMinHeap.length) this.requestRender('nextFullRender')
   }
 
-  private patchRender(rerenderElems: Set<Elem>) {
-    this.renderSurface.transformCanvas()
-
-    this.renderTree.sceneRoot.children.forEach((elem) => {
-      if (rerenderElems.has(elem)) this.drawElem(elem)
+  private patchRender(areas: AABB[]) {
+    const intersects = (elem: Elem): boolean => {
+      if (elem.hidden) return false
+      const bounds =
+        this.elemLatestPaintRectMap?.get(elem) ?? elem.estimatedPaintRect
+      if (areas.some((area) => AABB.collide(area, bounds))) return true
+      return !elem.clip && elem.children.some(intersects)
+    }
+    this.renderTree.sceneElems.forEach((elem) => {
+      this.drawElem(elem, intersects)
     })
   }
 
@@ -254,15 +264,8 @@ export class RenderPipeline extends Service {
     if (this.renderType) return
 
     const { width, height } = this.bufferCanvas
+    if (!width || !height) return
     const delta = XY.of(cur).minus(prev)
-    const rerenderElems = new Set<Elem>()
-
-    const traverse = (elem: Elem) => {
-      if (!this.isElemVisible(elem)) return
-      if (AABB.include(this.stageViewport.prevSceneAABB, elem.aabb) === 1) return
-      rerenderElems.add(elem)
-    }
-
     const idealX = delta.x * dpr + this.accumulatedErrorX
     const idealY = delta.y * dpr + this.accumulatedErrorY
     const actualX = round(idealX)
@@ -270,26 +273,40 @@ export class RenderPipeline extends Service {
 
     this.accumulatedErrorX = idealX - actualX
     this.accumulatedErrorY = idealY - actualY
+    if (!actualX && !actualY) return
 
     this.bufferCtx.clearRect(0, 0, width, height)
-    this.bufferCtx.drawImage(
-      this.renderSurface.getCanvas(),
-      0,
-      0,
-      width,
-      height,
-      actualX,
-      actualY,
-      width,
-      height,
-    )
+    this.bufferCtx.drawImage(this.renderSurface.getCanvas(), actualX, actualY)
 
     const ctx = this.renderSurface.getMainCtx()
+    ctx.save()
     ctx.clearRect(0, 0, width, height)
-    ctx.drawImage(this.bufferCanvas, 0, 0, width, height, 0, 0, width, height)
+    ctx.drawImage(this.bufferCanvas, 0, 0)
 
-    this.renderTree.sceneRoot.children.forEach(traverse)
-    this.renderSurface.ctxSaveRestore(() => this.patchRender(rerenderElems))
+    const stripWidth = Math.min(Math.abs(actualX), width)
+    const stripHeight = Math.min(Math.abs(actualY), height)
+    const strips = []
+    if (stripWidth) {
+      const x = actualX > 0 ? 0 : width - stripWidth
+      strips.push(new AABB(x, 0, x + stripWidth, height))
+    }
+    if (stripHeight && stripWidth < width) {
+      const x = actualX > 0 ? stripWidth : 0
+      const y = actualY > 0 ? 0 : height - stripHeight
+      strips.push(new AABB(x, y, x + width - stripWidth, y + stripHeight))
+    }
+
+    const path = new Path2D()
+    strips.forEach(({ minX, minY, maxX, maxY }) => {
+      ctx.clearRect(minX, minY, maxX - minX, maxY - minY)
+      path.rect(minX, minY, maxX - minX, maxY - minY)
+    })
+    ctx.clip(path)
+    this.renderSurface.transformCanvas()
+    const { a, b, c, d, e: tx, f: ty } = ctx.getTransform()
+    const transform = Matrix.of({ a, b, c, d, tx, ty })
+    this.patchRender(strips.map((strip) => transform.invertAABB(strip)))
+    ctx.restore()
   }
 
   private partialRender() {
@@ -310,42 +327,24 @@ export class RenderPipeline extends Service {
     }).traverse([...this.renderTree.dirtyElems])
 
     this.renderTree.dirtyElems.clear()
-    if (dirtyRects.length === 0) return
-
-    const rerenderElems = new Set<Elem>()
-    const antialiasPadding = 1 / (dpr * this.stageViewport.zoom)
-    let dirtyArea = AABB.extend(AABB.merge(dirtyRects), antialiasPadding)
-    let needRetest = true
-
-    const traverser = createTraverser<Elem>({
-      enter: (elem) => {
-        const latestPaintRect =
-          this.elemLatestPaintRectMap?.get(elem) ?? elem.estimatedPaintRect
-        if (!this.isElemVisible(elem, latestPaintRect)) return false
-        if (!AABB.collide(dirtyArea, latestPaintRect)) return false
-
-        if (AABB.include(dirtyArea, latestPaintRect) !== 1) {
-          dirtyArea = AABB.merge([dirtyArea, latestPaintRect])
-          needRetest = true
-        }
-        rerenderElems.add(elem)
-      },
-    })
-
-    while (needRetest) {
-      needRetest = false
-      rerenderElems.clear()
-      traverser.traverse(this.renderTree.sceneElems)
+    if (dirtyRects.length === 0) {
+      this.elemLatestPaintRectMap = undefined
+      return
     }
 
-    this.renderSurface.ctxSaveRestore(() => {
-      this.renderSurface.transformCanvas()
-      const { minX, minY, maxX, maxY } = dirtyArea
-      this.renderSurface.getMainCtx().clearRect(minX, minY, maxX - minX, maxY - minY)
-      this.DEV_dirtyArea = dirtyArea
-    })
-
-    this.renderSurface.ctxSaveRestore(() => this.patchRender(rerenderElems))
+    const antialiasPadding = 1 / (dpr * this.stageViewport.zoom)
+    const dirtyArea = AABB.extend(AABB.merge(dirtyRects), antialiasPadding)
+    const ctx = this.renderSurface.getMainCtx()
+    ctx.save()
+    this.renderSurface.transformCanvas()
+    const { minX, minY, maxX, maxY } = dirtyArea
+    const path = new Path2D()
+    path.rect(minX, minY, maxX - minX, maxY - minY)
+    ctx.clip(path)
+    ctx.clearRect(minX, minY, maxX - minX, maxY - minY)
+    this.patchRender([dirtyArea])
+    ctx.restore()
+    this.DEV_dirtyArea = dirtyArea
     this.elemLatestPaintRectMap = undefined
   }
 
