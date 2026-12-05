@@ -40,12 +40,12 @@ export class Select extends Service {
   }
 
   @computed get selectIds() {
-    const graphs = this.yDoc.observedDoc.graphs
+    const graphs = this.yDoc.observedGraphs()
     return Object.keys(this.selection).filter((id) => graphs[id]?.type === 'node')
   }
 
   get observedSelectedNodes() {
-    return this.selectIds.map((id) => this.yDoc.observedDoc.graphs[id] as S.Node)
+    return this.selectIds.map((id) => this.yDoc.observedGraph(id) as S.Node)
   }
 
   getSelectedNodes() {

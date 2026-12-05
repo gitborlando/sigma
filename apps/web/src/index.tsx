@@ -1,7 +1,6 @@
 import { limitConsoleMaxError } from '@gitborlando/utils/browser'
 import { setupAPIImplements } from '@sigma/api'
 import { supabaseServices } from '@sigma/supabase'
-import { enablePatches } from 'immer'
 import { configure } from 'mobx'
 import { createRoot } from 'react-dom/client'
 import 'reflect-metadata'
@@ -9,7 +8,6 @@ import { Global } from 'src/global'
 import { App } from 'src/view/app'
 import { GlobalContext } from 'src/view/hooks/use-services'
 
-enablePatches()
 limitConsoleMaxError({ enable: isDEV })
 configure({ enforceActions: 'never' })
 

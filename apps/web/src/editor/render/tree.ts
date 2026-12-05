@@ -1,6 +1,5 @@
 import { Service } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
-import { clone } from '@gitborlando/utils'
 import { DocFinder } from 'src/editor/doc/finder'
 import { DocHelper } from 'src/editor/doc/helper'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
@@ -115,7 +114,7 @@ export class RenderTree extends Service {
 
     const elem = this.findElem(node.id)
 
-    elem.node = clone(node)
+    elem.node = node
     elem.optimize = true
     elem.dirty()
 

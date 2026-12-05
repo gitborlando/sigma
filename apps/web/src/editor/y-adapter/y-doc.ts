@@ -1,9 +1,9 @@
 import { Service } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
-import { clone, ThisAsAny } from '@gitborlando/utils'
+import { getSet, ThisAsAny } from '@gitborlando/utils'
 import { YPlain, type YPlainChange, type YPlainPatch } from '@gitborlando/y-plain'
-import { createAtom } from 'mobx'
-import { Y_STATE_LOCAL_ORIGIN } from 'src/shared/constant'
+import { createAtom, runInAction, type IAtom } from 'mobx'
+import { GRAPHS, Y_STATE_LOCAL_ORIGIN } from 'src/shared/constant'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import * as Y from 'yjs'
 
@@ -27,16 +27,27 @@ export class YDoc extends Service {
   private patches: YDocPatch[] = []
   private downstream = new Set<YDocDownstream>()
 
-  private stateAtom = createAtom('YDoc.observedDoc')
+  private graphAtomMap = new Map<ID, IAtom>()
+  private graphsAtom = createAtom('YDoc.graphs')
 
   constructor() {
     super()
     autoBind(this)
   }
 
-  get observedDoc() {
-    this.stateAtom.reportObserved()
-    return this.plain.state
+  observedGraph(id: ID) {
+    getSet(this.graphAtomMap, id, () => {
+      const atom = createAtom(`YDoc.graphs.${id}`, undefined, () => {
+        if (this.graphAtomMap.get(id) === atom) this.graphAtomMap.delete(id)
+      })
+      return atom
+    }).reportObserved()
+    return this.doc.graphs[id]
+  }
+
+  observedGraphs() {
+    this.graphsAtom.reportObserved()
+    return this.doc.graphs
   }
 
   get doc() {
@@ -124,11 +135,25 @@ export class YDoc extends Service {
       if (!patches.length) return
       isDEV && (ThisAsAny.doc = this.doc)
 
-      this.patches.push(...clone(patches))
+      this.patches.push(...patches)
       this.downstream.forEach((handle) => handle(patches))
       patches.forEach((patch) => this.flushPatch$.dispatch(patch))
 
-      this.stateAtom.reportChanged()
+      runInAction(() => {
+        for (const { keys, type } of patches) {
+          const rootPath = keys[0]
+          const nextPath = keys[1]
+          if (rootPath !== GRAPHS || typeof nextPath !== 'string') continue
+
+          const id = nextPath
+          this.graphAtomMap.get(id)?.reportChanged()
+
+          if (keys.length !== 2 || type === 'replace') continue
+
+          if (type === 'remove') this.graphAtomMap.delete(id)
+          this.graphsAtom.reportChanged()
+        }
+      })
     })
   }
 }

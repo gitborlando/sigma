@@ -78,15 +78,16 @@ export class NodeAction extends Service {
   }
 
   pasteNodes() {
-    if (!this.copiedIds.length) return
+    const graphs = this.yDoc.doc.graphs
+    const ids = this.copiedIds.filter((id) => Object.hasOwn(graphs, id))
+    if (!ids.length) return
 
     let newSelection = <Selection>{}
 
     this.yDoc.transact(() => {
-      newSelection = this.docMutator.cloneNodes(this.copiedIds)
+      newSelection = this.docMutator.cloneNodes(ids)
     })
     this.select.replaceSelection(newSelection)
-    this.copiedIds = []
 
     this.undo.track('all', `${t('paste nodes')}: ${objKeys(newSelection).length}`)
   }

@@ -1,11 +1,12 @@
 import { Service } from '@gitborlando/di-service'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocFinder } from 'src/editor/doc/finder'
+import { Undo } from 'src/editor/action/undo'
 import { DocHelper } from 'src/editor/doc/helper'
+import { createGraphTraverse } from 'src/editor/doc/traverse'
 import { Select } from 'src/editor/select'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { GRAPHS } from 'src/shared/constant'
-import { YDoc } from '../y-adapter/y-doc'
-import { Undo } from './undo'
 
 @reflection
 export class PageAction extends Service {
@@ -30,14 +31,24 @@ export class PageAction extends Service {
   }
 
   removePage = (page: S.Page) => {
-    const pageIds = this.yDoc.doc.meta.pageIds
-    if (pageIds.length === 1) return
+    const doc = this.yDoc.doc
+    const pageIds = doc.meta.pageIds
+    const pageIndex = pageIds.indexOf(page.id)
+    const currentPage = doc.graphs[page.id]
+    if (pageIds.length <= 1 || pageIndex < 0 || !DocHelper.isPage(currentPage))
+      return
 
     this.yDoc.transact(() => {
+      createGraphTraverse({
+        getDoc: () => doc,
+        leave: ({ graph }) => {
+          this.yDoc.delete([GRAPHS, graph.id])
+        },
+      })(currentPage.childIds)
       this.yDoc.delete<S.Page>([GRAPHS, page.id])
-      this.yDoc.delete<S.Meta>(['meta', 'pageIds', pageIds.indexOf(page.id)])
+      this.yDoc.delete<S.Meta>(['meta', 'pageIds', pageIndex])
     })
-    this.select.selectPage(pageIds[0])
+    this.select.selectPage(this.yDoc.doc.meta.pageIds[0])
     this.undo.track('all', t('delete page'))
   }
 
