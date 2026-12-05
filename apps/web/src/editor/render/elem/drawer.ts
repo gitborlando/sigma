@@ -32,11 +32,7 @@ export class ElemDrawer extends Service {
     autoBind(this)
   }
 
-  textBreaker?: TextBreaker
-
-  setTextBreaker(textBreaker: TextBreaker) {
-    this.textBreaker = textBreaker
-  }
+  readonly textBreaker = new TextBreaker()
 
   draw = (elem: Elem, ctx: CanvasRenderingContext2D, path2d: Path2D) => {
     this.node = elem.node
@@ -240,15 +236,10 @@ export class ElemDrawer extends Service {
 
   private breakText() {
     const { content, style, width } = this.node as S.Text
-    const { letterSpacing } = style
-
     this.splitTexts = getSet(
       this.splitTextsCache,
       this.node.id,
-      () => {
-        if (!this.textBreaker) throw new Error('TextBreaker not initialized')
-        return this.textBreaker.breakText(content, width, style, letterSpacing)
-      },
+      () => this.textBreaker.breakText(content, width, style),
       [content, width, style],
     )
   }

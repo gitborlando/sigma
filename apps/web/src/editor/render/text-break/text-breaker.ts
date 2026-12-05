@@ -1,13 +1,10 @@
-import { iife } from '@gitborlando/utils'
 import { memoize } from 'es-toolkit'
-import { findNextGraphemeBreak, findPreviousGraphemeBreak } from './grapheme-break'
-import { LineBreaker, UnicodeTrie } from './line-break'
-import lineBreakClassesTrieUrl from './line-break/classes.trie?url'
 
-const SPACE = '\u0020'
-const ELLIPSIS = '\u2026'
-const LINE_BREAK_REGEX = /^(\r|\n|\r\n)$/
-const MULTIPLE_SPACE_REGEX = new RegExp(`${SPACE}(${SPACE})+`, 'g')
+const wordSegmenter = new Intl.Segmenter(undefined, { granularity: 'word' })
+const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+const trailingPunctuation = /^[\p{Pe}\p{Pf},.!?:;…。！？、，：；％%]+$/u
+const space = ' '
+const ellipsis = '…'
 
 export type ISplitText = {
   width: number
@@ -16,9 +13,20 @@ export type ISplitText = {
   ellipsisDelta?: number
 }
 
-export class TextBreaker {
-  private lineBreakTrie: UnicodeTrie
+function* wordChunks(paragraph: string) {
+  let chunk = ''
+  for (const { segment } of wordSegmenter.segment(paragraph)) {
+    if (chunk && chunk !== space && trailingPunctuation.test(segment)) {
+      chunk += segment
+      continue
+    }
+    if (chunk) yield chunk
+    chunk = segment
+  }
+  if (chunk) yield chunk
+}
 
+export class TextBreaker {
   private createMeasureText = memoize((fontStyle: string) => {
     const canvas = new OffscreenCanvas(100, 100)
     const ctx = canvas.getContext('2d', { alpha: false })!
@@ -26,10 +34,6 @@ export class TextBreaker {
     ctx.font = fontStyle
     return memoize((string: string) => ctx.measureText(string))
   })
-
-  constructor(lineBreakClassesBuffer: Uint8Array) {
-    this.lineBreakTrie = new UnicodeTrie(lineBreakClassesBuffer)
-  }
 
   measureText(text: string, fontStyle: string) {
     const measureText = this.createMeasureText(fontStyle)
@@ -52,157 +56,96 @@ export class TextBreaker {
       align: 'left' | 'center' | 'right'
     },
     maxLines?: number,
-  ) {
-    // Trim and replace multiple spaces with single one
-    text = (text || '').trim().replace(MULTIPLE_SPACE_REGEX, SPACE)
-
+  ): ISplitText[] {
+    text = (text || '').trim().replace(/ +/g, space)
     if (!text) return []
 
     const { fontWeight, fontSize, fontFamily, letterSpacing, align } = style
-    const font = `${fontWeight} ${fontSize}px ${fontFamily}`
-
-    const measureText = this.createMeasureText(font)
-    const measureWidth = (text: string) => {
-      return measureText(text).width + letterSpacing
-    }
-
-    const spaceLength = measureWidth(SPACE)
-
-    const lineBreaker = new LineBreaker(this.lineBreakTrie, text)
+    const measureText = this.createMeasureText(
+      `${fontWeight} ${fontSize}px ${fontFamily}`,
+    )
+    const measure = (grapheme: string) => measureText(grapheme).width + letterSpacing
+    const spaceWidth = measure(space)
     const splitText: ISplitText[] = []
+    let line: string[] = []
+    let width = 0
+    let leadingSpace = false
+    let truncated = false
 
-    let currentLineWidth = 0
-    let lineStartIndex = 0
-    let lineEndIndex = 0
-
-    const getWidthWithoutLastSpace = (charIndex: number, width: number) =>
-      text.charAt(charIndex) === SPACE ? width - spaceLength : width
-
-    const addCurrentLine = () => {
-      if (lineEndIndex > lineStartIndex) {
-        const start = iife(() => {
-          if (align === 'left') return 0
-          if (align === 'center') return (maxWidth - currentLineWidth) / 2
-          if (align === 'right') return maxWidth - currentLineWidth
-        })!
-        splitText.push({
-          start,
-          width: getWidthWithoutLastSpace(lineEndIndex - 1, currentLineWidth),
-          text: text.slice(lineStartIndex, lineEndIndex).trim(),
-        })
-      }
-      if (maxLines && splitText.length === maxLines) {
-        if (lineEndIndex < text.length) {
-          const ellipsisLength = measureWidth(ELLIPSIS)
-          const lastLine = splitText[splitText.length - 1]
-          if (lastLine.width + ellipsisLength <= maxWidth) {
-            lastLine.ellipsisDelta = ellipsisLength
-            lastLine.text += ELLIPSIS
-          } else {
-            // Remove grapheme(s) from the end to give space to ellipsis
-            let index = lastLine.text.length
-            let widthAvailable = 0
-            while (index > 0 && widthAvailable < ellipsisLength) {
-              const previousIndex = findPreviousGraphemeBreak(lastLine.text, index)
-              const grapheme = text.slice(previousIndex, index)
-              widthAvailable += measureWidth(grapheme)
-              index = previousIndex
-            }
-            lastLine.ellipsisDelta = widthAvailable - ellipsisLength
-            lastLine.text = lastLine.text.slice(0, index) + ELLIPSIS
-          }
-        }
-        return true
-      } else {
+    const addLine = () => {
+      if (maxLines && splitText.length >= maxLines) {
+        truncated = true
         return false
       }
+
+      splitText.push({ text: line.join(''), width, start: 0 })
+      line = []
+      width = 0
+      leadingSpace = false
+      return true
     }
 
-    let nextBreak: ReturnType<typeof lineBreaker.nextBreak>
+    paragraphs: for (const paragraph of text.split(/\r\n|\r|\n/)) {
+      for (const chunk of wordChunks(paragraph.trim())) {
+        if (chunk === space) {
+          leadingSpace = line.length > 0
+          continue
+        }
 
-    let breakStart = lineStartIndex
-    while ((nextBreak = lineBreaker.nextBreak())) {
-      let breakWidth = 0
-      const breakEnd = nextBreak.position
-      let index = breakStart
-      while (index < breakEnd) {
-        const nextIndex = Math.min(findNextGraphemeBreak(text, index), breakEnd)
-        const grapheme = text.slice(index, nextIndex)
-        const graphemeWidth = LINE_BREAK_REGEX.test(grapheme)
-          ? 0
-          : measureWidth(grapheme)
-
-        if (breakWidth + (grapheme === SPACE ? 0 : graphemeWidth) > maxWidth) {
-          // Word is too long, we have to break it
-
-          // We add current line if any and reset its values
-          if (addCurrentLine()) {
-            return splitText
+        const graphemes = Array.from(
+          graphemeSegmenter.segment(chunk),
+          ({ segment }) => ({ segment, width: measure(segment) }),
+        )
+        const chunkWidth = graphemes.reduce(
+          (sum, grapheme) => sum + grapheme.width,
+          0,
+        )
+        if (
+          line.length &&
+          width + chunkWidth + (leadingSpace ? spaceWidth : 0) > maxWidth
+        ) {
+          if (!addLine()) break paragraphs
+        }
+        if (leadingSpace) {
+          line.push(space)
+          width += spaceWidth
+          leadingSpace = false
+        }
+        for (const grapheme of graphemes) {
+          if (
+            line.length &&
+            chunkWidth > maxWidth &&
+            width + grapheme.width > maxWidth
+          ) {
+            if (!addLine()) break paragraphs
           }
-
-          // Then add a new line with current partial word
-          lineStartIndex = breakStart
-          lineEndIndex = index
-          currentLineWidth = breakWidth
-          if (addCurrentLine()) {
-            return splitText
-          }
-
-          // Reset values
-          lineStartIndex = index
-          lineEndIndex = index
-          currentLineWidth = 0
-          breakStart = index
-          breakWidth = 0
+          line.push(grapheme.segment)
+          width += grapheme.width
         }
-
-        breakWidth += graphemeWidth
-        index = nextIndex
       }
-
-      if (
-        currentLineWidth + getWidthWithoutLastSpace(breakEnd - 1, breakWidth) >
-        maxWidth
-      ) {
-        if (addCurrentLine()) {
-          return splitText
-        }
-        lineStartIndex = breakStart
-        lineEndIndex = breakEnd
-        currentLineWidth = breakWidth
-      } else {
-        currentLineWidth += breakWidth
-        lineEndIndex = breakEnd
-      }
-
-      if (nextBreak.required) {
-        if (addCurrentLine()) {
-          return splitText
-        }
-        lineStartIndex = breakEnd
-        lineEndIndex = breakEnd
-        currentLineWidth = 0
-      }
-
-      breakStart = breakEnd
+      if (!addLine()) break
     }
 
-    addCurrentLine()
+    if (truncated) {
+      const last = splitText[splitText.length - 1]
+      const originalWidth = last.width
+      const ellipsisWidth = measure(ellipsis)
+      const graphemes = Array.from(graphemeSegmenter.segment(last.text))
+      while (graphemes.length) {
+        const tail = graphemes[graphemes.length - 1].segment
+        if (last.width + ellipsisWidth <= maxWidth && tail !== space) break
+        last.width -= measure(tail)
+        graphemes.pop()
+      }
+      last.text = graphemes.map(({ segment }) => segment).join('') + ellipsis
+      last.width += ellipsisWidth
+      last.ellipsisDelta = last.width - originalWidth
+    }
 
+    for (const line of splitText) {
+      if (align === 'center') line.start = (maxWidth - line.width) / 2
+      if (align === 'right') line.start = maxWidth - line.width
+    }
     return splitText
   }
-}
-
-let textBreakerPromise: Promise<TextBreaker> | undefined
-
-export const createTextBreaker = () => {
-  if (textBreakerPromise) return textBreakerPromise
-  textBreakerPromise = fetch(lineBreakClassesTrieUrl)
-    .then((res) => res.arrayBuffer())
-    .then((buf) => new TextBreaker(new Uint8Array(buf)))
-    .catch((err) => {
-      textBreakerPromise = undefined
-      throw err
-    })
-  return textBreakerPromise
 }

@@ -1,11 +1,9 @@
 import { Service } from '@gitborlando/di-service'
 import autoBind from 'auto-bind'
 import { Undo } from 'src/editor/action/undo'
-import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { batchStageUpdates } from 'src/editor/render/react/reconciler'
 import { RenderSurface } from 'src/editor/render/surface'
-import { createTextBreaker } from 'src/editor/render/text-break/text-breaker'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { StageCursor } from 'src/editor/stage/cursor'
@@ -22,7 +20,6 @@ export class Session extends Service {
     private readonly ySync: YSync,
     private readonly undo: Undo,
     private readonly select: Select,
-    private readonly elemDrawer: ElemDrawer,
     private readonly renderSurface: RenderSurface,
     private readonly renderPipeline: RenderPipeline,
     private readonly renderTree: RenderTree,
@@ -41,11 +38,7 @@ export class Session extends Service {
   async setupFile(id: string, doc?: S.Doc) {
     if (id === this.sessionId) return
 
-    const [textBreaker] = await Promise.all([
-      createTextBreaker(),
-      this.yDoc.setup(id, doc).then(() => this.ySync.setup(id)),
-    ])
-    this.elemDrawer.setTextBreaker(textBreaker)
+    await this.yDoc.setup(id, doc).then(() => this.ySync.setup(id))
 
     this.yDoc.register(this.layerNodeTree.onYDocPatch)
     // this.yDoc.onPatch(this.nodeAction.onYDocPatch)
