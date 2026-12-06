@@ -7,7 +7,34 @@ const UiKitPage = import.meta.env.DEV
   ? lazy(() => import('src/view/pages/ui-kit'))
   : null
 
+const DemoPage = import.meta.env.DEV
+  ? lazy(() => import('src/view/pages/demo'))
+  : null
+const DemoRunner = import.meta.env.DEV
+  ? lazy(() => import('src/view/pages/demo/runner'))
+  : null
+
 const router = createBrowserRouter([
+  ...(DemoPage && DemoRunner
+    ? [
+        {
+          path: '/demo',
+          element: (
+            <Suspense fallback={null}>
+              <DemoPage />
+            </Suspense>
+          ),
+        },
+        {
+          path: '/demo/:demoId',
+          element: (
+            <Suspense fallback={null}>
+              <DemoRunner />
+            </Suspense>
+          ),
+        },
+      ]
+    : []),
   ...(UiKitPage
     ? [
         {

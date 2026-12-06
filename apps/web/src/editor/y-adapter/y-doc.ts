@@ -15,7 +15,7 @@ type YDocDownstream = (patches: YDocPatch[]) => void
 export class YDoc extends Service {
   yDoc!: Y.Doc
   plain!: YPlain<S.Doc>
-  persistence!: IndexeddbPersistence
+  persistence?: IndexeddbPersistence
 
   flushPatch$ = Signal.create<YDocPatch>()
   beforeDestroy$ = Signal.create()
@@ -74,11 +74,13 @@ export class YDoc extends Service {
     return this.plain.delete
   }
 
-  async setup(id: string, doc?: S.Doc) {
+  async setup(id: string, doc?: S.Doc, { persist = true } = {}) {
     this.yDoc = new Y.Doc()
 
-    this.persistence = new IndexeddbPersistence(id, this.yDoc)
-    await this.persistence.whenSynced
+    if (persist) {
+      this.persistence = new IndexeddbPersistence(id, this.yDoc)
+      await this.persistence.whenSynced
+    }
 
     this.plain = autoBind(new YPlain(this.yDoc.getMap<unknown>('doc'), doc))
 
