@@ -1,10 +1,9 @@
 import { Service } from '@gitborlando/di-service'
-import { AABB, type IXY } from '@gitborlando/geo'
+import { AABB } from '@gitborlando/geo'
 import { getSet, iife, loopFor, match } from '@gitborlando/utils'
 import { StorageAPI } from '@sigma/api'
 import { clamp } from 'es-toolkit'
-import { HitTest, Matrix } from 'src/editor/geometry'
-import { pointsOnBezierCurves } from 'src/editor/geometry/bezier/points-of-bezier'
+import { Matrix } from 'src/editor/geometry'
 import { ISplitText, TextBreaker } from 'src/editor/render/text-break/text-breaker'
 import { Setting } from 'src/editor/setting'
 import { StageViewport } from 'src/editor/stage/viewport'
@@ -32,6 +31,8 @@ export class ElemDrawer extends Service {
     autoBind(this)
   }
 
+  private hitCtx = new OffscreenCanvas(1, 1).getContext('2d')!
+
   readonly textBreaker = new TextBreaker()
 
   draw = (elem: Elem, ctx: CanvasRenderingContext2D, path2d: Path2D) => {
@@ -42,23 +43,20 @@ export class ElemDrawer extends Service {
 
     this.drawShapePath()
 
-    this.node.fills.forEach((fill, i) => {
-      this.ctx.save()
-      this.drawShadow(this.node.shadows[i])
-      this.drawFill(fill)
-      this.ctx.restore()
-    })
-
-    this.node.stroke.fills.forEach((fill, i) => {
-      this.ctx.save()
-      this.drawShadow(this.node.shadows[i])
-      this.drawStroke(this.node.stroke, fill)
-      this.ctx.restore()
-    })
-
-    // this.drawOutline()
-    this.drawTextDecoration()
     this.updateHitTest()
+    ctx.globalAlpha = this.node.opacity ?? 1
+    this.node.shadows.forEach(this.drawShadow)
+    this.node.fills.forEach((fill) => {
+      ctx.save()
+      this.drawFill(fill)
+      ctx.restore()
+    })
+    this.node.stroke.fills.forEach((fill) => {
+      ctx.save()
+      this.drawStroke(this.node.stroke, fill)
+      ctx.restore()
+    })
+    this.drawTextDecoration()
 
     elem.cachePaintRect(this.measurePaintRect(elem))
   }
@@ -69,20 +67,20 @@ export class ElemDrawer extends Service {
     const shapeBounds = this.getShapeBounds()
     const paintBounds = [shapeBounds]
 
-    this.node.fills.forEach((_, i) => {
-      const shadowBounds = this.getShadowBounds(this.node.shadows[i], shapeBounds)
-      if (shadowBounds) paintBounds.push(shadowBounds)
-    })
-
-    const { stroke } = this.node
+    const { stroke, shadows } = this.node
+    const strokeBounds = this.getStrokeBounds(shapeBounds, stroke)
     if (stroke.visible && stroke.fills.some((fill) => fill.visible)) {
-      const strokeBounds = this.getStrokeBounds(shapeBounds, stroke)
-      stroke.fills.forEach((fill, i) => {
-        if (!fill.visible) return
-        const shadowBounds = this.getShadowBounds(this.node.shadows[i], strokeBounds)
-        if (shadowBounds) paintBounds.push(shadowBounds)
-      })
       paintBounds.push(strokeBounds)
+    }
+    for (const shadow of shadows) {
+      if (!shadow.visible || !shadow.fill.visible || shadow.fill.type !== 'color')
+        continue
+      paintBounds.push(
+        this.getShadowBounds(
+          shadow,
+          this.isClosedPath() ? shapeBounds : strokeBounds,
+        ),
+      )
     }
 
     const antialiasPadding = 1 / (dpr * this.stageViewport.zoom)
@@ -268,7 +266,7 @@ export class ElemDrawer extends Service {
       return this.ctx.fill(this.path2d)
     }
 
-    this.ctx.globalAlpha = fill.alpha
+    this.ctx.globalAlpha = (this.node.opacity ?? 1) * fill.alpha
 
     const makeFill = () => {
       if (this.node.variant === 'text') {
@@ -323,7 +321,7 @@ export class ElemDrawer extends Service {
     this.ctx.lineJoin = stroke.join
     this.ctx.setLineDash(stroke.style === 'dashed' ? [stroke.dash, stroke.gap] : [])
 
-    this.ctx.globalAlpha = fill.alpha
+    this.ctx.globalAlpha = (this.node.opacity ?? 1) * fill.alpha
 
     const makeStroke = () => {
       if (this.node.variant === 'text') {
@@ -441,7 +439,7 @@ export class ElemDrawer extends Service {
   }
 
   private getStrokeBounds(shapeBounds: AABB, stroke: S.Stroke) {
-    if (!stroke.visible) return shapeBounds
+    if (stroke.width <= 0) return shapeBounds
 
     const { a, b, c, d } = this.elem.globalMatrix
     const scale = Math.max(Math.hypot(a, b), Math.hypot(c, d))
@@ -455,27 +453,64 @@ export class ElemDrawer extends Service {
     ) {
       expandRate = Math.max(expandRate, 0.5)
     }
+    if (
+      stroke.join === 'miter' &&
+      (this.node.variant === 'path' || this.node.variant === 'line')
+    )
+      expandRate *= this.hitCtx.miterLimit
     const expand = stroke.width * scale * expandRate
     return AABB.extend(shapeBounds, expand)
   }
 
-  private drawShadow = (shadow?: S.Shadow) => {
-    if (!shadow?.visible) return
-
+  private drawShadow = (shadow: S.Shadow) => {
     const { fill } = shadow
-    const offsetX = shadow.offsetX * this.stageViewport.zoom
-    const offsetY = shadow.offsetY * this.stageViewport.zoom
-    const blur = shadow.blur * this.stageViewport.zoom
+    if (!shadow.visible || !fill.visible || fill.type !== 'color') return
 
-    this.ctx.shadowColor = (fill as S.FillColor).color
-    this.ctx.shadowBlur = blur
-    this.ctx.shadowOffsetX = offsetX
-    this.ctx.shadowOffsetY = offsetY
+    const { ctx, node } = this
+    const transform = ctx.getTransform()
+    const { stroke } = node
+    const { minX, minY, maxX, maxY } = Matrix.of(this.elem.globalMatrix).invertAABB(
+      this.getShapeBounds(),
+    )
+    const extent = Math.max(
+      Math.abs(minX),
+      Math.abs(minY),
+      Math.abs(maxX),
+      Math.abs(maxY),
+    )
+    const left =
+      transform.e -
+      (Math.abs(transform.a) + Math.abs(transform.c)) *
+        (extent + stroke.width * ctx.miterLimit)
+    // Draw the silhouette outside the canvas and shift only its shadow back.
+    const shift = Math.max(1, ctx.canvas.width - left + 1)
+    transform.e += shift
+    ctx.save()
+    ctx.setTransform(transform)
+    ctx.globalAlpha = (node.opacity ?? 1) * fill.alpha
+    ctx.shadowColor = fill.color
+    ctx.shadowBlur = shadow.blur * this.stageViewport.zoom
+    ctx.shadowOffsetX = shadow.offsetX * this.stageViewport.zoom - shift
+    ctx.shadowOffsetY = shadow.offsetY * this.stageViewport.zoom
+    ctx.fillStyle = 'black'
+    ctx.strokeStyle = 'black'
+
+    if (node.variant === 'text') {
+      this.splitTexts.forEach(({ text, start }, i) =>
+        ctx.fillText(text, start, i * node.style.lineHeight),
+      )
+    } else if (this.isClosedPath()) {
+      ctx.fill(this.path2d, 'evenodd')
+    } else if (stroke.width > 0) {
+      ctx.lineCap = stroke.cap
+      ctx.lineJoin = stroke.join
+      ctx.lineWidth = stroke.width
+      ctx.stroke(this.path2d)
+    }
+    ctx.restore()
   }
 
-  private getShadowBounds = (shadow: S.Shadow | undefined, baseBounds: AABB) => {
-    if (!shadow?.visible) return
-
+  private getShadowBounds = (shadow: S.Shadow, baseBounds: AABB) => {
     const offsetX = shadow.offsetX * this.stageViewport.zoom
     const offsetY = shadow.offsetY * this.stageViewport.zoom
     const blur = shadow.blur * this.stageViewport.zoom
@@ -514,142 +549,53 @@ export class ElemDrawer extends Service {
     const collideXys = this.getTextCollideXys()
     const { fontSize } = (this.node as S.Text).style
 
+    const decorationPath = new Path2D()
     for (let i = 0; i < collideXys.length; i += 2) {
       const p1 = collideXys[i]
       const p2 = collideXys[i + 1]
-      this.path2d.moveTo(p1.x, p1.y + fontSize / 2)
-      this.path2d.lineTo(p2.x, p2.y + fontSize / 2)
+      decorationPath.moveTo(p1.x, p1.y + fontSize / 2)
+      decorationPath.lineTo(p2.x, p2.y + fontSize / 2)
     }
 
     this.ctx.save()
     this.ctx.lineWidth = width
     this.ctx.strokeStyle = color || themeColor()
-    this.ctx.stroke(new Path2D(this.path2d))
+    this.ctx.stroke(decorationPath)
     this.ctx.restore()
   }
 
-  private updateHitTest = () => {
-    const { width, height } = this.elem.mrect
-
-    switch (this.node.variant) {
-      case 'frame':
-      case 'rect':
-        const radius = 'radius' in this.node ? this.node.radius : 0
-        this.elem.hitTest = HitTest.hitRoundRect(width, height, radius)
-        break
-
-      case 'ellipse':
-        const { startAngle, sweepAngle, innerRate } = this.node
-        this.elem.hitTest = HitTest.hitEllipse(
-          width / 2,
-          height / 2,
-          width / 2,
-          height / 2,
-          startAngle,
-          sweepAngle,
-          innerRate,
-        )
-        break
-
-      case 'path':
-      case 'line':
-        const { points, stroke } = this.node
-        this.elem.eventHandle.cacheHitTest(() => {
-          if (this.node.variant === 'line') {
-            return this.createPolylineHitTest([points], stroke)
-          }
-          return this.createPathHitTest(stroke)
-        }, [points, stroke])
-        break
-
-      case 'text': {
-        const { content, style, width } = this.node as S.Text
-        this.elem.eventHandle.cacheHitTest(
-          () => HitTest.hitPolyline(this.getTextCollideXys(), style.lineHeight),
-          [content, style, width],
-        )
-        break
-      }
+  private updateHitTest() {
+    const { node, hitCtx } = this
+    const { stroke, variant } = node
+    const path = variant === 'text' ? new Path2D() : this.path2d
+    if (variant === 'text') {
+      const { lineHeight } = node.style
+      this.splitTexts.forEach(({ start, width }, i) =>
+        path.rect(start, i * lineHeight, width, lineHeight),
+      )
     }
-  }
+    const closed = this.isClosedPath()
+    const strokeSidePath = this.getStrokeSidePath(stroke)
+    const alignedStroke = !strokeSidePath && closed && stroke.align !== 'center'
+    const hasStroke =
+      stroke.visible && stroke.width > 0 && stroke.fills.some((fill) => fill.visible)
 
-  private createPolylineHitTest(polylines: IXY[][], stroke: S.Stroke) {
-    if (
-      !stroke.visible ||
-      stroke.width <= 0 ||
-      !stroke.fills.some((fill) => fill.visible)
-    )
-      return () => false
+    this.elem.hitTest = ({ x, y }) => {
+      const inside =
+        variant !== 'line' && hitCtx.isPointInPath(path, x, y, 'evenodd')
+      if (inside) return true
+      if (!hasStroke || (alignedStroke && stroke.align === 'inner')) return false
 
-    const hitTests = polylines
-      .filter((xys) => xys.length > 1)
-      .map((xys) => HitTest.hitPolyline(xys, stroke.width * 2))
-
-    return (xy: IXY) => hitTests.some((hitTest) => hitTest(xy))
-  }
-
-  private createPathHitTest(stroke: S.Stroke) {
-    const { polylines, polygons } = this.getPathCollideInfo()
-    const strokeHitTest = this.createPolylineHitTest(polylines, stroke)
-    const polygonHitTests = polygons
-      .filter((xys) => xys.length > 2)
-      .map((xys) => HitTest.hitPolygon(xys))
-
-    return (xy: IXY) => {
-      if (strokeHitTest(xy)) return true
-      return polygonHitTests.some((hitTest) => hitTest(xy))
+      hitCtx.lineWidth = alignedStroke ? stroke.width * 2 : stroke.width
+      hitCtx.lineCap = stroke.cap
+      hitCtx.lineJoin = stroke.join
+      hitCtx.setLineDash(stroke.style === 'dashed' ? [stroke.dash, stroke.gap] : [])
+      return hitCtx.isPointInStroke(strokeSidePath ?? path, x, y)
     }
-  }
-
-  private getPathCollideInfo() {
-    const points = (this.node as S.Path).points
-    const polylines = <IXY[][]>[]
-    const polygons = <IXY[][]>[]
-    let contour = <IXY[]>[]
-
-    const pushContour = (closed = false) => {
-      if (contour.length < 2) {
-        contour = []
-        return
-      }
-      if (closed) {
-        polygons.push(contour)
-        polylines.push([...contour, contour[0]])
-      } else {
-        polylines.push(contour)
-      }
-      contour = []
-    }
-
-    points.forEach((cur, i) => {
-      if (i === 0 || cur.isStart || contour.length === 0) contour = [XY.of(cur)]
-      if (cur.isEnd) return pushContour(true)
-
-      const next = points[i + 1]
-      if (!next || next.isStart) return pushContour()
-
-      contour.push(...this.getPathSegmentCollideXys(cur, next).slice(1))
-    })
-
-    pushContour()
-    return { polylines, polygons }
-  }
-
-  private getPathSegmentCollideXys(cur: S.Point, next: S.Point) {
-    if (cur.out && next.in) {
-      return pointsOnBezierCurves([cur, cur.out, next.in, next], 0.3, 0.3)
-    }
-    if (cur.out) {
-      return pointsOnBezierCurves([cur, cur.out, next, next], 0.3, 0.3)
-    }
-    if (next.in) {
-      return pointsOnBezierCurves([cur, cur, next.in, next], 0.3, 0.3)
-    }
-    return [XY.of(cur), XY.of(next)]
   }
 
   private getTextCollideXys() {
-    const collideXys = <IXY[]>[]
+    const collideXys: ReturnType<typeof XY.$>[] = []
     const { lineHeight, fontSize } = (this.node as S.Text).style
 
     this.splitTexts.forEach(({ start, width }, i) => {
