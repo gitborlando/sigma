@@ -3,6 +3,7 @@ import { YPlain } from '@gitborlando/y-plain'
 import { FileAPI } from '@sigma/api'
 import { DocCreator } from 'src/editor/doc/creator'
 import { mock_doc } from 'src/editor/doc/mock'
+import { ThumbnailStore } from 'src/global/resource/thumbnail-store'
 import { Try } from 'src/shared/export'
 import { IndexeddbPersistence } from 'y-indexeddb'
 
@@ -11,6 +12,7 @@ export class FileAction extends Service {
   constructor(
     private readonly docCreator: DocCreator,
     private readonly fileAPI: FileAPI,
+    private readonly thumbnailStore: ThumbnailStore,
   ) {
     super()
     autoBind(this)
@@ -34,6 +36,7 @@ export class FileAction extends Service {
 
   async deleteFile(id: string) {
     await this.fileAPI.deleteFile(id)
+    await this.thumbnailStore.delete(id)
     await new IndexeddbPersistence(id, new Y.Doc()).clearData()
   }
 }

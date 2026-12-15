@@ -2,15 +2,21 @@ import { Service } from '@gitborlando/di-service'
 import { Disposer } from '@gitborlando/toolkit'
 import { listen } from '@gitborlando/utils/browser'
 import hotkeys from 'hotkeys-js'
-import { makeObservable } from 'mobx'
+import { DocExporter } from 'src/editor/action/exporter'
 import { NodeAction } from 'src/editor/action/node'
 import { PageAction } from 'src/editor/action/page'
 import { Undo } from 'src/editor/action/undo'
+import { ViewportAction } from 'src/editor/action/viewport'
 import { DocFinder } from 'src/editor/doc/finder'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
+import { Session } from 'src/editor/session'
 import { Setting } from 'src/editor/setting'
 import { StageInteract } from 'src/editor/stage/interact/interact'
+import { StageCreate } from 'src/editor/stage/interact/create'
+import { StageTextEditor } from 'src/editor/stage/text-editor'
+import { StageViewport } from 'src/editor/stage/viewport'
+import { toHotkeyBinding } from 'src/shared/shortcut'
 
 export type ICommand = {
   name: string
@@ -19,8 +25,18 @@ export type ICommand = {
   when?: () => boolean
 }
 
+type PaletteCommand = ICommand & {
+  category: string
+  keywords?: string
+  callback: () => unknown
+}
+
+const createShortcuts = { frame: 'f', rect: 'r', ellipse: 'o', line: 'l', text: 't' }
+
 @reflection
 export class Command extends Service {
+  @observable paletteOpen = false
+
   constructor(
     private readonly docFinder: DocFinder,
     private readonly pageAction: PageAction,
@@ -30,13 +46,45 @@ export class Command extends Service {
     private readonly renderTree: RenderTree,
     private readonly stageInteract: StageInteract,
     private readonly nodeAction: NodeAction,
+    private readonly stageCreate: StageCreate,
+    private readonly stageTextEditor: StageTextEditor,
+    private readonly viewportAction: ViewportAction,
+    private readonly stageViewport: StageViewport,
+    private readonly docExporter: DocExporter,
+    private readonly session: Session,
   ) {
     super()
     autoBind(makeObservable(this))
-    this.effect(this.bindHotkeys())
+    this.effect(
+      this.bindHotkeys(),
+      listen('keydown', { capture: true }, this.onPaletteKey),
+    )
   }
 
-  get copyPasteGroup(): ICommand[] {
+  @action openPalette() {
+    this.paletteOpen = true
+  }
+  @action closePalette() {
+    this.paletteOpen = false
+  }
+  @action togglePalette() {
+    this.paletteOpen = !this.paletteOpen
+  }
+
+  private onPaletteKey(event: KeyboardEvent) {
+    if (
+      !(event.ctrlKey || event.metaKey) ||
+      event.shiftKey ||
+      event.altKey ||
+      event.key.toLowerCase() !== 'k'
+    )
+      return
+
+    event.preventDefault()
+    if (!event.repeat) this.togglePalette()
+  }
+
+  get copyPasteGroup() {
     return [
       {
         name: t('copy'),
@@ -53,12 +101,18 @@ export class Command extends Service {
     ]
   }
 
-  get undoRedoGroup(): ICommand[] {
+  get undoRedoGroup() {
     return [
-      { name: t('undo'), shortcut: 'ctrl+z', callback: () => this.undo.undo() },
+      {
+        name: t('undo'),
+        shortcut: 'ctrl+z',
+        when: () => this.undo.canUndo,
+        callback: () => this.undo.undo(),
+      },
       {
         name: t('redo'),
         shortcut: 'ctrl+shift+z',
+        when: () => this.undo.canRedo,
         callback: () => this.undo.redo(),
       },
     ]
@@ -86,6 +140,26 @@ export class Command extends Service {
     return commands
   }
 
+  get selectedEditGroup() {
+    return [
+      {
+        name: t('create frame'),
+        when: () => !!this.select.selectIds.length,
+        callback: () => {
+          this.nodeAction.wrapInFrame()
+        },
+      },
+      {
+        name: t('delete'),
+        shortcut: 'del',
+        when: () => !!this.select.selectIds.length,
+        callback: () => {
+          this.nodeAction.deleteSelectedNodes()
+        },
+      },
+    ]
+  }
+
   get nodeGroup(): ICommand[] {
     const commands = [
       {
@@ -94,19 +168,7 @@ export class Command extends Service {
           this.nodeAction.renamingNodeId = id
         },
       },
-      {
-        name: t('create frame'),
-        callback: () => {
-          this.nodeAction.wrapInFrame()
-        },
-      },
-      {
-        name: t('delete'),
-        shortcut: 'del',
-        callback: () => {
-          this.nodeAction.deleteSelectedNodes()
-        },
-      },
+      ...this.selectedEditGroup,
     ]
 
     if (this.setting.devMode) {
@@ -133,7 +195,7 @@ export class Command extends Service {
     return commands
   }
 
-  get selectionGroup(): ICommand[] {
+  get selectionGroup() {
     return [
       {
         name: t('select all nodes'),
@@ -143,7 +205,7 @@ export class Command extends Service {
     ]
   }
 
-  get nodeReHierarchyGroup(): ICommand[] {
+  get nodeReHierarchyGroup() {
     return [
       {
         name: t('move up'),
@@ -168,7 +230,7 @@ export class Command extends Service {
     ]
   }
 
-  get createShapeGroup(): ICommand[] {
+  get createShapeGroup() {
     return [
       {
         name: t('select'),
@@ -180,48 +242,170 @@ export class Command extends Service {
         shortcut: 'h',
         callback: () => (this.stageInteract.interaction = 'move'),
       },
+      ...this.stageCreate.createTypes.map((shape) => ({
+        name: t(shape),
+        shortcut: createShortcuts[shape],
+        callback: () => {
+          this.stageCreate.createType = shape
+          this.stageInteract.interaction = 'create'
+        },
+      })),
     ]
   }
 
-  get fileGroup(): ICommand[] {
+  get viewGroup() {
     return [
-      { name: t('delete file'), callback: () => {} },
-      { name: t('export file'), callback: () => {} },
+      {
+        name: '适应全部',
+        keywords: 'fit all zoom',
+        shortcut: 'shift+1',
+        callback: this.viewportAction.zoomToFitAll,
+      },
+      {
+        name: '适应选区',
+        keywords: 'fit selection zoom',
+        shortcut: 'shift+2',
+        when: () => !!this.select.selectIds.length,
+        callback: this.viewportAction.zoomToFitSelection,
+      },
+      {
+        name: '缩放到 100%',
+        keywords: 'zoom actual size',
+        shortcut: 'shift+0',
+        callback: () => this.stageViewport.updateZoom(1),
+      },
+      {
+        name: '切换吸附网格',
+        keywords: 'toggle snap grid',
+        callback: () => (this.setting.snapToGrid = !this.setting.snapToGrid),
+      },
     ]
   }
 
-  private bindHotkeys = () => {
-    let isKeyDown = false
-    const commandList = [
-      this.copyPasteGroup,
-      this.undoRedoGroup,
-      this.pageGroup,
-      this.nodeGroup,
-      this.selectionGroup,
-      this.nodeReHierarchyGroup,
-      this.createShapeGroup,
-      this.fileGroup,
-    ].flat() as ICommand[]
+  get fileGroup() {
+    return [
+      {
+        name: '保存',
+        keywords: 'save',
+        shortcut: 'ctrl+s',
+        callback: this.session.saveCurrentFile,
+      },
+      {
+        name: '导出 PNG 1x',
+        keywords: 'export',
+        callback: () => this.docExporter.exportPng(1),
+      },
+      {
+        name: '导出 PNG 2x',
+        keywords: 'export',
+        callback: () => this.docExporter.exportPng(2),
+      },
+      { name: '导出 SVG', keywords: 'export', callback: this.docExporter.exportSvg },
+      {
+        name: '导出 JSON',
+        keywords: 'export',
+        callback: this.docExporter.exportJson,
+      },
+    ]
+  }
 
-    commandList.forEach(({ shortcut, callback, when }) => {
+  private get categorizedCommands(): PaletteCommand[] {
+    const categorize = (
+      category: string,
+      commands: Omit<PaletteCommand, 'category'>[],
+      keywords: string[] = [],
+    ) =>
+      commands.map((entry, index) => ({
+        ...entry,
+        category,
+        keywords: entry.keywords ?? keywords[index],
+      }))
+
+    return [
+      ...categorize('工具 / Tools', this.createShapeGroup, [
+        '选择 select',
+        '抓手 hand pan move',
+        '画板 frame',
+        '矩形 rectangle rect',
+        '椭圆 ellipse',
+        '直线 line',
+        '文本 text',
+      ]),
+      ...categorize(
+        '编辑 / Edit',
+        [
+          ...this.undoRedoGroup,
+          ...this.copyPasteGroup,
+          ...this.selectionGroup,
+          ...this.selectedEditGroup,
+        ],
+        [
+          '撤销 undo',
+          '重做 redo',
+          '复制 copy',
+          '粘贴 paste',
+          '全选 select all',
+          '创建画板 打组 wrap frame group',
+          '删除 delete backspace',
+        ],
+      ),
+      ...categorize(
+        '图层 / Layers',
+        this.nodeReHierarchyGroup.map((entry) => ({
+          ...entry,
+          when: () => !!this.select.selectIds.length,
+        })),
+        [
+          '上移 move up',
+          '下移 move down',
+          '置顶 move to top',
+          '置底 move to bottom',
+        ],
+      ),
+      ...categorize('视图 / View', this.viewGroup),
+      ...categorize('文件与导出 / File', this.fileGroup),
+    ]
+  }
+
+  get paletteCommands() {
+    return this.categorizedCommands.filter((entry) => !entry.when || entry.when())
+  }
+
+  private bindHotkeys() {
+    const bindings: string[] = []
+    this.categorizedCommands.forEach(({ shortcut, callback, when }) => {
       if (!shortcut || shortcut === 'ctrl+v') return
 
-      hotkeys(shortcut!, (keyboardEvent) => {
-        keyboardEvent.preventDefault()
-        if (['ctrl+c'].includes(shortcut!)) {
-          if (isKeyDown) return
-          isKeyDown = true
-        }
-        if (!when || when()) callback({})
+      const binding = toHotkeyBinding(shortcut)
+      bindings.push(binding)
+      hotkeys(binding, (event) => {
+        if (this.paletteOpen || this.stageTextEditor.editingNodeId) return
+        if (when && !when()) return
+
+        event.preventDefault()
+        if (event.repeat && ['ctrl+c', 'ctrl+s'].includes(shortcut)) return
+        void this.execute(callback)
       })
     })
 
     return Disposer.combine(
-      () => hotkeys.unbind(),
-      listen('keyup', () => (isKeyDown = false)),
-      listen('keydown', (e) => {
-        if (e.altKey) e.preventDefault()
+      ...bindings.map((binding) => () => hotkeys.unbind(binding)),
+      listen('keydown', (event) => {
+        if (
+          event.key === 'Alt' &&
+          !this.paletteOpen &&
+          !this.stageTextEditor.editingNodeId
+        )
+          event.preventDefault()
       }),
     )
+  }
+
+  async execute(callback: () => unknown) {
+    try {
+      await callback()
+    } catch (error) {
+      console.warn('Command failed', error)
+    }
   }
 }

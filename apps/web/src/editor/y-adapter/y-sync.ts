@@ -1,6 +1,6 @@
 import { Service } from '@gitborlando/di-service'
+import { Signal } from '@gitborlando/signal'
 import { AuthAPI, FileAPI, RealtimeAPI } from '@sigma/api'
-import { makeObservable, observable, runInAction } from 'mobx'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YRealtime } from 'src/editor/y-adapter/y-realtime'
 import { Y_CLOUD_ORIGIN, Y_REALTIME_ORIGIN } from 'src/shared/constant'
@@ -27,8 +27,9 @@ class FileSync {
   constructor(
     private readonly fileAPI: FileAPI,
     private readonly fileId: string,
-    private readonly yDoc: YDoc,
+    yDoc: YDoc,
     private readonly setStatus: (status: SyncStatus) => void,
+    private readonly onSaved: (fileId: string) => void,
   ) {
     this.document = yDoc.yDoc
     this.document.on('update', this.onUpdate)
@@ -81,9 +82,12 @@ class FileSync {
       return
     if (!this.document.getMap('doc').size) return
     const snapshot = Y.encodeStateAsUpdate(this.document)
+    const generation = this.generation
     this.running = this.fileAPI
       .saveContent(this.fileId, snapshot, this.revision, true)
-      .then(() => {})
+      .then((saved) => {
+        if (saved) this.finishSave(generation)
+      })
       .catch((error) => console.error('Failed to send file on pagehide', error))
       .finally(() => {
         this.running = undefined
@@ -93,12 +97,19 @@ class FileSync {
 
   requestSync = () => {
     this.requested = true
-    if (this.running) return
-    this.running = this.run().finally(() => {
+    if (this.running) return this.running
+    return (this.running = this.run().finally(() => {
       this.running = undefined
       if (this.closed) this.document.destroy()
       else if (this.requested) this.requestSync()
-    })
+    }))
+  }
+
+  private finishSave(generation: number) {
+    if (this.revision !== undefined) this.revision++
+    this.dirty = this.generation !== generation
+    this.setStatus(this.dirty ? 'pending' : 'synced')
+    this.onSaved(this.fileId)
   }
 
   private async run() {
@@ -143,9 +154,7 @@ class FileSync {
         this.revision,
       )
       if (!saved) continue
-      this.revision++
-      this.dirty = this.generation !== generation
-      this.setStatus(this.dirty ? 'pending' : 'synced')
+      this.finishSave(generation)
       return
     }
     throw new Error('File changed repeatedly while saving')
@@ -169,6 +178,7 @@ class FileSync {
 @reflection
 export class YSync extends Service {
   @observable status: SyncStatus = 'syncing'
+  readonly saved$ = Signal.create<string>()
   private current?: FileSync
   private realtime?: YRealtime
   private unregisterRealtime?: () => void
@@ -195,12 +205,22 @@ export class YSync extends Service {
   async setup(fileId: string) {
     if (this.disposed) return
     this.close()
-    const sync = new FileSync(this.fileAPI, fileId, this.yDoc, (status) => {
-      if (this.current === sync) runInAction(() => (this.status = status))
-    })
+    const sync = new FileSync(
+      this.fileAPI,
+      fileId,
+      this.yDoc,
+      (status) => {
+        if (this.current === sync) runInAction(() => (this.status = status))
+      },
+      (savedFileId) => this.saved$.dispatch(savedFileId),
+    )
     this.current = sync
     await sync.start()
     if (this.current === sync) void this.connectRealtime(fileId)
+  }
+
+  saveNow() {
+    return this.current?.requestSync()
   }
 
   close() {

@@ -2,9 +2,12 @@ import { Service } from '@gitborlando/di-service'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { listen } from '@gitborlando/utils/browser'
 import { AuthAPI, type AuthSchema } from '@sigma/api'
+import { throttle } from 'es-toolkit'
+import { comparer } from 'mobx'
 import { Matrix } from 'src/editor/geometry'
 import { Select } from 'src/editor/select'
 import { StageViewport } from 'src/editor/stage/viewport'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { COLOR } from 'src/shared/color'
 import { Awareness } from 'y-protocols/awareness.js'
 
@@ -29,10 +32,11 @@ export class YAware extends Service {
   client: Client = this.createClient()
   others: Clients = {}
   observingClientId?: number
+  private readonly awarenessScope = new Disposer()
 
   get observingClient() {
     const others = this.others
-    if (!this.observingClientId) return
+    if (this.observingClientId === undefined) return
     return others[this.observingClientId]
   }
 
@@ -40,10 +44,27 @@ export class YAware extends Service {
     return this.others[clientId]?.color || `hsl(${Number(clientId) % 360} 70% 50%)`
   }
 
+  getClientName(clientId: string | number) {
+    return this.others[clientId]?.userName?.trim() || t('guest')
+  }
+
+  followClient(clientId: number | string) {
+    const id = Number(clientId)
+    if (this.observingClientId === id) {
+      runInAction(() => (this.observingClientId = undefined))
+      this.stageViewport.cancelAnimation()
+      return
+    }
+    if (!this.others[id]) return
+
+    runInAction(() => (this.observingClientId = id))
+  }
+
   constructor(
     private readonly select: Select,
     private readonly authAPI: AuthAPI,
     private readonly stageViewport: StageViewport,
+    private readonly yDoc: YDoc,
   ) {
     super()
     makeObservable(this, {
@@ -53,6 +74,30 @@ export class YAware extends Service {
       observingClient: computed,
     })
     autoBind(this)
+    this.effect(
+      reaction(this.getObservedView, this.applyObservedView, {
+        equals: comparer.structural,
+      }),
+    )
+  }
+
+  private getObservedView() {
+    const client = this.observingClient
+    if (client?.sceneMatrix) {
+      return {
+        pageId: client.selectPageId,
+        matrix: Matrix.plain(client.sceneMatrix),
+      }
+    }
+  }
+
+  private applyObservedView(view: ReturnType<YAware['getObservedView']>) {
+    if (!view?.pageId || this.yDoc.doc.graphs[view.pageId]?.type !== 'page') return
+    const { a, b, c, d, tx, ty } = view.matrix
+    if (a <= 0 || ![a, b, c, d, tx, ty].every(Number.isFinite)) return
+
+    if (view.pageId !== this.select.selectPageId) this.select.selectPage(view.pageId)
+    this.stageViewport.animateTo(Matrix.of(view.matrix))
   }
 
   init(option: { clientId: number; awareness?: Awareness }) {
@@ -68,7 +113,7 @@ export class YAware extends Service {
     })
     this.loadUser(option.awareness)
 
-    this.effect(
+    this.awarenessScope.register(
       reaction(
         () => ({
           selection: this.select.selection,
@@ -78,7 +123,10 @@ export class YAware extends Service {
       ),
       reaction(
         () => this.stageViewport.sceneMatrix,
-        (sceneMatrix) => runInAction(() => (this.client.sceneMatrix = sceneMatrix)),
+        (sceneMatrix) => {
+          if (this.observingClientId === undefined)
+            runInAction(() => (this.client.sceneMatrix = sceneMatrix))
+        },
       ),
       this.onMouseMove(),
       this.syncSelf(),
@@ -114,7 +162,7 @@ export class YAware extends Service {
       this.others = {}
       this.observingClientId = undefined
     })
-    this.disposer.dispose()
+    this.awarenessScope.dispose()
   }
 
   dispose() {
@@ -178,7 +226,11 @@ export class YAware extends Service {
       const others = [...awareness.getStates()].filter(
         ([clientId]) => clientId !== this.clientId,
       )
-      runInAction(() => (this.others = Object.fromEntries(others) as Clients))
+      runInAction(() => {
+        this.others = Object.fromEntries(others) as Clients
+        if (this.observingClientId !== undefined && !this.observingClient)
+          this.observingClientId = undefined
+      })
     }
     const onDestroy = () => this.destroyAware(true)
     onUpdate()
@@ -191,9 +243,10 @@ export class YAware extends Service {
   }
 
   private onMouseMove = () => {
-    return listen('mousemove', (e) => {
+    const updateCursor = throttle((e: MouseEvent) => {
       const cursor = this.stageViewport.toSceneXY(XY.client(e))
       runInAction(() => (this.client.cursor = cursor))
-    })
+    }, 33)
+    return Disposer.combine(listen('mousemove', updateCursor), updateCursor.cancel)
   }
 }

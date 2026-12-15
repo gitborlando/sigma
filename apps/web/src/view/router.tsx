@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router'
 import { EditorComp } from 'src/view/editor'
 import { HomeComp } from 'src/view/pages/home'
@@ -49,6 +49,7 @@ const router = createBrowserRouter([
     : []),
   { path: '/', element: <HomeComp /> },
   { path: '/fileId/:fileId', element: <EditorComp /> },
+  { path: '/template/:templateId', element: <EditorComp /> },
   { path: '*', element: <Navigate to='/' /> },
 ])
 

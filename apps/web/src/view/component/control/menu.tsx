@@ -9,6 +9,8 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from 'react'
+import { formatShortcut } from 'src/shared/shortcut'
+import { Kbd } from 'src/view/component/primitive/kbd'
 import { mergeRefs } from 'src/view/component/utils/merge-refs'
 import { classes } from 'src/view/styles/classes'
 
@@ -152,7 +154,9 @@ const MenuContent = ({ menus, className, ...rest }: MenuContentProps) => (
                   className={cls('item')}>
                   <span>{item.name}</span>
                   {item.shortcut && (
-                    <span className={cls('shortcut')}>{item.shortcut}</span>
+                    <Kbd className={cls('shortcut')}>
+                      {formatShortcut(item.shortcut)}
+                    </Kbd>
                   )}
                 </ArkMenu.Item>
               )

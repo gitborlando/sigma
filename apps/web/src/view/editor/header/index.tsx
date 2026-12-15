@@ -13,6 +13,8 @@ import { EditorHeaderZoomComp } from 'src/view/editor/header/zoom'
 import { useDoc } from 'src/view/hooks/use-doc'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { AiPanel } from 'src/view/editor/ai/panel'
+import { CommandPaletteButton } from 'src/view/editor/command-palette'
+import { Collaborators } from 'src/view/editor/header/collaborators'
 
 export const EditorHeaderComp: FC<{}> = observer(({}) => {
   const { stageViewport, stageCreate } = useEditorServices()
@@ -46,7 +48,9 @@ export const EditorHeaderComp: FC<{}> = observer(({}) => {
           ))}
         </G>
       </G>
-      <G center horizontal gap={8} jc='flex-end'>
+      <G center horizontal gap='var(--space-md)' jc='flex-end'>
+        <CommandPaletteButton />
+        <Collaborators />
         <AiPanel />
         {isDEV && <EditorHeaderDevSnapshotComp />}
         <EditorHeaderHistoryComp />

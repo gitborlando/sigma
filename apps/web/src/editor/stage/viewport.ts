@@ -1,8 +1,7 @@
-import { AABB, IRect } from '@gitborlando/geo'
+import type { IRect } from '@gitborlando/geo'
 import { Wheeler } from '@gitborlando/toolkit/browser'
 import { listen } from '@gitborlando/utils/browser'
 import { clamp } from 'es-toolkit'
-import { makeObservable } from 'mobx'
 import { IMatrix, Matrix } from 'src/editor/geometry'
 import { RenderSurface } from 'src/editor/render/surface'
 import { Select } from 'src/editor/select'
@@ -165,7 +164,7 @@ export class StageViewport extends Service {
     e.preventDefault()
     this.cancelAnimation()
 
-    if (!e.ctrlKey) {
+    if (!(e.ctrlKey || e.metaKey)) {
       let shift = XY.$(0, -e.deltaY)
       if (e.shiftKey) shift = XY.$(e.deltaY, 0)
       else if (e.deltaY === 0) shift = XY.$(-e.deltaX, 0)
@@ -191,7 +190,7 @@ export class StageViewport extends Service {
         this.wheeler.onWheel(event)
       }),
       listen('wheel', { passive: false, capture: true }, (e) => {
-        e.ctrlKey && e.preventDefault()
+        if (e.ctrlKey || e.metaKey) e.preventDefault()
       }),
     )
   }

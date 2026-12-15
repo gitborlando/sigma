@@ -20,6 +20,11 @@
   --font-size-md: 13px;
   --font-size-lg: 14px;
   --font-size-xl: 15px;
+  --font-size-section: 22px;
+  --gallery-card-width: 240px;
+  --palette-width: 560px;
+  --palette-height: 340px;
+  --bg-scrim: rgba(12, 14, 25, 0.38);
   --icon-size-sm: 16px;
   --menu-width: 180px;
   --menu-max-width: 280px;

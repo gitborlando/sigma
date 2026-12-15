@@ -11,10 +11,13 @@ import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { ImageMgr } from 'src/global/resource/image-mgr'
+import { ThumbnailStore } from 'src/global/resource/thumbnail-store'
 import { Uploader } from 'src/global/resource/uploader'
 
 @reflection
 export class DocExporter extends Service {
+  private thumbnailGeneration = 0
+
   constructor(
     private readonly yDoc: YDoc,
     private readonly select: Select,
@@ -23,6 +26,7 @@ export class DocExporter extends Service {
     private readonly imageMgr: ImageMgr,
     private readonly storageAPI: StorageAPI,
     private readonly uploader: Uploader,
+    private readonly thumbnailStore: ThumbnailStore,
   ) {
     super()
     autoBind(this)
@@ -53,8 +57,32 @@ export class DocExporter extends Service {
     this.download(new Blob([json], { type: 'application/json' }), 'json')
   }
 
-  async renderToCanvas(scale: 1 | 2 = 1) {
-    const { roots, bounds, background } = this.prepareScene()
+  async captureThumbnailDataUrl(maxWidth = 600, maxHeight = 360) {
+    const background = this.pageBackground()
+    const source = await this.renderToCanvas(1, { wholePage: true })
+    if (!source.width || !source.height)
+      throw new Error('Thumbnail canvas unavailable')
+
+    const preview = containCanvas(source, maxWidth, maxHeight, background)
+    const webp = preview.toDataURL('image/webp', 0.85)
+    return webp.startsWith('data:image/webp')
+      ? webp
+      : preview.toDataURL('image/jpeg', 0.85)
+  }
+
+  async saveThumbnail(fileId: string) {
+    const generation = ++this.thumbnailGeneration
+    try {
+      const preview = await this.captureThumbnailDataUrl()
+      if (generation === this.thumbnailGeneration)
+        await this.thumbnailStore.set(fileId, preview)
+    } catch {
+      // A failed preview (e.g. an unavailable image) must not block saving.
+    }
+  }
+
+  async renderToCanvas(scale: 1 | 2 = 1, { wholePage = false } = {}) {
+    const { roots, bounds, background } = this.prepareScene(wholePage)
     const readyRoots = await this.prepareImages(roots)
     const canvas = document.createElement('canvas')
     canvas.width = bounds.width * scale
@@ -85,8 +113,8 @@ export class DocExporter extends Service {
     ctx.restore()
   }
 
-  private prepareScene() {
-    const selected = new Set(this.select.selectIds)
+  private prepareScene(wholePage = false) {
+    const selected = new Set(wholePage ? [] : this.select.selectIds)
     const roots: Elem[] = []
     createTraverser<Elem>({
       enter: (elem) => {
@@ -98,14 +126,17 @@ export class DocExporter extends Service {
       },
     }).traverse(this.renderTree.sceneElems)
 
-    const page = this.select.getSelectedPage()
-    const background = !selected.size
-      ? page.background ||
-        getComputedStyle(document.documentElement)
-          .getPropertyValue('--bg-subtle')
-          .trim()
-      : undefined
+    const background = !selected.size ? this.pageBackground() : undefined
     return { roots, bounds: this.getBounds(roots), background }
+  }
+
+  private pageBackground() {
+    return (
+      this.select.getSelectedPage()?.background ||
+      getComputedStyle(document.documentElement)
+        .getPropertyValue('--bg-subtle')
+        .trim()
+    )
   }
 
   private getBounds(roots: Elem[]) {
@@ -199,4 +230,30 @@ export class DocExporter extends Service {
       new File([blob], '', { type: blob.type }),
     )
   }
+}
+
+function containCanvas(
+  source: HTMLCanvasElement,
+  width: number,
+  height: number,
+  background: string,
+) {
+  const preview = document.createElement('canvas')
+  preview.width = width
+  preview.height = height
+  const ctx = preview.getContext('2d')!
+  const scale = Math.min(width / source.width, height / source.height)
+  const scaledWidth = source.width * scale
+  const scaledHeight = source.height * scale
+
+  ctx.fillStyle = background
+  ctx.fillRect(0, 0, width, height)
+  ctx.drawImage(
+    source,
+    (width - scaledWidth) / 2,
+    (height - scaledHeight) / 2,
+    scaledWidth,
+    scaledHeight,
+  )
+  return preview
 }

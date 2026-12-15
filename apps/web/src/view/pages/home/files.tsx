@@ -1,45 +1,64 @@
-import { withSuspense } from '@gitborlando/utils/react'
-import { FileSchema } from '@sigma/api'
-import { useSuspenseQuery } from '@tanstack/react-query'
+import type { FileSchema } from '@sigma/api'
+import { useQuery } from '@tanstack/react-query'
 import dayjs from 'dayjs'
-import { Loading } from 'src/view/component/primitive/loading'
+import { Link } from 'react-router'
+import { ScrollArea } from 'src/view/component/control/scroll-area'
 import { Text } from 'src/view/component/primitive/text'
 import { useContextMenu } from 'src/view/features/context-menu'
 import { useGlobalServices } from 'src/view/hooks/use-services'
+import { cardCls, gridCls, sectionCls } from 'src/view/pages/home/gallery-styles'
+import { TemplateGallery } from 'src/view/pages/home/template-gallery'
 import { invalidateQuery, QUERY_KEY } from 'src/view/query'
-import { ScrollArea } from 'src/view/component/control/scroll-area'
 
-export const HomeFilesComp = withSuspense(
-  observer(() => {
-    const { fileAPI } = useGlobalServices()
-    const { data } = useSuspenseQuery({
-      queryKey: [QUERY_KEY.listFiles],
-      queryFn: () => fileAPI.listFiles(),
-    })
+export const HomeFilesComp = () => {
+  const { fileAPI, authAPI } = useGlobalServices()
+  const { data: user } = useQuery({
+    queryKey: [QUERY_KEY.getUser],
+    queryFn: authAPI.getUser,
+  })
+  const {
+    data: files,
+    isError,
+    isFetching,
+  } = useQuery({
+    queryKey: [QUERY_KEY.listFiles],
+    queryFn: () => fileAPI.listFiles(),
+    enabled: !!user,
+  })
 
-    return (
-      <G style={{ minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
-        <ScrollArea>
-          <G className={cls()} horizontal='repeat(auto-fill, 320px)' gap={24}>
-            {data?.map((file) => (
-              <FileItemComp key={file.id} file={file} />
+  let emptyMessage = '登录后查看文件，或选一个模板直接开始。'
+  if (user) emptyMessage = '还没有文件，可以新建文件或先试用设计模板。'
+  if (isFetching) emptyMessage = '正在加载文件…'
+  if (isError) emptyMessage = '暂时无法加载文件，仍可打开上方的模板。'
+
+  return (
+    <ScrollArea>
+      <TemplateGallery />
+      <section className={sectionCls()} aria-labelledby='my-files'>
+        <h2 id='my-files'>我的文件</h2>
+        {user && files?.length ? (
+          <div className={gridCls()}>
+            {files.map((file) => (
+              <FileCard key={file.id} file={file} />
             ))}
-          </G>
-        </ScrollArea>
-      </G>
-    )
-  }),
-  <Loading />,
-)
+          </div>
+        ) : (
+          <Text tone='muted'>{emptyMessage}</Text>
+        )}
+      </section>
+    </ScrollArea>
+  )
+}
 
-const FileItemComp: FC<{ file: FileSchema['file'] }> = ({ file }) => {
+const FileCard = observer(({ file }: { file: FileSchema['file'] }) => {
   const contextMenu = useContextMenu()
-  const { fileAction } = useGlobalServices()
+  const { fileAction, thumbnailStore } = useGlobalServices()
+  const cover = thumbnailStore.previews.get(file.id)
+  useEffect(() => {
+    void thumbnailStore.get(file.id)
+  }, [file.id, thumbnailStore])
 
-  const navigate = useNavigate()
-  const handleClick = () => navigate(`/fileId/${file.id}`)
-
-  const handleContextMenu = (e: React.MouseEvent) => {
+  const showMenu = (event: React.MouseEvent) => {
     contextMenu.menus = [
       [
         {
@@ -51,55 +70,20 @@ const FileItemComp: FC<{ file: FileSchema['file'] }> = ({ file }) => {
         },
       ],
     ]
-    contextMenu.open(e)
+    contextMenu.open(event)
   }
 
   return (
-    <G
-      className={cls('item')}
-      onClick={() => handleClick()}
-      onContextMenu={handleContextMenu}>
-      <G className={cls('item-cover')}>
-        <img
-          draggable={false}
-          src={
-            'https://p1-arco.byteimg.com/tos-cn-i-uwbnlip3yd/3ee5f13fb09879ecb5185e440cef6eb9.png~tplv-uwbnlip3yd-webp.webp'
-          }
-          alt={file.name || t('untitled')}
-        />
-      </G>
-      <G className={cls('item-meta')}>
-        <Text variant='head' className={cls('item-name')}>
-          {decodeURIComponent(file.name || t('untitled'))}
+    <Link className={cardCls()} to={`/fileId/${file.id}`} onContextMenu={showMenu}>
+      <div className={cardCls('cover')}>
+        {cover && <img draggable={false} src={cover} alt='' />}
+      </div>
+      <div className={cardCls('caption')}>
+        <Text variant='head' truncate>
+          {file.name || t('untitled')}
         </Text>
-        <Text variant='common'>{dayjs(file.createAt).format('YYYY/MM/DD')}</Text>
-      </G>
-    </G>
+        <Text tone='muted'>{dayjs(file.createAt).format('YYYY/MM/DD')}</Text>
+      </div>
+    </Link>
   )
-}
-
-const cls = classes(css`
-  padding: 20px;
-  gap: 20px;
-  &-item {
-    width: 300px;
-    height: 240px;
-    ${styles.borderRadiusSM}
-    cursor: pointer;
-    background: var(--bg-content);
-    &:hover {
-      outline: 2px solid var(--color);
-      outline-offset: 1px;
-    }
-    &-name {
-      font-size: 14px;
-    }
-    &-cover {
-      width: 100%;
-      height: 180px;
-      object-fit: cover;
-      ${styles.borderRadiusSM}
-      overflow: hidden;
-    }
-  }
-`)
+})

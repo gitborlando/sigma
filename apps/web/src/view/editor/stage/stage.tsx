@@ -112,7 +112,7 @@ const useSurfaceContextMenu = () => {
 const CooperateObservingBorderComp = observer<{}>(({}) => {
   const { yAware } = useEditorServices()
   const { observingClientId } = yAware
-  if (!observingClientId || !yAware.observingClient) return null
+  if (observingClientId === undefined || !yAware.observingClient) return null
 
   return (
     <G

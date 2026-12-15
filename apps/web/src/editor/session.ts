@@ -1,7 +1,9 @@
 import { Service } from '@gitborlando/di-service'
-import autoBind from 'auto-bind'
+import { listen } from '@gitborlando/utils/browser'
+import { DocExporter } from 'src/editor/action/exporter'
 import { ImageImport } from 'src/editor/action/image-import'
 import { Undo } from 'src/editor/action/undo'
+import { ViewportAction } from 'src/editor/action/viewport'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
 import { TopOverlay } from 'src/editor/render/top-overlay'
@@ -38,6 +40,8 @@ export class Session extends Service {
     private readonly stageMove: StageMove,
     private readonly layerNodeTree: LayerNodeTree,
     private readonly imageImport: ImageImport,
+    private readonly docExporter: DocExporter,
+    private readonly viewportAction: ViewportAction,
   ) {
     super()
     autoBind(this)
@@ -45,6 +49,8 @@ export class Session extends Service {
 
   sessionId = ''
   private localOnly = true
+  private canvasReady = false
+  private coverDirty = false
 
   async setupFile(id: string, doc?: S.Doc, { localOnly = false } = {}) {
     if (id === this.sessionId) return
@@ -58,15 +64,48 @@ export class Session extends Service {
       })
     }
 
-    this.yDoc.register(this.layerNodeTree.onYDocPatch)
+    this.effect(this.yDoc.register(this.layerNodeTree.onYDocPatch))
     this.select.selectPage(this.yDoc.doc.meta.pageIds[0])
     this.undo.setup()
 
     this.sessionId = id
     this.localOnly = localOnly
-    this.effect(() => (this.sessionId = ''))
+    this.effect(
+      this.yDoc.register(() => {
+        this.coverDirty = true
+      }),
+      this.ySync.saved$.hook((fileId) => {
+        if (fileId === this.sessionId && this.canvasReady) void this.saveCover()
+      }),
+      this.yDoc.beforeDestroy$.hook(this.closeCover),
+      listen('pagehide', this.closeCoverIfDirty),
+      this.closeCover,
+    )
 
     return this.yDoc.doc
+  }
+
+  async saveCurrentFile() {
+    if (!this.canvasReady) return
+
+    await Promise.all([
+      this.localOnly ? undefined : this.ySync.saveNow(),
+      this.saveCover(),
+    ])
+  }
+
+  private saveCover() {
+    this.coverDirty = false
+    return this.docExporter.saveThumbnail(this.sessionId)
+  }
+
+  private closeCoverIfDirty() {
+    if (this.canvasReady && this.coverDirty) void this.saveCover()
+  }
+
+  private closeCover() {
+    this.closeCoverIfDirty()
+    this.canvasReady = false
   }
 
   onCanvasInited() {
@@ -79,6 +118,8 @@ export class Session extends Service {
     this.renderTree.onPatchRender()
     this.stageCursor.setCursor('select')
     this.effect(autorun(this.renderPage))
+    this.canvasReady = true
+    if (this.sessionId.startsWith('template:')) this.viewportAction.zoomToFitAll()
     this.stageGuides.onCanvasInited(() => {
       const { isMoving, isResizing, isRotating } = this.stageTransformer
       return isMoving || isResizing || isRotating || this.stageMove.isMoving

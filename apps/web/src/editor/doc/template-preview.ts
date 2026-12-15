@@ -1,0 +1,55 @@
+import { Service } from '@gitborlando/di-service'
+import { getSet } from '@gitborlando/utils'
+import { exportSvg } from 'src/editor/action/export-svg'
+import { DocCreator } from 'src/editor/doc/creator'
+import type { designTemplates } from 'src/editor/doc/templates'
+import { Elem } from 'src/editor/render/elem/elem'
+import { TextBreaker } from 'src/editor/render/text-break/text-breaker'
+
+function previewBranch(doc: S.Doc, id: ID, context: Elem['context']): Elem[] {
+  const node = doc.graphs[id]
+  if (node?.type !== 'node' || !node.visible) return []
+
+  const branch = new Elem(context, id)
+  branch.node = node
+  branch.clip = node.variant === 'frame'
+  if ('childIds' in node) {
+    node.childIds
+      .flatMap((childId) => previewBranch(doc, childId, context))
+      .forEach((child) => branch.addChild(child))
+  }
+  return [branch]
+}
+
+export function renderDocPreviewSvg(doc: S.Doc) {
+  const page = doc.graphs[doc.meta.pageIds[0]]
+  if (page?.type !== 'page') return ''
+
+  const context = { collectDirty: () => {} }
+  const roots = page.childIds.flatMap((id) => previewBranch(doc, id, context))
+  const scene = new Elem(context)
+  roots.forEach((root) => scene.addChild(root))
+  const bounds = roots.length
+    ? AABB.rect(AABB.merge(roots.map((root) => root.aabb)))
+    : { x: 0, y: 0, width: 1, height: 1 }
+
+  return exportSvg({
+    roots,
+    bounds,
+    background: page.background,
+    textBreaker: new TextBreaker(),
+    imageUrl: () => '',
+  })
+}
+
+@reflection
+export class TemplatePreview extends Service {
+  private readonly previews = new Map<string, string>()
+
+  get(template: (typeof designTemplates)[number]) {
+    return getSet(this.previews, template.id, () => {
+      const svg = renderDocPreviewSvg(template.create(new DocCreator()))
+      return `data:image/svg+xml,${encodeURIComponent(svg)}`
+    })
+  }
+}
