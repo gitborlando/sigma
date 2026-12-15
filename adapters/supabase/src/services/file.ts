@@ -2,6 +2,12 @@ import { FileAPI } from '@sigma/api'
 import autoBind from 'auto-bind'
 import { anonKey, supabase, url } from '../client'
 import type { Database } from '../database'
+import { decodeByteaHex, encodeByteaHex, MAX_CONTENT_BYTES } from './bytea'
+
+function validateContentSize(content: Uint8Array) {
+  if (content.byteLength < 1 || content.byteLength > MAX_CONTENT_BYTES)
+    throw new Error('Invalid file content size')
+}
 
 export class SupabaseFileAPI extends FileAPI {
   constructor() {
@@ -30,8 +36,20 @@ export class SupabaseFileAPI extends FileAPI {
   }
 
   async createFile(id: string, content: Uint8Array) {
-    const response = await this.requestContent(id, 'POST', content)
-    if (!response.ok) throw new Error(`Failed to create file (${response.status})`)
+    validateContentSize(content)
+    const { data: auth, error: sessionError } = await supabase.auth.getSession()
+    if (sessionError) throw sessionError
+    if (!auth.session) throw new Error('User not authenticated')
+
+    const { error } = await supabase
+      .from('files')
+      .insert({
+        id,
+        owner: auth.session.user.id,
+        content: encodeByteaHex(content),
+        revision: 1,
+      })
+    if (error) throw error
   }
 
   async deleteFile(id: string) {
@@ -45,14 +63,20 @@ export class SupabaseFileAPI extends FileAPI {
   }
 
   async getContent(id: string) {
-    const response = await this.requestContent(id, 'GET')
-    if (!response.ok) throw new Error(`Failed to read file (${response.status})`)
+    const { data: file, error } = await supabase
+      .from('files')
+      .select('content, revision')
+      .eq('id', id)
+      .single()
+    if (error) throw error
 
-    const revision = Number(response.headers.get('x-file-revision'))
+    const { content, revision } = file
     if (!Number.isSafeInteger(revision) || revision < 1)
       throw new Error('Invalid file revision')
+    if (typeof content !== 'string' || content.length <= 2)
+      throw new Error('Invalid file content')
 
-    return { content: new Uint8Array(await response.arrayBuffer()), revision }
+    return { content: decodeByteaHex(content), revision }
   }
 
   async getRevision(id: string) {
@@ -71,42 +95,44 @@ export class SupabaseFileAPI extends FileAPI {
     revision: number,
     keepalive = false,
   ) {
-    const response = await this.requestContent(
-      id,
-      'PUT',
-      content,
-      revision,
-      keepalive,
-    )
-    if (response.status === 409) return false
-    if (!response.ok) throw new Error(`Failed to save file (${response.status})`)
-    return true
+    if (keepalive) return this.requestContent(id, 'PUT', content, revision, true)
+
+    validateContentSize(content)
+    const { data: savedFiles, error } = await supabase
+      .from('files')
+      .update({ content: encodeByteaHex(content), revision: revision + 1 })
+      .eq('id', id)
+      .eq('revision', revision)
+      .select('revision')
+    if (error) throw error
+    return savedFiles.length > 0
   }
 
   private async requestContent(
     id: string,
-    method: 'GET' | 'POST' | 'PUT',
-    content?: Uint8Array,
-    revision?: number,
-    keepalive = false,
+    method: 'PUT',
+    content: Uint8Array,
+    revision: number,
+    keepalive: boolean,
   ) {
-    const { data, error } = await supabase.auth.getSession()
+    const { data: auth, error } = await supabase.auth.getSession()
     if (error) throw error
-    if (!data.session) throw new Error('User not authenticated')
+    if (!auth.session) throw new Error('User not authenticated')
 
-    const params = new URLSearchParams({ id })
-    if (revision !== undefined) params.set('revision', String(revision))
-
-    return fetch(`${url}/functions/v1/file-content?${params}`, {
+    const params = new URLSearchParams({ id, revision: String(revision) })
+    const response = await fetch(`${url}/functions/v1/file-content?${params}`, {
       method,
       headers: {
-        Authorization: `Bearer ${data.session.access_token}`,
+        Authorization: `Bearer ${auth.session.access_token}`,
         apikey: anonKey!,
         'Content-Type': 'application/octet-stream',
       },
-      body: content ? new Blob([content as BlobPart]) : undefined,
+      body: new Blob([new Uint8Array(content)]),
       keepalive,
     })
+    if (response.status === 409) return false
+    if (!response.ok) throw new Error(`Failed to save file (${response.status})`)
+    return true
   }
 
   private transformFile({

@@ -5,7 +5,7 @@ create table public.files (
   created_at timestamptz not null default now(),
   name text,
   owner uuid not null references auth.users(id),
-  content bytea,
+  content bytea check (content is null or octet_length(content) <= 10485760),
   revision integer not null default 0
 );
 
@@ -34,6 +34,28 @@ create policy "Owners can update file content"
   on public.files for update to authenticated
   using (owner = (select auth.uid()))
   with check (owner = (select auth.uid()));
+
+create policy "Owners can receive file collaboration messages"
+  on realtime.messages for select to authenticated
+  using (
+    realtime.messages.extension in ('broadcast', 'presence')
+    and exists (
+      select 1 from public.files
+      where (select realtime.topic()) = 'file:' || files.id::text
+        and files.owner = (select auth.uid())
+    )
+  );
+
+create policy "Owners can send file collaboration messages"
+  on realtime.messages for insert to authenticated
+  with check (
+    realtime.messages.extension in ('broadcast', 'presence')
+    and exists (
+      select 1 from public.files
+      where (select realtime.topic()) = 'file:' || files.id::text
+        and files.owner = (select auth.uid())
+    )
+  );
 
 insert into storage.buckets (id, name, public)
 values ('file-assets', 'file-assets', true);

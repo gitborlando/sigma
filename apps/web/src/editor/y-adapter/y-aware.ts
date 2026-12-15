@@ -1,10 +1,10 @@
 import { Service } from '@gitborlando/di-service'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { listen } from '@gitborlando/utils/browser'
-import { AuthAPI } from '@sigma/api'
-import equal from 'fast-deep-equal'
+import { AuthAPI, type AuthSchema } from '@sigma/api'
 import { Matrix } from 'src/editor/geometry'
 import { Select } from 'src/editor/select'
+import { StageViewport } from 'src/editor/stage/viewport'
 import { COLOR } from 'src/shared/color'
 import { Awareness } from 'y-protocols/awareness.js'
 
@@ -43,6 +43,7 @@ export class YAware extends Service {
   constructor(
     private readonly select: Select,
     private readonly authAPI: AuthAPI,
+    private readonly stageViewport: StageViewport,
   ) {
     super()
     makeObservable(this, {
@@ -58,15 +59,14 @@ export class YAware extends Service {
     this.destroyAware()
     this.clientId = option.clientId
     this.awareness = option.awareness
+    if (!option.awareness) return
 
     runInAction(() => {
       this.client = this.createClient()
-
-      const user = this.authAPI.getExistedUser()
-      this.client.userId = user.id
-      this.client.userName = user.name
-      this.client.userAvatar = user.avatar
+      this.client.sceneMatrix = this.stageViewport.sceneMatrix
+      this.syncSelectState()
     })
+    this.loadUser(option.awareness)
 
     this.effect(
       reaction(
@@ -74,22 +74,46 @@ export class YAware extends Service {
           selection: this.select.selection,
           selectPageId: this.select.selectPageId,
         }),
-        () => this.syncSelectState(),
+        () => runInAction(this.syncSelectState),
+      ),
+      reaction(
+        () => this.stageViewport.sceneMatrix,
+        (sceneMatrix) => runInAction(() => (this.client.sceneMatrix = sceneMatrix)),
       ),
       this.onMouseMove(),
       this.syncSelf(),
       this.syncOthers(),
     )
-
-    this.syncSelectState()
   }
 
-  destroyAware() {
-    this.awareness?.setLocalState(null)
+  private loadUser(awareness: Awareness) {
+    const setUser = (user: AuthSchema['user'] | null) => {
+      if (!user || this.awareness !== awareness) return
+      runInAction(() => {
+        this.client.userId = user.id
+        this.client.userName = user.name
+        this.client.userAvatar = user.avatar
+      })
+    }
+
+    try {
+      setUser(this.authAPI.getExistedUser())
+    } catch {
+      void this.authAPI
+        .getUser()
+        .then(setUser)
+        .catch(() => {})
+    }
+  }
+
+  destroyAware(fromDestroy = false) {
+    if (!fromDestroy) this.awareness?.setLocalState(null)
     this.clientId = undefined
     this.awareness = undefined
-    this.others = {}
-    this.observingClientId = undefined
+    runInAction(() => {
+      this.others = {}
+      this.observingClientId = undefined
+    })
     this.disposer.dispose()
   }
 
@@ -150,21 +174,26 @@ export class YAware extends Service {
     const awareness = this.awareness
     if (!awareness) return () => {}
 
-    let prev: Clients = this.others
     const onUpdate = () => {
-      const states = awareness.getStates()
-      if (this.clientId) states.delete(this.clientId)
-      const others = Object.fromEntries(states.entries()) as Clients
-      if (!equal(prev, others)) {
-        this.others = others
-        prev = others
-      }
+      const others = [...awareness.getStates()].filter(
+        ([clientId]) => clientId !== this.clientId,
+      )
+      runInAction(() => (this.others = Object.fromEntries(others) as Clients))
     }
-    awareness.on('update', onUpdate)
-    return () => awareness.off('update', onUpdate)
+    const onDestroy = () => this.destroyAware(true)
+    onUpdate()
+    awareness.on('change', onUpdate)
+    awareness.on('destroy', onDestroy)
+    return () => {
+      awareness.off('change', onUpdate)
+      awareness.off('destroy', onDestroy)
+    }
   }
 
   private onMouseMove = () => {
-    return listen('mousemove', (e) => (this.client.cursor = XY.client(e)))
+    return listen('mousemove', (e) => {
+      const cursor = this.stageViewport.toSceneXY(XY.client(e))
+      runInAction(() => (this.client.cursor = cursor))
+    })
   }
 }

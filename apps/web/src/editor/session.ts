@@ -10,6 +10,7 @@ import { StageCursor } from 'src/editor/stage/cursor'
 import { StageEvent } from 'src/editor/stage/event'
 import { StageInteract } from 'src/editor/stage/interact/interact'
 import { LayerNodeTree } from 'src/editor/workbench/layer/node-tree'
+import { YAware } from 'src/editor/y-adapter/y-aware'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YSync } from 'src/editor/y-adapter/y-sync'
 
@@ -18,6 +19,7 @@ export class Session extends Service {
   constructor(
     private readonly yDoc: YDoc,
     private readonly ySync: YSync,
+    private readonly yAware: YAware,
     private readonly undo: Undo,
     private readonly select: Select,
     private readonly renderSurface: RenderSurface,
@@ -39,16 +41,15 @@ export class Session extends Service {
     if (id === this.sessionId) return
 
     await this.yDoc.setup(id, doc, { persist: !localOnly })
-    if (!localOnly) await this.ySync.setup(id)
+    if (!localOnly) {
+      await this.ySync.setup(id)
+      this.yAware.init({
+        clientId: this.yDoc.yDoc.clientID,
+        awareness: this.ySync.awareness,
+      })
+    }
 
     this.yDoc.register(this.layerNodeTree.onYDocPatch)
-    // this.yDoc.onPatch(this.nodeAction.onYDocPatch)
-
-    // this.ySync.setup(id, this.yDoc.yDoc)
-    // this.yAware.init({
-    //   clientId: this.yDoc.doc.clientID,
-    //   awareness: this.ySync.awareness,
-    // })
     this.select.selectPage(this.yDoc.doc.meta.pageIds[0])
     this.undo.setup()
 

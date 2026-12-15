@@ -11,7 +11,7 @@ export const StageCursorsComp = observer(() => {
       {Object.entries(yAware.others).map(([clientId, other]) => {
         if (!other.cursor || other.selectPageId !== select.selectPageId) return null
 
-        const { x, y } = stageViewport.toCanvasXY(other.cursor)
+        const { x, y } = stageViewport.sceneXYToCanvasXY(other.cursor)
         const color = yAware.getClientColor(clientId)
         return (
           <div

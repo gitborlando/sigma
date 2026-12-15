@@ -1,10 +1,11 @@
 import { Service } from '@gitborlando/di-service'
-import { FileAPI } from '@sigma/api'
+import { AuthAPI, FileAPI, RealtimeAPI } from '@sigma/api'
 import { makeObservable, observable, runInAction } from 'mobx'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
+import { YRealtime } from 'src/editor/y-adapter/y-realtime'
+import { Y_CLOUD_ORIGIN, Y_REALTIME_ORIGIN } from 'src/shared/constant'
 import * as Y from 'yjs'
-import { YDoc } from './y-doc'
 
-const CLOUD_ORIGIN = Symbol('cloud')
 const SAVE_INTERVAL = 10_000
 const MAX_ATTEMPTS = 3
 
@@ -42,7 +43,7 @@ class FileSync {
   }
 
   private onUpdate = (_update: Uint8Array, origin: unknown) => {
-    if (origin === CLOUD_ORIGIN) return
+    if (origin === Y_CLOUD_ORIGIN || origin === Y_REALTIME_ORIGIN) return
     this.dirty = true
     this.generation++
     this.setStatus('pending')
@@ -54,7 +55,7 @@ class FileSync {
       const remote = new Y.Doc()
       try {
         Y.applyUpdate(remote, content)
-        Y.applyUpdate(this.document, content, CLOUD_ORIGIN)
+        Y.applyUpdate(this.document, content, Y_CLOUD_ORIGIN)
         this.dirty = !Y.equalSnapshots(Y.snapshot(this.document), Y.snapshot(remote))
       } finally {
         remote.destroy()
@@ -122,7 +123,7 @@ class FileSync {
         const check = new Y.Doc()
         try {
           Y.applyUpdate(check, remote.content)
-          Y.applyUpdate(this.document, remote.content, CLOUD_ORIGIN)
+          Y.applyUpdate(this.document, remote.content, Y_CLOUD_ORIGIN)
         } finally {
           check.destroy()
         }
@@ -169,22 +170,77 @@ class FileSync {
 export class YSync extends Service {
   @observable status: SyncStatus = 'syncing'
   private current?: FileSync
+  private realtime?: YRealtime
+  private unregisterRealtime?: () => void
+  private disposed = false
+
+  get awareness() {
+    return this.realtime?.awareness
+  }
 
   constructor(
     private readonly fileAPI: FileAPI,
     private readonly yDoc: YDoc,
+    private readonly realtimeAPI: RealtimeAPI,
+    private readonly authAPI: AuthAPI,
   ) {
     super()
     autoBind(makeObservable(this))
-    this.effect(() => this.current?.close())
+    this.effect(() => {
+      this.disposed = true
+      this.close()
+    })
   }
 
   async setup(fileId: string) {
-    this.current?.close()
+    if (this.disposed) return
+    this.close()
     const sync = new FileSync(this.fileAPI, fileId, this.yDoc, (status) => {
       if (this.current === sync) runInAction(() => (this.status = status))
     })
     this.current = sync
     await sync.start()
+    if (this.current === sync) void this.connectRealtime(fileId)
+  }
+
+  close() {
+    this.current?.close()
+    this.current = undefined
+    this.closeRealtime()
+  }
+
+  private async connectRealtime(fileId: string) {
+    let realtime: YRealtime | undefined
+    try {
+      const document = this.yDoc.yDoc
+      const clientId = document.clientID
+      const channel = this.realtimeAPI.joinFileRoom(fileId, String(clientId))
+      realtime = new YRealtime(document, channel)
+      this.realtime = realtime
+      this.unregisterRealtime = this.yDoc.beforeDestroy$.hook(this.closeRealtime)
+      await realtime.connect(async () => {
+        const user = await this.authAPI.getUser().catch(() => null)
+        return {
+          clientId,
+          userId: user?.id,
+          userName: user?.name,
+          userAvatar: user?.avatar,
+        }
+      })
+    } catch (error) {
+      if (this.realtime !== realtime) return
+      console.warn('Failed to connect realtime collaboration', error)
+      this.closeRealtime()
+    }
+  }
+
+  private closeRealtime() {
+    const realtime = this.realtime
+    this.realtime = undefined
+    this.unregisterRealtime?.()
+    this.unregisterRealtime = undefined
+    void realtime?.close().catch((error) => {
+      console.warn('Failed to close realtime', error)
+    })
   }
 }

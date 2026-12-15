@@ -71,11 +71,12 @@ export class StageViewport extends Service {
     }
   }
 
-  sceneXYToClientXY(xy: IXY) {
-    return XY.of(xy)
-      .multiply(this.zoom)
-      .plus(this.offset)
-      .plus(XY.leftTop(this.bound))
+  sceneXYToCanvasXY(sceneXY: IXY) {
+    return XY.of(sceneXY).multiply(this.zoom).plus(this.offset)
+  }
+
+  sceneXYToClientXY(sceneXY: IXY) {
+    return this.sceneXYToCanvasXY(sceneXY).plus(XY.leftTop(this.bound))
   }
 
   inViewport(xy: IXY) {

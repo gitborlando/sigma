@@ -50,7 +50,7 @@
 - [x] **2.5 顶层交互覆盖层轻量化**
   - 用原生 SVG/HTML 覆盖层或轻量命令式绘制替代 `topCanvas` 上的自定义 `react-reconciler` 控件树。
   - _顺手带掉_：修正嵌套画板内新建图形、跨层级打组（Wrap in Frame）、旋转容器对齐的矩阵换算，以及拖拽经过画板时改为松手后再变更层级。
-- [ ] **2.6 云端读写提速 + 免服务端实时协同底座**
+- [x] **2.6 云端读写提速 + 免服务端实时协同底座**
   - 日常文档读取与定时保存改走 Supabase 数据库直连/RPC，Edge Function 仅留给页面关闭时兜底。
   - 接入 Supabase Realtime（Broadcast + Presence）打通 Yjs 增量广播与在线状态通道。
 
