@@ -1,5 +1,7 @@
 import { iife } from '@gitborlando/utils'
 import { Editor } from 'src/editor'
+import { DocCreator } from 'src/editor/doc/creator'
+import type { EditorDemo } from 'src/editor/doc/demos'
 import { EditorHeaderComp } from 'src/view/editor/header'
 import { LeftPanelComp } from 'src/view/editor/left-panel'
 import { RightPanelComp } from 'src/view/editor/right-panel'
@@ -14,19 +16,25 @@ const SkeletonLoading: FC = () => (
   />
 )
 
-export const EditorComp: FC = () => {
+export const EditorComp: FC<{ demo?: EditorDemo }> = ({ demo }) => {
   const global = useGlobal()
   const { fileId } = useParams<{ fileId: string }>()
   const [editor, setEditor] = useState<Editor | null>(null)
 
   useEffect(() => {
     setEditor(null)
-    if (!fileId) return
+    if (!demo && !fileId) return
 
     let disposed = false
     const editor = new Editor(global)
     iife(async () => {
-      await editor.resolve('session').setupFile(fileId)
+      const session = editor.resolve('session')
+      if (demo) {
+        const doc = demo.create(new DocCreator())
+        await session.setupFile(`demo:${demo.id}`, doc, { localOnly: true })
+      } else if (fileId) {
+        await session.setupFile(fileId)
+      }
       if (!disposed) setEditor(editor)
     })
     return () => {
@@ -34,7 +42,7 @@ export const EditorComp: FC = () => {
       editor.dispose()
       setEditor(null)
     }
-  }, [fileId, global])
+  }, [demo, fileId, global])
 
   if (!editor) return <SkeletonLoading />
   return (

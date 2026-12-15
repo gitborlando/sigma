@@ -35,10 +35,11 @@ export class Session extends Service {
 
   sessionId = ''
 
-  async setupFile(id: string, doc?: S.Doc) {
+  async setupFile(id: string, doc?: S.Doc, { localOnly = false } = {}) {
     if (id === this.sessionId) return
 
-    await this.yDoc.setup(id, doc).then(() => this.ySync.setup(id))
+    await this.yDoc.setup(id, doc, { persist: !localOnly })
+    if (!localOnly) await this.ySync.setup(id)
 
     this.yDoc.register(this.layerNodeTree.onYDocPatch)
     // this.yDoc.onPatch(this.nodeAction.onYDocPatch)
