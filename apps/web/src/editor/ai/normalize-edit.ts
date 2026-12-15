@@ -1,17 +1,20 @@
 import Color from 'color'
-import type { AiEditResult } from './schema'
+import type { AiEditResult } from 'src/editor/ai/schema'
+
+const normalizeAlpha = (alpha: unknown) =>
+  typeof alpha === 'number' && Number.isFinite(alpha)
+    ? Math.max(0, Math.min(1, alpha))
+    : undefined
 
 // Temporary compatibility layer for model output: retain recognizable edits and defaults.
 export const normalizeAiEdit = (
   value: unknown,
   pageId: string,
-  target: 'new' | 'current',
+  editScope: 'new' | 'current',
 ): AiEditResult => {
-  const result: Record<string, any> = Array.isArray(value)
-    ? { operations: value }
-    : value && typeof value === 'object'
-      ? (value as Record<string, any>)
-      : {}
+  let result: Record<string, any> = {}
+  if (Array.isArray(value)) result = { operations: value }
+  else if (value && typeof value === 'object') result = value as Record<string, any>
   const input = Array.isArray(result.operations) ? result.operations : []
   const aliases = new Map<string, string>()
   const creates = input.filter(
@@ -44,7 +47,11 @@ export const normalizeAiEdit = (
       out.opacity = Math.max(0, Math.min(1, num(src.opacity, 1)))
     if (typeof src.radius === 'number') out.radius = Math.max(0, num(src.radius, 0))
     if (src.fill?.type === 'solid' && color(src.fill.color))
-      out.fill = { type: 'solid', color: color(src.fill.color) }
+      out.fill = {
+        type: 'solid',
+        color: color(src.fill.color),
+        alpha: normalizeAlpha(src.fill.alpha),
+      }
     if (src.fill?.type === 'linear' && color(src.fill.from) && color(src.fill.to))
       out.fill = {
         type: 'linear',
@@ -56,12 +63,14 @@ export const normalizeAiEdit = (
     else if (color(src.stroke?.color))
       out.stroke = {
         color: color(src.stroke.color),
+        alpha: normalizeAlpha(src.stroke.alpha),
         width: Math.max(0, num(src.stroke.width, 1)),
       }
     if (src.shadow === null) out.shadow = null
     else if (color(src.shadow?.color))
       out.shadow = {
         color: color(src.shadow.color),
+        alpha: normalizeAlpha(src.shadow.alpha),
         offsetX: num(src.shadow.offsetX, 0),
         offsetY: num(src.shadow.offsetY, 0),
         blur: Math.max(0, num(src.shadow.blur, 0)),
@@ -71,6 +80,8 @@ export const normalizeAiEdit = (
       out.text = {}
       if (typeof src.text.content === 'string')
         out.text.content = src.text.content.slice(0, 500)
+      if (typeof src.text.fontFamily === 'string')
+        out.text.fontFamily = src.text.fontFamily.slice(0, 300)
       for (const key of ['fontSize', 'fontWeight', 'lineHeight'])
         if (
           typeof src.text[key] === 'number' &&
@@ -90,18 +101,14 @@ export const normalizeAiEdit = (
   const ordered: AiEditResult['operations'] = []
   const ready = new Set<string>()
   const byId = new Map<string, (typeof pending)[number]>(
-    pending.map((item: (typeof pending)[number]) => [item.id, item]),
+    pending.map((entry: (typeof pending)[number]) => [entry.id, entry]),
   )
   const append = ({ op, id }: (typeof pending)[number]) => {
     const parent = aliases.get(String(op.parentId))
-    const parentId =
-      parent && ready.has(parent)
-        ? parent
-        : target === 'new'
-          ? '@page'
-          : op.parentId === '@page'
-            ? pageId
-            : String(op.parentId || pageId)
+    let parentId = pageId
+    if (parent && ready.has(parent)) parentId = parent
+    else if (editScope === 'new') parentId = '@page'
+    else if (op.parentId && op.parentId !== '@page') parentId = String(op.parentId)
     const node: Record<string, any> = {
       type: op.node.type,
       ...fields(op.node, true),
@@ -116,10 +123,10 @@ export const normalizeAiEdit = (
     } as AiEditResult['operations'][number])
     ready.add(id)
   }
-  for (const item of pending) {
+  for (const entry of pending) {
     const chain: typeof pending = []
     const visiting = new Set<string>()
-    let current: (typeof pending)[number] | undefined = item
+    let current: (typeof pending)[number] | undefined = entry
     while (current && !ready.has(current.id) && !visiting.has(current.id)) {
       chain.push(current)
       visiting.add(current.id)

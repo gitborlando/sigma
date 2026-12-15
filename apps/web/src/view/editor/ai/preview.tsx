@@ -1,10 +1,14 @@
-import { useEditorServices } from '../../hooks/use-services'
-import { PreviewShape } from './preview-shape'
+import { AiHtmlPreview } from 'src/view/editor/ai/html-preview'
+import { PreviewShape } from 'src/view/editor/ai/preview-shape'
+import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const AiPreviewComp = observer(() => {
   const { aiPreview, stageViewport, select } = useEditorServices()
+  if (aiPreview.mode === 'html')
+    return <AiHtmlPreview html={aiPreview.html} bound={stageViewport.bound} />
+
   const scene = aiPreview.scene
-  if (!aiPreview.active || !scene) return null
+  if (aiPreview.mode !== 'scene' || !scene) return null
   if (scene.target === 'current' && select.selectPageId !== scene.pageId) return null
   const { width, height, left, top } = stageViewport.bound
   let scale = stageViewport.zoom

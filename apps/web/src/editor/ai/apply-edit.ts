@@ -243,7 +243,12 @@ export class AiEdit extends Service {
     if (changes.fill) node.fills = [this.fill(changes.fill, node.width, node.height)]
     if (changes.stroke !== undefined)
       node.stroke = changes.stroke
-        ? this.creator.solidStroke(changes.stroke.color, changes.stroke.width)
+        ? this.creator.stroke({
+            fills: [
+              this.creator.fillColor(changes.stroke.color, changes.stroke.alpha),
+            ],
+            width: changes.stroke.width,
+          })
         : this.creator.stroke({ visible: false })
     if (changes.shadow !== undefined)
       node.shadows = changes.shadow
@@ -253,7 +258,10 @@ export class AiEdit extends Service {
               offsetY: changes.shadow.offsetY,
               blur: changes.shadow.blur,
               spread: changes.shadow.spread,
-              fill: this.creator.fillColor(changes.shadow.color),
+              fill: this.creator.fillColor(
+                changes.shadow.color,
+                changes.shadow.alpha,
+              ),
             }),
           ]
         : []
@@ -270,7 +278,7 @@ export class AiEdit extends Service {
   }
 
   private fill(fill: AiFill, width: number, height: number) {
-    if (fill.type === 'solid') return this.creator.fillColor(fill.color)
+    if (fill.type === 'solid') return this.creator.fillColor(fill.color, fill.alpha)
     const angle = ((fill.angle % 360) * Math.PI) / 180
     const x = Math.cos(angle) / (width || 1),
       y = Math.sin(angle) / (height || 1),

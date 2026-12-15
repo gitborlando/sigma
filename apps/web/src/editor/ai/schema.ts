@@ -2,13 +2,15 @@ import { z } from 'zod'
 
 const number = z.number().finite()
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+const alpha = number.min(0).max(1).optional()
+export const aiOperationLimit = 400
 export const aiFillSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('solid'), color }).strict(),
+  z.object({ type: z.literal('solid'), color, alpha }).strict(),
   z
     .object({ type: z.literal('linear'), from: color, to: color, angle: number })
     .strict(),
 ])
-const stroke = z.object({ color, width: number.nonnegative() }).strict()
+const stroke = z.object({ color, alpha, width: number.nonnegative() }).strict()
 const shadow = z
   .object({
     offsetX: number,
@@ -16,6 +18,7 @@ const shadow = z
     blur: number.nonnegative(),
     spread: number,
     color,
+    alpha,
   })
   .strict()
 const text = z
@@ -23,6 +26,7 @@ const text = z
     content: z.string().max(500),
     fontSize: number.positive().optional(),
     fontWeight: number.positive().optional(),
+    fontFamily: z.string().max(300).optional(),
     align: z.enum(['left', 'center', 'right']).optional(),
     lineHeight: number.positive().optional(),
   })
@@ -71,7 +75,7 @@ export const aiEditSchema = z
           z.object({ op: z.literal('delete'), id: z.string() }).strict(),
         ]),
       )
-      .max(120),
+      .max(aiOperationLimit),
   })
   .strict()
 export const aiConfigSchema = z
@@ -86,7 +90,11 @@ export const aiConfigSchema = z
   })
   .strict()
 export type AiFill = z.infer<typeof aiFillSchema>
+export type AiStroke = z.infer<typeof stroke>
+export type AiShadow = z.infer<typeof shadow>
+export type AiText = z.infer<typeof text>
 export type AiEditResult = z.infer<typeof aiEditSchema>
+export type AiCreate = Extract<AiEditResult['operations'][number], { op: 'create' }>
 export type AiConfig = z.infer<typeof aiConfigSchema>
 export type AiTarget = 'new' | 'current'
 export type AiSnapshotNode = {
