@@ -1,4 +1,12 @@
 {
+  "edit text": "Edit text",
+  "insert image": "Insert image",
+  "canvas background": "Canvas background",
+  "change canvas background": "Change canvas background",
+  "export current page": "Export current page",
+  "export selection": "Export selection",
+  "could not export file": "Could not export file",
+  "export image unavailable": "An image is unavailable for export",
   "login": "Sign in",
   "welcome to sigma": "Welcome to Sigma",
   "sign in to continue": "Make it remarkable.",

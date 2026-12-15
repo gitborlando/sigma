@@ -2,6 +2,7 @@ import { Service } from '@gitborlando/di-service'
 import { AABB, type IXY } from '@gitborlando/geo'
 import { firstOne, type NoopFunc } from '@gitborlando/utils'
 import { listen } from '@gitborlando/utils/browser'
+import { forEachRight } from 'es-toolkit'
 import { untracked } from 'mobx'
 import { DocHelper } from 'src/editor/doc/helper'
 import { Matrix } from 'src/editor/geometry'
@@ -11,6 +12,13 @@ import { RenderSurface } from 'src/editor/render/surface'
 import { RenderTree } from 'src/editor/render/tree'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
+
+export const isStageOverlayEvent = (event: Event) =>
+  event
+    .composedPath()
+    .some(
+      (node) => node instanceof Element && node.hasAttribute('data-stage-overlay'),
+    )
 
 @reflection
 export class StageEvent extends Service {
@@ -70,6 +78,23 @@ export class StageEvent extends Service {
     return elem.getVisible(untracked(() => this.stageViewport.sceneAABB))
   }
 
+  hitsAt(clientXY: IXY) {
+    const sceneXY = this.stageViewport.toSceneXY(clientXY)
+    const hits: Elem[] = []
+    const visit = (elem: Elem) => {
+      if (elem.hidden || elem.node?.visible === false) return
+
+      const hit =
+        elem.node && elem.hitTest(Matrix.getLocalXY(sceneXY, elem.globalMatrix))
+      if (elem.clip && !hit) return
+
+      forEachRight(elem.children, visit)
+      if (hit) hits.push(elem)
+    }
+    visit(this.renderTree.sceneRoot)
+    return hits
+  }
+
   private prepareHitTest(xy: IXY) {
     this.hitSceneElems.length = 0
     const canvasXY = this.stageViewport.toCanvasXY(xy)
@@ -91,13 +116,6 @@ export class StageEvent extends Service {
     let stopped = false
     const stopPropagation = () => (stopped = true)
 
-    const reverseFor = <T>(
-      items: T[],
-      callback: (item: T, index: number) => any,
-    ) => {
-      for (let i = items.length - 1; i >= 0; i--) callback(items[i], i)
-    }
-
     const { x, y } = this.eventXY
     const pointBounds = new AABB(x, y, x, y)
     const traverse = (props: { elem: Elem; hitList?: Elem[]; xy?: IXY }) => {
@@ -114,7 +132,7 @@ export class StageEvent extends Service {
         if (elem.node?.matrix) xy = Matrix.of(elem.renderMatrix).invertXY(xy)
 
         const hitChildElems: Elem[] = []
-        reverseFor(elem.children, (child) =>
+        forEachRight(elem.children, (child) =>
           traverse({ elem: child, hitList: hitChildElems, xy }),
         )
         this.hitSceneElems.push(...hitChildElems)
@@ -128,7 +146,7 @@ export class StageEvent extends Service {
           globalXY: this.eventXY,
         })
       } else {
-        reverseFor(elem.children, (child) => {
+        forEachRight(elem.children, (child) => {
           traverse({ elem: child })
         })
         walk({ elem, stopped, stopPropagation })
@@ -149,15 +167,7 @@ export class StageEvent extends Service {
   private onMouseEvent(e: MouseEvent) {
     if (!this.canInteract) return
     // The container's native listener runs before React's delegated handlers.
-    if (
-      e
-        .composedPath()
-        .some(
-          (node) =>
-            node instanceof Element && node.hasAttribute('data-stage-overlay'),
-        )
-    )
-      return
+    if (isStageOverlayEvent(e)) return
 
     if (e.type === 'mousedown' && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur()

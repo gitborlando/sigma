@@ -3,6 +3,8 @@ import { AiPreview } from './ai/preview'
 import { ServiceContainer, ServiceInstances } from '@gitborlando/di-service'
 import { AiEdit } from './ai/apply-edit'
 import { Command } from 'src/editor/action/command'
+import { DocExporter } from 'src/editor/action/exporter'
+import { ImageImport } from 'src/editor/action/image-import'
 import { NodeAction } from 'src/editor/action/node'
 import { PageAction } from 'src/editor/action/page'
 import { SelectAction } from 'src/editor/action/select'
@@ -27,6 +29,7 @@ import { StageCreate } from 'src/editor/stage/interact/create'
 import { StageInteract } from 'src/editor/stage/interact/interact'
 import { StageMove } from 'src/editor/stage/interact/move'
 import { StageSelect } from 'src/editor/stage/interact/select'
+import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageTransformer } from 'src/editor/stage/transformer'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { DesignAlign } from 'src/editor/workbench/design/align'
@@ -47,6 +50,8 @@ const editorServices = {
   /** action */
   undo: Undo,
   command: Command,
+  docExporter: DocExporter,
+  imageImport: ImageImport,
   nodeAction: NodeAction,
   pageAction: PageAction,
   selectAction: SelectAction,
@@ -70,6 +75,7 @@ const editorServices = {
   stageInteract: StageInteract,
   stageMove: StageMove,
   stageSelect: StageSelect,
+  stageTextEditor: StageTextEditor,
   stageEvent: StageEvent,
   stageGuides: StageGuides,
 

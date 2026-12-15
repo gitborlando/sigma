@@ -9,6 +9,7 @@ import { Select } from 'src/editor/select'
 import { StageEvent } from 'src/editor/stage/event'
 import { StageGuides } from 'src/editor/stage/guide-state'
 import { StageSelect } from 'src/editor/stage/interact/select'
+import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageTransformer } from 'src/editor/stage/transformer'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { snapHalfPixel } from 'src/editor/utils'
@@ -45,6 +46,7 @@ export class TopOverlay extends Service {
     private readonly nodeAction: NodeAction,
     private readonly yAware: YAware,
     private readonly yDoc: YDoc,
+    private readonly stageTextEditor: StageTextEditor,
   ) {
     super()
   }
@@ -134,6 +136,8 @@ export class TopOverlay extends Service {
   private drawOutlines(ctx: CanvasRenderingContext2D) {
     const { zoom, sceneAABB } = this.stageViewport
     for (const [id, { color, width }] of this.getOutlines()) {
+      if (id === this.stageTextEditor.editingNodeId) continue
+
       const elem = this.renderTree.elements.get(id)
       if (!elem?.getVisible(sceneAABB)) continue
       this.elemDrawer.drawOutline(elem, ctx, color, width / zoom)

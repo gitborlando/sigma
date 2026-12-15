@@ -1,4 +1,12 @@
 {
+  "edit text": "编辑文本",
+  "insert image": "插入图片",
+  "canvas background": "画布底色",
+  "change canvas background": "修改画布底色",
+  "export current page": "导出当前页",
+  "export selection": "导出所选",
+  "could not export file": "无法导出文件",
+  "export image unavailable": "有图片无法导出",
   "login": "登录",
   "welcome to sigma": "欢迎来到 Sigma",
   "sign in to continue": "让灵感，从此发生",

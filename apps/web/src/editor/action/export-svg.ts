@@ -1,0 +1,158 @@
+import type { IRect } from '@gitborlando/geo'
+import { escape } from 'es-toolkit'
+import { svgAttribute as attr, svgShape } from 'src/editor/action/export-svg-shape'
+import { Matrix } from 'src/editor/geometry'
+import type { Elem } from 'src/editor/render/elem/elem'
+import type { TextBreaker } from 'src/editor/render/text-break/text-breaker'
+
+type SvgOptions = {
+  roots: Elem[]
+  bounds: IRect
+  background?: string
+  textBreaker: TextBreaker
+  imageUrl: (fill: S.FillImage) => string
+}
+
+export function exportSvg({
+  roots,
+  bounds,
+  background,
+  textBreaker,
+  imageUrl,
+}: SvgOptions) {
+  const defs: string[] = []
+  const addDef = (build: (id: string) => string) => {
+    const id = `paint-${defs.length}`
+    defs.push(build(id))
+    return `url(#${id})`
+  }
+
+  const serialize = (elem: Elem, root = false): string => {
+    const { node } = elem
+    if (elem.hidden || !node.visible) return ''
+
+    const shape =
+      node.variant === 'text'
+        ? textShape(node, textBreaker)
+        : (attrs: string) => svgShape(node, attrs)
+    const clip = () =>
+      addDef(
+        (id) => `<clipPath id="${id}">${shape('clip-rule="evenodd"')}</clipPath>`,
+      )
+    const fillLayers = node.fills
+      .filter((fill) => fill.visible)
+      .map((fill) => {
+        if (fill.type === 'image') {
+          const { width, height } = node
+          return `<image href=${attr(imageUrl(fill))} width="${width}" height="${height}" preserveAspectRatio="xMinYMin slice" clip-path=${attr(clip())} opacity=${attr(fill.alpha)}/>`
+        }
+        return shape(
+          `fill=${attr(svgPaint(fill, node, addDef))} fill-opacity=${attr(fill.alpha)} fill-rule="evenodd"`,
+        )
+      })
+    const strokes = strokeLayers(node, shape, addDef)
+    const shadow = svgShadows(node, addDef)
+    const children = elem.children.map((child) => serialize(child)).join('')
+    const content =
+      elem.clip && children
+        ? `<g clip-path=${attr(clip())}>${children}</g>`
+        : children
+    const matrix = Matrix.of(root ? elem.globalMatrix : elem.renderMatrix)
+      .tuple()
+      .join(' ')
+    return `<g transform="matrix(${matrix})"><g opacity=${attr(node.opacity ?? 1)}${shadow}>${fillLayers.join('')}${strokes}</g>${content}</g>`
+  }
+
+  const { x, y, width, height } = bounds
+  const backdrop = background
+    ? `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill=${attr(background)}/>`
+    : ''
+  const content = roots.map((root) => serialize(root, true)).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x} ${y} ${width} ${height}"><defs>${defs.join('')}</defs>${backdrop}${content}</svg>`
+}
+
+type AddDef = (build: (id: string) => string) => string
+
+function svgPaint(
+  fill: S.FillColor | S.FillLinear,
+  { width, height }: S.Node,
+  addDef: AddDef,
+) {
+  if (fill.type === 'color') return fill.color
+
+  return addDef((id) => {
+    const { start, end } = fill
+    const stops = fill.stops
+      .map(
+        ({ offset, color }) =>
+          `<stop offset=${attr(offset)} stop-color=${attr(color)}/>`,
+      )
+      .join('')
+    return `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${start.x * width}" y1="${start.y * height}" x2="${end.x * width}" y2="${end.y * height}">${stops}</linearGradient>`
+  })
+}
+
+function svgShadows(node: S.Node, addDef: AddDef) {
+  const shadows = node.shadows.flatMap(
+    ({ visible, fill, offsetX, offsetY, blur }, index) => {
+      if (!visible || !fill.visible || fill.type !== 'color') return []
+
+      const name = `shadow-${index}`
+      const primitives = `<feGaussianBlur in="SourceAlpha" stdDeviation="${blur / 2}"/><feOffset dx="${offsetX}" dy="${offsetY}" result="offset-${index}"/><feFlood flood-color=${attr(fill.color)} flood-opacity=${attr(fill.alpha)}/><feComposite in2="offset-${index}" operator="in" result="${name}"/>`
+      return [{ name, primitives }]
+    },
+  )
+  if (!shadows.length) return ''
+
+  const primitives = shadows.map((shadow) => shadow.primitives).join('')
+  const merges = shadows
+    .map((shadow) => `<feMergeNode in="${shadow.name}"/>`)
+    .join('')
+  const filter = addDef(
+    (id) =>
+      `<filter id="${id}" x="-100%" y="-100%" width="300%" height="300%">${primitives}<feMerge>${merges}<feMergeNode in="SourceGraphic"/></feMerge></filter>`,
+  )
+  return ` filter=${attr(filter)}`
+}
+
+function strokeLayers(
+  node: S.Node,
+  shape: (attrs: string) => string,
+  addDef: AddDef,
+) {
+  const { stroke } = node
+  if (!stroke.visible || stroke.width <= 0) return ''
+
+  const dash =
+    stroke.style === 'dashed'
+      ? ` stroke-dasharray="${stroke.dash} ${stroke.gap}"`
+      : ''
+  return stroke.fills
+    .map((fill) => {
+      if (!fill.visible || fill.type === 'image') return ''
+      const paint = svgPaint(fill, node, addDef)
+      return shape(
+        `fill="none" stroke=${attr(paint)} stroke-width="${stroke.width}" stroke-opacity="${fill.alpha}" stroke-linecap="${stroke.cap}" stroke-linejoin="${stroke.join}"${dash}`,
+      )
+    })
+    .join('')
+}
+
+function textShape(node: S.Text, textBreaker: TextBreaker) {
+  const { content, width, style } = node
+  const { fontFamily, fontSize, fontStyle, fontWeight, letterSpacing, lineHeight } =
+    style
+  const spans = textBreaker
+    .breakText(content, width, style)
+    .map(({ start, text }, index) => {
+      const escapedText = escape(
+        text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, ''),
+      )
+      return `<tspan x="${start}" y="${index * lineHeight}">${escapedText}</tspan>`
+    })
+    .join('')
+  const decoration =
+    style.decoration?.style === 'underline' ? ' text-decoration="underline"' : ''
+  return (attributes: string) =>
+    `<text font-family=${attr(fontFamily.toString())} font-size="${fontSize}" font-style="${fontStyle}" font-weight="${fontWeight}" letter-spacing="${letterSpacing}" dominant-baseline="text-before-edge" xml:space="preserve"${decoration} ${attributes}>${spans}</text>`
+}

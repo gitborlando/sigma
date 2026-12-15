@@ -1,5 +1,6 @@
 import { Service } from '@gitborlando/di-service'
 import autoBind from 'auto-bind'
+import { ImageImport } from 'src/editor/action/image-import'
 import { Undo } from 'src/editor/action/undo'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
@@ -36,12 +37,14 @@ export class Session extends Service {
     private readonly stageTransformer: StageTransformer,
     private readonly stageMove: StageMove,
     private readonly layerNodeTree: LayerNodeTree,
+    private readonly imageImport: ImageImport,
   ) {
     super()
     autoBind(this)
   }
 
   sessionId = ''
+  private localOnly = true
 
   async setupFile(id: string, doc?: S.Doc, { localOnly = false } = {}) {
     if (id === this.sessionId) return
@@ -60,12 +63,14 @@ export class Session extends Service {
     this.undo.setup()
 
     this.sessionId = id
+    this.localOnly = localOnly
     this.effect(() => (this.sessionId = ''))
 
     return this.yDoc.doc
   }
 
   onCanvasInited() {
+    this.imageImport.onCanvasInited(this.localOnly)
     this.renderSurface.onCanvasInited()
     this.renderPipeline.onCanvasInited()
     this.topOverlay.onCanvasInited()

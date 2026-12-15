@@ -1,9 +1,11 @@
 import { AiPreviewComp } from 'src/view/editor/ai/preview'
 import { iife } from '@gitborlando/utils'
+import { isImageFile } from 'src/editor/action/image-import'
 import { StageCursorsComp } from 'src/view/editor/stage/cursor'
 import { FPSComp } from 'src/view/editor/stage/fps'
 import { StageFrameLabelComp } from 'src/view/editor/stage/frame-label'
 import { StageTransformComp } from 'src/view/editor/stage/transform'
+import { StageTextEditorComp } from 'src/view/editor/stage/text-editor'
 import { useContextMenu } from 'src/view/features/context-menu'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { withCssVars } from 'src/view/styles/classes'
@@ -26,18 +28,67 @@ export const StageComp: FC<{}> = observer(({}) => {
 })
 
 const SurfaceComp: FC<{}> = observer(({}) => {
-  const {
-    docHelper,
-    renderSurface,
-    command,
-    stageEvent,
-    stageTransformer,
-    stageViewport,
-  } = useEditorServices()
+  const { imageImport, renderSurface, select, yDoc } = useEditorServices()
+  const [draggingImage, setDraggingImage] = useState(false)
+  const page = yDoc.observedGraph(select.selectPageId)
+  const background = page?.type === 'page' ? page.background : undefined
+  const handleContextMenu = useSurfaceContextMenu()
+
+  return (
+    <G
+      className={surfaceCls()}
+      style={{ backgroundColor: background }}
+      data-image-drop={draggingImage || undefined}
+      ref={renderSurface.setContainer}
+      onContextMenu={handleContextMenu}
+      onDragOver={(event) => {
+        const entries = Array.from(event.dataTransfer.items)
+        if (
+          !entries.some(
+            (entry) => entry.kind === 'file' && (!entry.type || isImageFile(entry)),
+          )
+        )
+          return
+
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'copy'
+        setDraggingImage(true)
+      }}
+      onDragLeave={(event) => {
+        if (
+          event.relatedTarget instanceof Node &&
+          event.currentTarget.contains(event.relatedTarget)
+        )
+          return
+        setDraggingImage(false)
+      }}
+      onDrop={(event) => {
+        setDraggingImage(false)
+        const files = Array.from(event.dataTransfer.files)
+        if (!files.some(isImageFile)) return
+
+        event.preventDefault()
+        void imageImport.importFiles(files, XY.client(event))
+      }}>
+      <canvas ref={renderSurface.setCanvas} />
+      <canvas className={topCanvasCls()} ref={renderSurface.setTopCanvas} />
+      <div className={overlayCls()}>
+        <StageFrameLabelComp />
+        <StageTransformComp />
+        <StageCursorsComp />
+        <StageTextEditorComp />
+      </div>
+    </G>
+  )
+})
+
+const useSurfaceContextMenu = () => {
+  const { docHelper, command, stageEvent, stageTransformer, stageViewport } =
+    useEditorServices()
 
   const contextMenu = useContextMenu()
 
-  const handleContextMenu = (e: React.MouseEvent) => {
+  return (e: React.MouseEvent) => {
     const menus = iife(() => {
       const { hoverId } = stageEvent
       const { copyPasteGroup, undoRedoGroup, nodeGroup, nodeReHierarchyGroup } =
@@ -56,22 +107,7 @@ const SurfaceComp: FC<{}> = observer(({}) => {
     contextMenu.menus = [...menus]
     contextMenu.open(e)
   }
-
-  return (
-    <G
-      className={surfaceCls()}
-      ref={renderSurface.setContainer}
-      onContextMenu={handleContextMenu}>
-      <canvas ref={renderSurface.setCanvas} />
-      <canvas className={topCanvasCls()} ref={renderSurface.setTopCanvas} />
-      <div className={overlayCls()}>
-        <StageFrameLabelComp />
-        <StageTransformComp />
-        <StageCursorsComp />
-      </div>
-    </G>
-  )
-})
+}
 
 const CooperateObservingBorderComp = observer<{}>(({}) => {
   const { yAware } = useEditorServices()
@@ -90,6 +126,13 @@ const CooperateObservingBorderComp = observer<{}>(({}) => {
 const surfaceCls = classes(css`
   @layer local-components {
     background-color: var(--gray-bg);
+    &[data-image-drop]::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border: calc(2 * var(--border-width)) dashed var(--color);
+    }
   }
 `)
 

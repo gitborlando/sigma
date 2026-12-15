@@ -22,7 +22,7 @@ namespace S {
 
   type Parent = Extract<Graph, ParentLike>
 
-  type Page = GraphLike & ParentLike & { type: 'page' }
+  type Page = GraphLike & ParentLike & { type: 'page'; background?: string }
 
   type Node = Frame | Group | Rect | Ellipse | Line | Path | Text
 

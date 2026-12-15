@@ -6,7 +6,11 @@ import { clamp } from 'es-toolkit'
 import { Matrix } from 'src/editor/geometry'
 import type { Elem } from 'src/editor/render/elem/elem'
 import { addRoundRect, getUnderlinePath } from 'src/editor/render/elem/outline-path'
-import { ISplitText, TextBreaker } from 'src/editor/render/text-break/text-breaker'
+import {
+  getCanvasFont,
+  ISplitText,
+  TextBreaker,
+} from 'src/editor/render/text-break/text-breaker'
 import { Setting } from 'src/editor/setting'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { ImageMgr } from 'src/global/resource/image-mgr'
@@ -20,6 +24,7 @@ export class ElemDrawer extends Service {
   private elem!: Elem
   private ctx!: CanvasRenderingContext2D
   private path2d!: Path2D
+  private exportScale?: number
 
   constructor(
     private readonly setting: Setting,
@@ -35,33 +40,43 @@ export class ElemDrawer extends Service {
 
   readonly textBreaker = new TextBreaker()
 
-  draw = (elem: Elem, ctx: CanvasRenderingContext2D, path2d: Path2D) => {
+  draw = (
+    elem: Elem,
+    ctx: CanvasRenderingContext2D,
+    path2d: Path2D,
+    exportScale?: number,
+  ) => {
     this.node = elem.node
     this.elem = elem
     this.ctx = ctx
     this.path2d = path2d
+    this.exportScale = exportScale
 
-    this.drawShapePath()
+    try {
+      this.drawShapePath()
 
-    this.updateHitTest()
-    ctx.globalAlpha = this.node.opacity ?? 1
-    this.node.shadows.forEach(this.drawShadow)
-    this.node.fills.forEach((fill) => {
-      ctx.save()
-      this.drawFill(fill)
-      ctx.restore()
-    })
-    this.node.stroke.fills.forEach((fill) => {
-      ctx.save()
-      this.drawStroke(this.node.stroke, fill)
-      ctx.restore()
-    })
-    this.drawTextDecoration()
+      if (exportScale === undefined) this.updateHitTest()
+      ctx.globalAlpha = this.node.opacity ?? 1
+      this.node.shadows.forEach(this.drawShadow)
+      this.node.fills.forEach((fill) => {
+        ctx.save()
+        this.drawFill(fill)
+        ctx.restore()
+      })
+      this.node.stroke.fills.forEach((fill) => {
+        ctx.save()
+        this.drawStroke(this.node.stroke, fill)
+        ctx.restore()
+      })
+      this.drawTextDecoration()
 
-    elem.cachePaintRect(this.measurePaintRect(elem))
+      if (exportScale === undefined) elem.cachePaintRect(this.measurePaintRect(elem))
+    } finally {
+      this.exportScale = undefined
+    }
   }
 
-  measurePaintRect = (elem: Elem) => {
+  measurePaintRect = (elem: Elem, exportScale?: number) => {
     this.node = elem.node
     this.elem = elem
     const shapeBounds = this.getShapeBounds()
@@ -79,11 +94,12 @@ export class ElemDrawer extends Service {
         this.getShadowBounds(
           shadow,
           this.isClosedPath() ? shapeBounds : strokeBounds,
+          exportScale,
         ),
       )
     }
 
-    const antialiasPadding = 1 / (dpr * this.stageViewport.zoom)
+    const antialiasPadding = 1 / (exportScale ?? dpr * this.stageViewport.zoom)
     return AABB.extend(AABB.merge(paintBounds), antialiasPadding)
   }
 
@@ -127,10 +143,9 @@ export class ElemDrawer extends Service {
 
       case 'text':
         this.breakText()
-        const { fontWeight, fontSize, fontFamily, letterSpacing } = node.style
-        this.ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`
+        this.ctx.font = getCanvasFont(node.style)
         this.ctx.textBaseline = 'top'
-        this.ctx.letterSpacing = `${letterSpacing}px`
+        this.ctx.letterSpacing = `${node.style.letterSpacing}px`
         break
     }
   }
@@ -237,7 +252,7 @@ export class ElemDrawer extends Service {
     const { lineHeight } = style
 
     this.splitTexts.forEach(({ text, start, width }, i) => {
-      if (this.setting.ignoreUnVisible) {
+      if (this.exportScale === undefined && this.setting.ignoreUnVisible) {
         const visualWidth = width * this.stageViewport.zoom
         const visualHeight = lineHeight * this.stageViewport.zoom
         if (visualWidth / text.length < 2.5 || visualHeight < 2.5) {
@@ -479,9 +494,10 @@ export class ElemDrawer extends Service {
     ctx.setTransform(transform)
     ctx.globalAlpha = (node.opacity ?? 1) * fill.alpha
     ctx.shadowColor = fill.color
-    ctx.shadowBlur = shadow.blur * this.stageViewport.zoom
-    ctx.shadowOffsetX = shadow.offsetX * this.stageViewport.zoom - shift
-    ctx.shadowOffsetY = shadow.offsetY * this.stageViewport.zoom
+    const scale = this.exportScale ?? this.stageViewport.zoom
+    ctx.shadowBlur = shadow.blur * scale
+    ctx.shadowOffsetX = shadow.offsetX * scale - shift
+    ctx.shadowOffsetY = shadow.offsetY * scale
     ctx.fillStyle = 'black'
     ctx.strokeStyle = 'black'
 
@@ -500,20 +516,21 @@ export class ElemDrawer extends Service {
     ctx.restore()
   }
 
-  private getShadowBounds = (shadow: S.Shadow, baseBounds: AABB) => {
-    const offsetX = shadow.offsetX * this.stageViewport.zoom
-    const offsetY = shadow.offsetY * this.stageViewport.zoom
-    const blur = shadow.blur * this.stageViewport.zoom
-    const canvasToScene = 1 / (dpr * this.stageViewport.zoom)
+  private getShadowBounds = (
+    shadow: S.Shadow,
+    baseBounds: AABB,
+    exportScale?: number,
+  ) => {
+    const { offsetX, offsetY, blur } = shadow
+    const canvasToScene = exportScale === undefined ? 1 / dpr : 1
     const sceneOffsetX = offsetX * canvasToScene
     const sceneOffsetY = offsetY * canvasToScene
     const sceneBlur = blur * canvasToScene
-    return new AABB(
-      baseBounds.minX + sceneOffsetX - sceneBlur,
-      baseBounds.minY + sceneOffsetY - sceneBlur,
-      baseBounds.maxX + sceneOffsetX + sceneBlur,
-      baseBounds.maxY + sceneOffsetY + sceneBlur,
-    )
+    const shiftedBounds = AABB.shift(AABB.clone(baseBounds), {
+      x: sceneOffsetX,
+      y: sceneOffsetY,
+    })
+    return AABB.extend(shiftedBounds, sceneBlur)
   }
 
   drawOutline(

@@ -13,6 +13,22 @@ export type ISplitText = {
   ellipsisDelta?: number
 }
 
+type TextFont = {
+  fontFamily: string | string[]
+  fontWeight: string | number
+  fontStyle?: string
+  fontSize: number
+}
+
+export function getCanvasFont({
+  fontFamily,
+  fontSize,
+  fontStyle = 'normal',
+  fontWeight,
+}: TextFont) {
+  return `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`
+}
+
 function* wordChunks(paragraph: string) {
   let chunk = ''
   for (const { segment } of wordSegmenter.segment(paragraph)) {
@@ -48,22 +64,14 @@ export class TextBreaker {
   breakText(
     text: string,
     maxWidth: number,
-    style: {
-      fontFamily: string | string[]
-      fontWeight: string | number
-      fontSize: number
-      letterSpacing: number
-      align: 'left' | 'center' | 'right'
-    },
+    style: TextFont & { letterSpacing: number; align: 'left' | 'center' | 'right' },
     maxLines?: number,
   ): ISplitText[] {
     text = (text || '').trim().replace(/ +/g, space)
     if (!text) return []
 
-    const { fontWeight, fontSize, fontFamily, letterSpacing, align } = style
-    const measureText = this.createMeasureText(
-      `${fontWeight} ${fontSize}px ${fontFamily}`,
-    )
+    const { letterSpacing, align } = style
+    const measureText = this.createMeasureText(getCanvasFont(style))
     const measure = (grapheme: string) => measureText(grapheme).width + letterSpacing
     const spaceWidth = measure(space)
     const splitText: ISplitText[] = []

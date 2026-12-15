@@ -24,8 +24,13 @@ const cornerSigns = [
 ]
 
 export const StageTransformComp = observer(() => {
-  const { stageEvent, stageInteract, stageTransformer, stageViewport } =
-    useEditorServices()
+  const {
+    stageEvent,
+    stageInteract,
+    stageTextEditor,
+    stageTransformer,
+    stageViewport,
+  } = useEditorServices()
   const selectNodes = useSelectNodes()
   const { isSelectOneLine, isMoving, isResizing, isRotating, mrect } =
     stageTransformer
@@ -35,7 +40,7 @@ export const StageTransformComp = observer(() => {
     stageTransformer.setup(selectNodes.filter(Boolean))
   }, [stageTransformer, selectNodes])
 
-  if (!selectNodes.length || isMoving) return null
+  if (!selectNodes.length || isMoving || stageTextEditor.editingNodeId) return null
 
   const screenMatrix = Matrix.of(sceneMatrix).append(mrect.matrix)
   const vertices = mrect.vertices.map((vertex) => sceneMatrix.applyXY(vertex))

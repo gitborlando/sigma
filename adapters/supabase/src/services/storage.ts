@@ -9,6 +9,8 @@ export class SupabaseStorageAPI extends StorageAPI {
   }
 
   getUrl(key: string) {
+    if (/^(data:|blob:|https?:\/\/)/i.test(key)) return key
+
     return supabase.storage.from('file-assets').getPublicUrl(key).data.publicUrl
   }
 

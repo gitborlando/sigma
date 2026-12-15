@@ -204,7 +204,7 @@ export class Command extends Service {
     ].flat() as ICommand[]
 
     commandList.forEach(({ shortcut, callback, when }) => {
-      if (!shortcut) return
+      if (!shortcut || shortcut === 'ctrl+v') return
 
       hotkeys(shortcut!, (keyboardEvent) => {
         keyboardEvent.preventDefault()

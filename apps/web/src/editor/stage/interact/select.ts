@@ -5,7 +5,6 @@ import { isLeftMouse, listen } from '@gitborlando/utils/browser'
 import equal from 'fast-deep-equal'
 import hotkeys from 'hotkeys-js'
 import { SelectAction } from 'src/editor/action/select'
-import { DocFinder } from 'src/editor/doc/finder'
 import { DocHelper } from 'src/editor/doc/helper'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
 import { IMatrix, Matrix, MRect } from 'src/editor/geometry'
@@ -14,7 +13,8 @@ import { RenderSurface } from 'src/editor/render/surface'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select, type Selection } from 'src/editor/select'
 import { createStageDragger } from 'src/editor/stage/dragger'
-import { StageEvent } from 'src/editor/stage/event'
+import { isStageOverlayEvent, StageEvent } from 'src/editor/stage/event'
+import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageTransformer } from 'src/editor/stage/transformer'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
@@ -33,7 +33,6 @@ export class StageSelect extends Service {
   private isPointerDown = false
 
   constructor(
-    private readonly docFinder: DocFinder,
     private readonly docHelper: DocHelper,
     private readonly renderTree: RenderTree,
     private readonly renderSurface: RenderSurface,
@@ -44,6 +43,7 @@ export class StageSelect extends Service {
     private readonly undo: Undo,
     private readonly yDoc: YDoc,
     private readonly stageViewport: StageViewport,
+    private readonly stageTextEditor: StageTextEditor,
   ) {
     super()
     autoBind(makeObservable(this))
@@ -58,18 +58,18 @@ export class StageSelect extends Service {
     )
   }
 
-  private onDoubleClick(e: Event) {
+  private onDoubleClick(e: MouseEvent) {
+    if (isStageOverlayEvent(e)) return
+
+    const textElem = this.stageEvent.hitsAt(XY.client(e))[0]
+    if (textElem?.node.variant === 'text') {
+      this.onEditText(textElem.node)
+      return
+    }
     if (!this.hoverId) return
 
     const selectIds = this.select.selectIds
-    const hoverSelected = !!this.select.selection[this.hoverId]
-    const hoverNode = this.docFinder.findNode(this.hoverId)
-
-    if (hoverSelected) {
-      if (hoverNode.variant === 'text') {
-        this.onEditText(hoverNode)
-      }
-    } else if (selectIds.length === 1) {
+    if (!this.select.selection[this.hoverId] && selectIds.length === 1) {
       const ancestor = this.docHelper.findAncestor(
         this.hoverId,
         (node) => node.parentId === firstOne(selectIds),
@@ -174,5 +174,8 @@ export class StageSelect extends Service {
       .start()
   }
 
-  private onEditText(hoverNode: S.Node) {}
+  private onEditText(hoverNode: S.Text) {
+    this.selectAction.onStageSelect(hoverNode.id)
+    this.stageTextEditor.start(hoverNode.id)
+  }
 }

@@ -1,0 +1,202 @@
+import { Service } from '@gitborlando/di-service'
+import { AABB } from '@gitborlando/geo'
+import { createTraverser } from '@gitborlando/toolkit/traverser'
+import { getSet } from '@gitborlando/utils'
+import { StorageAPI } from '@sigma/api'
+import { exportSvg } from 'src/editor/action/export-svg'
+import { Matrix } from 'src/editor/geometry'
+import { ElemDrawer } from 'src/editor/render/elem/drawer'
+import { Elem } from 'src/editor/render/elem/elem'
+import { RenderTree } from 'src/editor/render/tree'
+import { Select } from 'src/editor/select'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
+import { ImageMgr } from 'src/global/resource/image-mgr'
+import { Uploader } from 'src/global/resource/uploader'
+
+@reflection
+export class DocExporter extends Service {
+  constructor(
+    private readonly yDoc: YDoc,
+    private readonly select: Select,
+    private readonly renderTree: RenderTree,
+    private readonly elemDrawer: ElemDrawer,
+    private readonly imageMgr: ImageMgr,
+    private readonly storageAPI: StorageAPI,
+    private readonly uploader: Uploader,
+  ) {
+    super()
+    autoBind(this)
+  }
+
+  async exportPng(scale: 1 | 2) {
+    const canvas = await this.renderToCanvas(scale)
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/png'),
+    )
+    if (blob) this.download(blob, 'png', scale === 2 ? '@2x' : '')
+  }
+
+  async exportSvg() {
+    const scene = this.prepareScene()
+    const roots = await this.prepareImages(scene.roots)
+    const svg = exportSvg({
+      ...scene,
+      roots,
+      textBreaker: this.elemDrawer.textBreaker,
+      imageUrl: this.imageUrl,
+    })
+    this.download(new Blob([svg], { type: 'image/svg+xml' }), 'svg')
+  }
+
+  exportJson() {
+    const json = JSON.stringify(this.yDoc.doc, null, 2)
+    this.download(new Blob([json], { type: 'application/json' }), 'json')
+  }
+
+  async renderToCanvas(scale: 1 | 2 = 1) {
+    const { roots, bounds, background } = this.prepareScene()
+    const readyRoots = await this.prepareImages(roots)
+    const canvas = document.createElement('canvas')
+    canvas.width = bounds.width * scale
+    canvas.height = bounds.height * scale
+    const ctx = canvas.getContext('2d')!
+    if (background) {
+      ctx.fillStyle = background
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+    }
+
+    ctx.scale(scale, scale)
+    ctx.translate(-bounds.x, -bounds.y)
+    readyRoots.forEach((root) => this.drawBranch(root, ctx, scale))
+    return canvas
+  }
+
+  private drawBranch(elem: Elem, ctx: CanvasRenderingContext2D, scale: number) {
+    if (elem.hidden || !elem.node.visible) return
+
+    ctx.save()
+    const path = new Path2D()
+    ctx.transform(...Matrix.of(elem.renderMatrix).tuple())
+    ctx.save()
+    this.elemDrawer.draw(elem, ctx, path, scale)
+    ctx.restore()
+    if (elem.clip) ctx.clip(path)
+    elem.children.forEach((child) => this.drawBranch(child, ctx, scale))
+    ctx.restore()
+  }
+
+  private prepareScene() {
+    const selected = new Set(this.select.selectIds)
+    const roots: Elem[] = []
+    createTraverser<Elem>({
+      enter: (elem) => {
+        if (elem.hidden || !elem.node.visible) return false
+        if (selected.size && !selected.has(elem.id)) return
+
+        roots.push(elem)
+        return false
+      },
+    }).traverse(this.renderTree.sceneElems)
+
+    const page = this.select.getSelectedPage()
+    const background = !selected.size
+      ? page.background ||
+        getComputedStyle(document.documentElement)
+          .getPropertyValue('--bg-subtle')
+          .trim()
+      : undefined
+    return { roots, bounds: this.getBounds(roots), background }
+  }
+
+  private getBounds(roots: Elem[]) {
+    const areas: AABB[] = []
+    createTraverser<Elem>({
+      enter: (elem) => {
+        if (elem.hidden || !elem.node.visible) return false
+        areas.push(this.elemDrawer.measurePaintRect(elem, 1))
+        return !elem.clip
+      },
+    }).traverse(roots)
+    if (!areas.length) return { x: 0, y: 0, width: 1, height: 1 }
+
+    const { minX, minY, maxX, maxY } = AABB.merge(areas)
+    const x = Math.floor(minX)
+    const y = Math.floor(minY)
+    return {
+      x,
+      y,
+      width: Math.max(1, Math.ceil(maxX) - x),
+      height: Math.max(1, Math.ceil(maxY) - y),
+    }
+  }
+
+  private async prepareImages(roots: Elem[]) {
+    const imageUrls = new Map<string, Promise<string>>()
+    const prepareFill = async (fill: S.Fill): Promise<S.Fill> => {
+      if (fill.type !== 'image' || !fill.visible) return fill
+
+      const url = this.imageUrl(fill)
+      const embeddedUrl = getSet(imageUrls, url, () => this.embedImage(url))
+      return { ...fill, url: await embeddedUrl }
+    }
+
+    const copy = async (source: Elem, root: boolean): Promise<Elem> => {
+      const { node } = source
+      const elem = new Elem({ collectDirty: () => {} }, node.id)
+      elem.clip = source.clip
+      const matrix = root ? source.globalMatrix : source.renderMatrix
+      elem.node = { ...node, matrix: Matrix.plain(matrix), flip: 0 }
+      const [fills, strokeFills, children] = await Promise.all([
+        Promise.all(node.fills.map(prepareFill)),
+        Promise.all(node.stroke.fills.map(prepareFill)),
+        Promise.all(
+          source.children
+            .filter((child) => !child.hidden && child.node.visible)
+            .map((child) => copy(child, false)),
+        ),
+      ])
+      elem.node = {
+        ...elem.node,
+        fills,
+        stroke: { ...node.stroke, fills: strokeFills },
+      }
+      children.forEach((child) => elem.addChild(child))
+      return elem
+    }
+
+    const scene = new Elem({ collectDirty: () => {} })
+    const branches = await Promise.all(roots.map((root) => copy(root, true)))
+    branches.forEach((branch) => scene.addChild(branch))
+    return branches
+  }
+
+  private imageUrl(fill: S.FillImage) {
+    return fill.url
+      ? this.storageAPI.getUrl(fill.url)
+      : Assets.editor.design.fill.defaultImage
+  }
+
+  private async embedImage(url: string) {
+    const embedded = url.startsWith('data:') ? url : await this.fetchImage(url)
+    await this.imageMgr.getImageAsync(embedded)
+    return embedded
+  }
+
+  private async fetchImage(url: string) {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(t('export image unavailable'))
+
+    const blob = await response.blob()
+    return this.uploader.readAs(
+      new File([blob], 'image', { type: blob.type }),
+      'DataURL',
+    )
+  }
+
+  private download(blob: Blob, extension: string, suffix = '') {
+    this.uploader.download(
+      `${this.yDoc.doc.meta.name}${suffix}.${extension}`,
+      new File([blob], '', { type: blob.type }),
+    )
+  }
+}

@@ -82,7 +82,8 @@ export class RenderTree extends Service {
         this.unmountNode(id)
         break
       default:
-        this.updateNode(this.docFinder.findNode(id))
+        const graph = this.yDoc.doc.graphs[id]
+        if (graph?.type === 'node') this.updateNode(graph)
         break
     }
   }

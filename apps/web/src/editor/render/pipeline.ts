@@ -12,6 +12,7 @@ import { Elem } from 'src/editor/render/elem/elem'
 import { RenderSurface } from 'src/editor/render/surface'
 import { RenderTree } from 'src/editor/render/tree'
 import { Setting } from 'src/editor/setting'
+import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { rgba } from 'src/shared/color'
 import TinyQueue from 'tinyqueue'
@@ -57,6 +58,7 @@ export class RenderPipeline extends Service {
     private readonly renderSurface: RenderSurface,
     private readonly stageViewport: StageViewport,
     private readonly elemDrawer: ElemDrawer,
+    private readonly stageTextEditor: StageTextEditor,
   ) {
     super()
     autoBind(makeObservable(this))
@@ -67,6 +69,16 @@ export class RenderPipeline extends Service {
   }
 
   onCanvasInited() {
+    this.effect(
+      reaction(
+        () => this.stageTextEditor.editingNodeId,
+        (nodeId, previousId) => {
+          this.renderTree.elements.get(previousId)?.dirty()
+          this.renderTree.elements.get(nodeId)?.dirty()
+          this.requestRenderTopCanvas()
+        },
+      ),
+    )
     this.effect(
       this.renderTree.hasDirty$.hook(() => this.requestRender('partialRender')),
     )
@@ -187,7 +199,8 @@ export class RenderPipeline extends Service {
   }
 
   private drawElem(elem: Elem, shouldRender?: (elem: Elem) => boolean) {
-    if (elem.hidden || (shouldRender && !shouldRender(elem))) return
+    if (elem.hidden || elem.id === this.stageTextEditor.editingNodeId) return
+    if (shouldRender && !shouldRender(elem)) return
 
     const visible = this.isElemVisible(elem, this.elemLatestPaintRectMap?.get(elem))
     if (!visible && (elem.clip || !elem.children.length)) return
