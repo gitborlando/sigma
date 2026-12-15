@@ -22,6 +22,7 @@ import { Session } from 'src/editor/session'
 import { Setting } from 'src/editor/setting'
 import { StageCursor } from 'src/editor/stage/cursor'
 import { StageEvent } from 'src/editor/stage/event'
+import { StageGuides } from 'src/editor/stage/guide-state'
 import { StageCreate } from 'src/editor/stage/interact/create'
 import { StageInteract } from 'src/editor/stage/interact/interact'
 import { StageMove } from 'src/editor/stage/interact/move'
@@ -70,6 +71,7 @@ const editorServices = {
   stageMove: StageMove,
   stageSelect: StageSelect,
   stageEvent: StageEvent,
+  stageGuides: StageGuides,
 
   /** stage.tools */
   stageCursor: StageCursor,

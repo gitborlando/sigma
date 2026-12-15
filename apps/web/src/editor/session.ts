@@ -8,7 +8,10 @@ import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { StageCursor } from 'src/editor/stage/cursor'
 import { StageEvent } from 'src/editor/stage/event'
+import { StageGuides } from 'src/editor/stage/guide-state'
 import { StageInteract } from 'src/editor/stage/interact/interact'
+import { StageMove } from 'src/editor/stage/interact/move'
+import { StageTransformer } from 'src/editor/stage/transformer'
 import { LayerNodeTree } from 'src/editor/workbench/layer/node-tree'
 import { YAware } from 'src/editor/y-adapter/y-aware'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
@@ -29,6 +32,9 @@ export class Session extends Service {
     private readonly stageInteract: StageInteract,
     private readonly stageEvent: StageEvent,
     private readonly stageCursor: StageCursor,
+    private readonly stageGuides: StageGuides,
+    private readonly stageTransformer: StageTransformer,
+    private readonly stageMove: StageMove,
     private readonly layerNodeTree: LayerNodeTree,
   ) {
     super()
@@ -68,6 +74,10 @@ export class Session extends Service {
     this.renderTree.onPatchRender()
     this.stageCursor.setCursor('select')
     this.effect(autorun(this.renderPage))
+    this.stageGuides.onCanvasInited(() => {
+      const { isMoving, isResizing, isRotating } = this.stageTransformer
+      return isMoving || isResizing || isRotating || this.stageMove.isMoving
+    })
   }
 
   private renderPage() {

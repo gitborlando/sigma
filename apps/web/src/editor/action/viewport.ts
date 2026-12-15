@@ -26,28 +26,32 @@ export class ViewportAction extends Service {
     )
   }
 
-  private zoomToFit(aabbList: AABB[]) {
+  zoomToNode(nodeId: ID) {
+    const bounds = this.renderTree.findElem(nodeId)?.aabb
+    if (bounds) this.zoomToFit([bounds])
+  }
+
+  zoomToFit(aabbList: AABB[], { animate = true } = {}) {
     if (!aabbList.length) return
 
-    let aabb = AABB.merge(aabbList)
-    let rect = AABB.rect(aabb)
-
-    aabb = AABB.extend(aabb, Math.max(rect.width / 10, rect.height / 10))
-    rect = AABB.rect(aabb)
-
+    const { bound } = this.stageViewport
+    const bounds = AABB.merge(aabbList)
+    const rect = AABB.rect(bounds)
+    const padding = Math.max(rect.width, rect.height) / 10
     const zoom = this.stageViewport.limitZoom(
       Math.min(
-        this.stageViewport.bound.width / rect.width,
-        this.stageViewport.bound.height / rect.height,
+        bound.width / (rect.width + 2 * padding),
+        bound.height / (rect.height + 2 * padding),
       ),
     )
-    const offset = XY.center(rect).plus(rect).minus(this.stageViewport.boundCenter)
+    const rectCenter = XY.center(rect).plus(rect)
+    const offset = XY.center(bound).minus(rectCenter.multiplyNum(zoom))
+    const endMatrix = new Matrix(zoom, 0, 0, zoom, offset.x, offset.y)
 
+    if (animate) return this.stageViewport.animateTo(endMatrix)
     runInAction(() => {
-      this.stageViewport.sceneMatrix = Matrix.identity().shift(
-        offset.multiplyNum(-1),
-      )
-      this.stageViewport.updateZoom(zoom, this.stageViewport.boundCenter)
+      this.stageViewport.cancelAnimation()
+      this.stageViewport.sceneMatrix = endMatrix
     })
   }
 }

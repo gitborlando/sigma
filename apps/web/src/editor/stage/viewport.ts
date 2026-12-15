@@ -1,6 +1,5 @@
 import { AABB, IRect } from '@gitborlando/geo'
 import { Wheeler } from '@gitborlando/toolkit/browser'
-import { getSet } from '@gitborlando/utils'
 import { listen } from '@gitborlando/utils/browser'
 import { clamp } from 'es-toolkit'
 import { makeObservable } from 'mobx'
@@ -34,6 +33,7 @@ export class StageViewport extends Service {
   private prevSceneMatrix = Matrix.identity()
   private boundAABB = new AABB(0, 0, 0, 0)
   private wheeler = new Wheeler()
+  private animationFrame?: number
 
   constructor(private readonly select: Select) {
     super()
@@ -41,10 +41,7 @@ export class StageViewport extends Service {
     this.effect(this.onBoundChange())
     this.effect(this.onMatrixChange())
     this.effect(this.onCurrentPageChange())
-  }
-
-  get boundCenter() {
-    return XY.center(this.bound).divide(this.zoom)
+    this.effect(this.cancelAnimation)
   }
 
   toCanvasXY(xy: IXY) {
@@ -91,6 +88,7 @@ export class StageViewport extends Service {
   }
 
   updateZoom(newZoom: number, center?: IXY) {
+    this.cancelAnimation()
     const deltaZoom = this.limitZoom(newZoom) / this.zoom
     center ||= XY.center(this.bound)
 
@@ -98,6 +96,61 @@ export class StageViewport extends Service {
       .translate(-center.x, -center.y)
       .scale(deltaZoom, deltaZoom)
       .translate(center.x, center.y)
+  }
+
+  animateTo(endMatrix: Matrix, duration = 220) {
+    this.cancelAnimation()
+    const pageId = this.select.selectPageId
+    if (pageId) this.pageSceneMatrix.set(pageId, Matrix.of(endMatrix))
+
+    const startMatrix = this.sceneMatrix
+    const endValues = endMatrix.tuple()
+    const alreadyThere = startMatrix
+      .tuple()
+      .every((value, index) => Math.abs(value - endValues[index]) < 1e-3)
+    if (duration <= 0 || alreadyThere) {
+      this.sceneMatrix = endMatrix
+      return
+    }
+
+    this.animateBetween(startMatrix, endMatrix, duration)
+  }
+
+  private animateBetween(startMatrix: Matrix, endMatrix: Matrix, duration: number) {
+    const center = XY.center(this.bound)
+    const startCenter = startMatrix.invertXY(center)
+    const centerShift = XY.of(endMatrix.invertXY(center)).minus(startCenter)
+    const startedAt = performance.now()
+    const pageId = this.select.selectPageId
+
+    const nextFrame = (now: number) => {
+      this.animationFrame = undefined
+      if (pageId !== this.select.selectPageId) return
+
+      const progress = clamp((now - startedAt) / duration, 0, 1)
+      if (progress === 1) {
+        runInAction(() => (this.sceneMatrix = endMatrix))
+        return
+      }
+
+      const eased = 1 - (1 - progress) ** 3
+      const zoom = startMatrix.a * (endMatrix.a / startMatrix.a) ** eased
+      const sceneCenter = XY.of(centerShift).multiplyNum(eased).plus(startCenter)
+      const offset = XY.of(center).minus(sceneCenter.multiplyNum(zoom))
+
+      this.animationFrame = requestAnimationFrame(nextFrame)
+      runInAction(
+        () => (this.sceneMatrix = new Matrix(zoom, 0, 0, zoom, offset.x, offset.y)),
+      )
+    }
+    this.animationFrame = requestAnimationFrame(nextFrame)
+  }
+
+  cancelAnimation() {
+    if (this.animationFrame === undefined) return
+
+    cancelAnimationFrame(this.animationFrame)
+    this.animationFrame = undefined
   }
 
   limitZoom(zoom: number) {
@@ -110,13 +163,12 @@ export class StageViewport extends Service {
 
   private handleWheelZoom = (e: WheelEvent) => {
     e.preventDefault()
+    this.cancelAnimation()
 
     if (!e.ctrlKey) {
-      const shift = e.shiftKey
-        ? XY.$(e.deltaY, 0)
-        : e.deltaY === 0
-          ? XY.$(-e.deltaX, 0)
-          : XY.$(0, -e.deltaY)
+      let shift = XY.$(0, -e.deltaY)
+      if (e.shiftKey) shift = XY.$(e.deltaY, 0)
+      else if (e.deltaY === 0) shift = XY.$(-e.deltaX, 0)
       this.sceneMatrix = Matrix.of(this.sceneMatrix).shift(shift)
       return
     }
@@ -133,7 +185,11 @@ export class StageViewport extends Service {
       this.wheeler.beforeWheel.hook(() => (this.isZooming = true)),
       this.wheeler.duringWheel.hook(({ e }) => this.handleWheelZoom(e)),
       this.wheeler.afterWheel.hook(() => (this.isZooming = false)),
-      renderSurface.addEvent('wheel', (e) => this.wheeler.onWheel(e as WheelEvent)),
+      renderSurface.addEvent('wheel', (event) => {
+        event.preventDefault()
+        this.cancelAnimation()
+        this.wheeler.onWheel(event)
+      }),
       listen('wheel', { passive: false, capture: true }, (e) => {
         e.ctrlKey && e.preventDefault()
       }),
@@ -149,10 +205,11 @@ export class StageViewport extends Service {
         this.offset = XY.from(this.sceneMatrix.tx, this.sceneMatrix.ty)
         this.sceneAABB = this.sceneMatrix.invertAABB(this.boundAABB)
         this.prevSceneAABB = this.prevSceneMatrix.invertAABB(this.boundAABB)
-        this.pageSceneMatrix.set(
-          this.select.selectPageId,
-          Matrix.of(this.sceneMatrix),
-        )
+
+        const pageId = this.select.selectPageId
+        if (!pageId || this.animationFrame !== undefined) return
+
+        this.pageSceneMatrix.set(pageId, Matrix.of(this.sceneMatrix))
       },
     )
   }
@@ -173,10 +230,14 @@ export class StageViewport extends Service {
   private onCurrentPageChange() {
     return reaction(
       () => this.select.selectPageId,
-      (pageId) => {
-        const getMatrix = () => Matrix.identity()
-        const matrix = getSet(this.pageSceneMatrix, pageId, getMatrix)
-        this.sceneMatrix = Matrix.of(matrix)
+      (pageId, prevPageId) => {
+        this.cancelAnimation()
+        if (!pageId) return
+
+        const cachedMatrix = this.pageSceneMatrix.get(pageId)
+        const matrix = cachedMatrix ? Matrix.of(cachedMatrix) : Matrix.identity()
+        if (!prevPageId) this.sceneMatrix = matrix
+        else this.animateTo(matrix)
       },
     )
   }

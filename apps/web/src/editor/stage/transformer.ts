@@ -15,8 +15,9 @@ import { Setting } from 'src/editor/setting'
 import { StageCursor } from 'src/editor/stage/cursor'
 import { createStageDragger } from 'src/editor/stage/dragger'
 import { StageEvent } from 'src/editor/stage/event'
+import { StageGuides } from 'src/editor/stage/guide-state'
 import { StageViewport } from 'src/editor/stage/viewport'
-import { snapGridRound, snapGridRoundXY, TRBL } from 'src/editor/utils'
+import { snapGridRoundXY, TRBL } from 'src/editor/utils'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { GRAPHS } from 'src/shared/constant'
 
@@ -99,6 +100,7 @@ export class StageTransformer extends Service {
     private readonly nodeAction: NodeAction,
     private readonly stageCursor: StageCursor,
     private readonly stageEvent: StageEvent,
+    private readonly stageGuides: StageGuides,
   ) {
     super()
     autoBind(makeObservable(this))
@@ -213,10 +215,15 @@ export class StageTransformer extends Service {
     this.action = 'move'
 
     const aabb = AABB.shift(AABB.clone(startAABB), shift)
-    const snapDelta = XY.$(
-      snapGridRound(aabb.minX, this.setting.snapToGrid) - aabb.minX,
-      snapGridRound(aabb.minY, this.setting.snapToGrid) - aabb.minY,
-    )
+    const disableSnap = hotkeys.ctrl || hotkeys.command
+    let snapDelta = this.stageGuides.snapMove(aabb, disableSnap)
+    const smartSnap =
+      this.stageGuides.alignLines.length || this.stageGuides.spacingGuides.length
+    if (!disableSnap && !smartSnap && this.setting.snapToGrid) {
+      const origin = XY.$(aabb.minX, aabb.minY)
+      snapDelta = XY.of(snapGridRoundXY(origin, true)).minus(origin)
+    }
+
     const matrix = Matrix.of(startMatrix).shift(shift).shift(snapDelta)
     this.diffMatrix = Matrix.of(matrix).divide(previousMatrix)
     this.transform()
@@ -419,6 +426,7 @@ export class StageTransformer extends Service {
   }
 
   private onEndTransform() {
+    this.stageGuides.clearMoveGuides()
     this.isResizing = false
     this.isRotating = false
     this.mrectCache.clear()

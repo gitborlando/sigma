@@ -1,15 +1,17 @@
 import { Service } from '@gitborlando/di-service'
 import { Disposer } from '@gitborlando/toolkit/disposer'
+import { isLeftMouse, listen } from '@gitborlando/utils/browser'
+import { runInAction } from 'mobx'
 import { Matrix } from 'src/editor/geometry'
 import { RenderSurface } from 'src/editor/render/surface'
 import { StageCursor } from 'src/editor/stage/cursor'
 import { StageEvent } from 'src/editor/stage/event'
 import { StageViewport } from 'src/editor/stage/viewport'
-import { Drag } from 'src/shared/drag'
 
 @reflection
 export class StageMove extends Service {
   @observable isMoving = false
+  private offDrag?: () => void
 
   constructor(
     private readonly renderSurface: RenderSurface,
@@ -30,21 +32,45 @@ export class StageMove extends Service {
 
     return () => {
       disposer()
+      this.endDrag()
       this.stageCursor.unlock().setCursor('select', 0)
     }
   }
 
-  private onMoveStage() {
-    Drag.onStart(() => this.stageCursor.unlock().setCursor('grab').lock())
-      .onMove(({ delta }) => {
-        this.isMoving = true
-        const matrix = Matrix.of(this.stageViewport.sceneMatrix).shift(delta)
-        this.stageViewport.sceneMatrix = matrix.clone()
-      })
-      .onDestroy(() => {
-        this.isMoving = false
-        this.stageCursor.unlock().setCursor('hand').lock()
-      })
-      .start()
+  private onMoveStage(event: MouseEvent) {
+    if (!isLeftMouse(event) || this.isMoving) return
+
+    let lastClient = XY.client(event)
+    this.stageViewport.cancelAnimation()
+    this.stageCursor.unlock().setCursor('grab').lock()
+    this.offDrag = Disposer.combine(
+      listen('mousemove', (moveEvent) => {
+        if (!(moveEvent.buttons & 1)) return this.endDrag()
+
+        const client = XY.client(moveEvent)
+        const delta = XY.of(client).minus(lastClient)
+        lastClient = client
+
+        this.stageViewport.cancelAnimation()
+        runInAction(() => {
+          this.stageViewport.sceneMatrix = Matrix.of(
+            this.stageViewport.sceneMatrix,
+          ).shift(delta)
+        })
+      }),
+      listen('mouseup', (upEvent) => {
+        if (isLeftMouse(upEvent)) this.endDrag()
+      }),
+    )
+    runInAction(() => (this.isMoving = true))
+  }
+
+  private endDrag() {
+    if (!this.offDrag) return
+
+    this.offDrag()
+    this.offDrag = undefined
+    this.stageCursor.unlock().setCursor('hand').lock()
+    runInAction(() => (this.isMoving = false))
   }
 }

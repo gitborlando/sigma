@@ -20,6 +20,7 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
       stageEvent,
       selectAction,
       nodeAction,
+      viewportAction,
     } = useEditorServices()
     const { id, indent, ancestorIds } = nodeInfo
     const { toggleNodeExpanded, getNodeExpanded } = layerNodeTree
@@ -36,18 +37,9 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
     const handleToggleExpand = stopPropagation(() => {
       toggleNodeExpanded(id, !expanded)
     })
-    const select = () => {
+    const focusNode = () => {
       selectAction.onPanelSelect(id)
-    }
-    const handleDoubleClick = () => {
-      selectAction.onPanelSelect(id)
-      nodeAction.renamingNodeId = id
-    }
-    const handleMouseEnter = () => {
-      stageEvent.hoverId = id
-    }
-    const handleMouseLeave = () => {
-      stageEvent.hoverId = undefined
+      viewportAction.zoomToNode(id)
     }
     const handleOpenMenu = (e: React.MouseEvent) => {
       contextMenu.context = { id }
@@ -65,16 +57,17 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
         data-selected={selected}
         data-sub-selected={subSelected}
         className={cls()}
-        onMouseDown={select}
-        onDoubleClick={handleDoubleClick}
+        onMouseDown={() => selectAction.onPanelSelect(id)}
+        onDoubleClick={focusNode}
         onContextMenu={handleOpenMenu}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}>
+        onMouseEnter={() => (stageEvent.hoverId = id)}
+        onMouseLeave={() => (stageEvent.hoverId = undefined)}>
         {isParent && (
           <Lucide
             size={14}
             icon={ChevronRight}
             onClick={handleToggleExpand}
+            onDoubleClick={stopPropagation()}
             onMouseDown={stopPropagation()}
             style={{
               visibility: isParent && node.childIds.length ? 'visible' : 'hidden',
@@ -84,38 +77,44 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
           />
         )}
         {!isParent && <G style={{ width: 12, height: 12 }} />}
-        {node.variant === 'path' ? (
-          <LayerNodeTreePathIcon node={node} />
-        ) : (
-          <Icon
-            src={Assets.editor.node[node.variant as keyof typeof Assets.editor.node]}
-          />
-        )}
+        <LayerNodeIcon node={node} />
         <EditableText
           editing={nodeAction.renamingNodeId === id}
           value={node.name || '未命名'}
           onCommit={(name) => nodeAction.renameNode(id, name)}
           onCancel={() => (nodeAction.renamingNodeId = '')}
+          onDoubleClick={() => (nodeAction.renamingNodeId = id)}
         />
       </G>
     )
   },
 )
 
+const LayerNodeIcon = ({ node }: { node: S.Node }) => {
+  if (node.variant === 'path') return <LayerNodeTreePathIcon node={node} />
+  return (
+    <Icon
+      src={Assets.editor.node[node.variant as keyof typeof Assets.editor.node]}
+    />
+  )
+}
+
 const cls = classes(css`
-  width: 100%;
-  height: 32px;
-  cursor: pointer;
-  ${styles.needBorder}
-  ${styles.textLabel}
-  ${styles.borderHoverPrimary}
-  &[data-hover='true'] {
-    ${styles.borderPrimary}
-  }
-  &[data-selected='true'] {
-    ${styles.bgPrimary}
-  }
-  &[data-sub-selected='true'] {
-    background-color: var(--color-bg-half);
+  @layer local-components {
+    width: 100%;
+    height: var(--size-md);
+    cursor: pointer;
+    border: var(--border-width) solid transparent;
+    font-size: var(--font-size-sm);
+    &:hover,
+    &[data-hover='true'] {
+      border-color: var(--color);
+    }
+    &[data-selected='true'] {
+      background-color: var(--color-bg);
+    }
+    &[data-sub-selected='true'] {
+      background-color: var(--color-bg-half);
+    }
   }
 `)

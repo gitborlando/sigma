@@ -1,11 +1,13 @@
 import { Service } from '@gitborlando/di-service'
 import { comparer, reaction, toJS } from 'mobx'
 import { NodeAction } from 'src/editor/action/node'
+import { drawGuides } from 'src/editor/render/draw-guides'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { StageEvent } from 'src/editor/stage/event'
+import { StageGuides } from 'src/editor/stage/guide-state'
 import { StageSelect } from 'src/editor/stage/interact/select'
 import { StageTransformer } from 'src/editor/stage/transformer'
 import { StageViewport } from 'src/editor/stage/viewport'
@@ -16,7 +18,6 @@ import { rgbToRgba, rgba, themeColor } from 'src/shared/color'
 
 const outlineColor = themeColor()
 const marqueeFill = rgbToRgba(themeColor(55), 0.05)
-const gridColor = rgba(204, 204, 204, 0.33)
 const rulerColor = '#9f9f9f'
 const tickSize = 4
 const tickTextGap = 2
@@ -39,6 +40,7 @@ export class TopOverlay extends Service {
     private readonly stageEvent: StageEvent,
     private readonly stageSelect: StageSelect,
     private readonly stageTransformer: StageTransformer,
+    private readonly stageGuides: StageGuides,
     private readonly select: Select,
     private readonly nodeAction: NodeAction,
     private readonly yAware: YAware,
@@ -67,6 +69,10 @@ export class TopOverlay extends Service {
     moving: this.stageTransformer.isMoving,
     marquee: { ...this.stageSelect.marquee },
     collaborators: this.getCollaboratorSelections(),
+    alignLines: this.stageGuides.alignLines,
+    spacingGuides: this.stageGuides.spacingGuides,
+    measureGuides: this.stageGuides.measureGuides,
+    measureExtensions: this.stageGuides.measureExtensions,
   })
 
   private getCollaboratorSelections() {
@@ -91,6 +97,15 @@ export class TopOverlay extends Service {
 
     ctx.save()
     ctx.transform(...sceneMatrix.invert().tuple())
+    const { alignLines, spacingGuides, measureGuides, measureExtensions } =
+      this.stageGuides
+    drawGuides(
+      ctx,
+      (position, axis) =>
+        position * sceneMatrix.a + (axis === 'x' ? sceneMatrix.tx : sceneMatrix.ty),
+      [...alignLines, ...measureExtensions],
+      [...spacingGuides, ...measureGuides],
+    )
     this.drawRuler(ctx, 'x')
     this.drawRuler(ctx, 'y')
     ctx.restore()
@@ -98,7 +113,7 @@ export class TopOverlay extends Service {
 
   private drawGrid(ctx: CanvasRenderingContext2D) {
     const { sceneAABB, sceneMatrix, bound, zoom } = this.stageViewport
-    if (zoom < 10.96) return
+    if (zoom < 8) return
 
     ctx.beginPath()
     for (let x = Math.ceil(sceneAABB.minX); x <= sceneAABB.maxX; x++) {
@@ -112,7 +127,7 @@ export class TopOverlay extends Service {
       ctx.lineTo(bound.width, screenY)
     }
     ctx.lineWidth = 1
-    ctx.strokeStyle = gridColor
+    ctx.strokeStyle = rgba(204, 204, 204, 0.08 + 0.25 * Math.min(1, (zoom - 8) / 4))
     ctx.stroke()
   }
 
