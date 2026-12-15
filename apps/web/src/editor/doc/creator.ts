@@ -4,10 +4,9 @@ import { getSet, miniId } from '@gitborlando/utils'
 import { getLatestVersion } from 'src/editor/doc/migrate'
 import { MRect } from 'src/editor/geometry'
 import { createLine } from 'src/editor/geometry/point'
-import { COLOR } from 'src/shared/color'
+import { COLOR, themeColor } from 'src/shared/color'
 import { mergeOverrideArray } from 'src/shared/export'
 import { t } from 'src/view/i18n/config'
-import { themeColor } from 'src/view/styles/color'
 
 @reflection
 export class DocCreator extends Service {
@@ -206,10 +205,6 @@ export class DocCreator extends Service {
       fill: this.fillColor(COLOR.black),
       ...option,
     }
-  }
-
-  outline(option?: Partial<S.Outline>): S.Outline {
-    return { color: themeColor(), width: 2, ...option }
   }
 
   textDecoration(option?: Partial<S.TextDecoration>): S.TextDecoration {

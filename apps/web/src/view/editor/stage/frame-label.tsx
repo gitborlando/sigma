@@ -1,119 +1,107 @@
 import { stopPropagation } from '@gitborlando/utils/browser'
-import { clamp } from 'es-toolkit'
-import { untracked } from 'mobx'
-import { Fragment } from 'react'
 import { Matrix, MRect } from 'src/editor/geometry'
-import { useDoc } from 'src/view/hooks/use-doc'
+import { Text } from 'src/view/component/primitive/text'
+import { getUprightLabelMatrix } from 'src/view/editor/stage/label-matrix'
+import { useDoc, useSelectPage } from 'src/view/hooks/use-doc'
 import { useSelection } from 'src/view/hooks/use-selection'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { useShallow } from 'src/view/hooks/use-shallow'
-import { themeColor } from 'src/view/styles/color'
 
-const RULER_COLOR = '#9f9f9f'
-const FONT_SIZE = 14
-const LINE_HEIGHT = 18
-const TEXT_WIDTH = 54
-
-export const StageFrameLabelComp: FC<{}> = observer(({}) => {
-  const { docHelper, renderTree, stageViewport } = useEditorServices()
-
-  const isRootFrame = (graph: S.Graph): graph is S.Frame =>
-    docHelper.isRootFrame(graph.id)
-  const isFrameVisible = (f: S.Frame) => {
-    const sceneAABB = untracked(() => stageViewport.sceneAABB)
-    return renderTree.elements.get(f.id)?.getVisible(sceneAABB)
-  }
-  const rootFrames = useDoc(
-    useShallow((state) => {
-      const graphs = Object.values(state.graphs) as S.Graph[]
-      return graphs.filter(isRootFrame).filter(isFrameVisible)
-    }),
+export const StageFrameLabelComp = observer(() => {
+  const page = useSelectPage()
+  const frames = useDoc(
+    useShallow((doc) =>
+      (page?.childIds ?? []).flatMap((id) => {
+        const graph = doc.graphs[id]
+        return graph?.type === 'node' && graph.variant === 'frame' ? [graph] : []
+      }),
+    ),
   )
 
   return (
-    <Fragment>
-      {rootFrames.map((frame) => (
-        <FrameLabelComp key={frame.id} frame={frame} />
+    <>
+      {frames.map((frame) => (
+        <FrameLabel key={frame.id} frame={frame} />
       ))}
-    </Fragment>
+    </>
   )
 })
 
-const FrameLabelComp: FC<{ frame: S.Frame }> = observer(({ frame }) => {
+const FrameLabel = observer(({ frame }: { frame: S.Frame }) => {
   const {
     docHelper,
     stageViewport,
-    docCreator,
     stageEvent,
     selectAction,
-    elemDrawer,
+    stageInteract,
+    stageTransformer,
   } = useEditorServices()
-  const { zoom } = stageViewport
-  const [hovered, setHovered] = useState(false)
   const selected = useSelection()[frame.id]
+  const { sceneAABB, sceneMatrix, zoom } = stageViewport
+  const { width, height } = frame
+  const worldMatrix = docHelper.getRootMatrix(frame)
+  if (!AABB.collide(MRect.fromRect(frame, worldMatrix).aabb, sceneAABB)) return null
 
-  const textWidth =
-    elemDrawer.textBreaker?.measureWidth(
-      frame.name || 'no name',
-      `500 ${FONT_SIZE}px system-ui, sans-serif`,
-    ) || TEXT_WIDTH
+  const screenMatrix = Matrix.of(sceneMatrix).append(worldMatrix)
+  const transform = getUprightLabelMatrix(screenMatrix, zoom, height, [
+    { x: 0, y: 0 },
+    { x: width, y: 0 },
+    { x: width, y: height },
+    { x: 0, y: height },
+  ])
+  if (!transform) return null
 
-  const getTextMatrix = (rotation: number, x: number, y: number) =>
-    docHelper
-      .getAncestorMatrix(frame)
-      .append(Matrix.of(frame.matrix))
-      .append(
-        Matrix.identity()
-          .rotate(rotation)
-          .shift(XY.from(x, y).multiplyNum(1 / zoom)),
-      )
-
-  const textMatrix1 = getTextMatrix(0, 0, -LINE_HEIGHT)
-  const textMatrix2 = getTextMatrix(90, frame.width + LINE_HEIGHT, 0)
-  const textMatrix3 = getTextMatrix(180, frame.width, frame.height + LINE_HEIGHT)
-  const textMatrix4 = getTextMatrix(270, -LINE_HEIGHT, frame.height)
-
-  const textMatrix = [textMatrix1, textMatrix2, textMatrix3, textMatrix4].find(
-    (matrix) => {
-      const rotation = new MRect(1, 1, matrix, 1).rotation
-      return (
-        clamp(rotation, 0, 45) === rotation || clamp(rotation, 315, 360) === rotation
-      )
-    },
-  )
-
-  if (!textMatrix) return null
-
-  const text = docCreator.text({
-    id: `frame-label-${frame.id}`,
-    content: frame.name || 'no name',
-    width: textWidth / zoom + 2,
-    height: LINE_HEIGHT / zoom,
-    matrix: textMatrix,
-    style: {
-      fontSize: FONT_SIZE / zoom,
-      fontWeight: 500,
-      align: 'center',
-      fontFamily: 'system-ui, sans-serif',
-      fontStyle: 'normal',
-      letterSpacing: 0,
-      lineHeight: LINE_HEIGHT / zoom,
-    },
-    fills: [docCreator.fillColor(hovered || selected ? themeColor() : RULER_COLOR)],
+  const { isMoving, isResizing, isRotating } = stageTransformer
+  const interactive =
+    stageEvent.canInteract &&
+    stageInteract.interaction === 'select' &&
+    !isMoving &&
+    !isResizing &&
+    !isRotating
+  const onMouseDown = stopPropagation(() => {
+    if (!stageEvent.canInteract) return
+    selectAction.onPanelSelect(frame.id)
   })
 
   return (
-    <elem
-      node={text}
-      events={{
-        hover: ({ hovered }) => {
-          stageEvent.hintId = hovered ? frame.id : undefined
-          setHovered(hovered)
-        },
-        mousedown: stopPropagation(() => {
-          selectAction.onPanelSelect(frame.id)
-        }),
+    <Text
+      className={labelCls()}
+      style={{ transform: `${transform} translateY(-100%)` }}
+      data-stage-overlay=''
+      data-active={selected || stageEvent.hintId === frame.id || undefined}
+      data-interactive={interactive || undefined}
+      onMouseDown={onMouseDown}
+      onMouseMove={stopPropagation()}
+      onMouseEnter={() => {
+        stageEvent.hoverId = undefined
+        stageEvent.hintId = frame.id
       }}
-    />
+      onMouseLeave={() => {
+        if (!stageTransformer.isMoving && stageEvent.hintId === frame.id)
+          stageEvent.hintId = undefined
+      }}>
+      {frame.name || 'no name'}
+    </Text>
   )
 })
+
+const labelCls = classes(css`
+  @layer local-components {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: top left;
+    white-space: nowrap;
+    font: 500 var(--font-size-lg) / calc(var(--font-size-lg) + var(--space-xs))
+      var(--font-sans);
+    &[data-tone] {
+      color: var(--text-muted);
+    }
+    &[data-interactive] {
+      pointer-events: auto;
+    }
+    &[data-tone][data-active] {
+      color: var(--color);
+    }
+  }
+`)

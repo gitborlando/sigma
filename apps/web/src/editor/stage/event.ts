@@ -20,7 +20,11 @@ export class StageEvent extends Service {
   hitSceneElems: Elem[] = []
 
   private eventXY = XY.$(0, 0)
-  private isPointerEventNone = false
+  @observable private isPointerEventNone = false
+
+  get canInteract() {
+    return !this.isPointerEventNone && !this.renderPipeline.isSliceRendering
+  }
 
   constructor(
     private readonly docHelper: DocHelper,
@@ -46,14 +50,13 @@ export class StageEvent extends Service {
   onCanvasInited() {
     this.effect(this.renderSurface.addEvent('mousedown', this.onMouseEvent))
     this.effect(this.renderSurface.addEvent('mousemove', this.onMouseEvent))
-    this.effect(this.renderSurface.addEvent('mouseup', () => (this.hintId = '')))
   }
 
-  enablePointEvent() {
+  @action enablePointEvent() {
     this.isPointerEventNone = false
   }
 
-  disablePointEvent(setbackOnPointerUp = true) {
+  @action disablePointEvent(setbackOnPointerUp = true) {
     this.isPointerEventNone = true
 
     if (setbackOnPointerUp) {
@@ -103,9 +106,7 @@ export class StageEvent extends Service {
       if (elem.hidden) return
 
       const inBounds =
-        elem.type !== 'sceneElem' ||
-        !elem.node ||
-        AABB.collide(elem.estimatedPaintRect, pointBounds)
+        !elem.node || AABB.collide(elem.estimatedPaintRect, pointBounds)
       if (elem.clip && !inBounds) return
       if (!this.isElemVisible(elem) && !elem.children.length) return
 
@@ -116,7 +117,7 @@ export class StageEvent extends Service {
         reverseFor(elem.children, (child) =>
           traverse({ elem: child, hitList: hitChildElems, xy }),
         )
-        if (elem.type === 'sceneElem') this.hitSceneElems.push(...hitChildElems)
+        this.hitSceneElems.push(...hitChildElems)
         walk({
           elem,
           stopped,
@@ -134,43 +135,53 @@ export class StageEvent extends Service {
       }
     }
 
-    traverse({ elem: this.renderTree.widgetRoot, xy: this.eventXY, hitList: [] })
     traverse({ elem: this.renderTree.sceneRoot, xy: this.eventXY, hitList: [] })
 
     const hovered = firstOne(this.hitSceneElems)
     if (!this.hintId) {
-      if (hovered?.id && this.docHelper.isRootFrame(hovered.id)) return
-      this.hoverId = this.hoverId !== hovered?.id ? hovered?.id : this.hoverId
+      this.hoverId =
+        hovered?.id && !this.docHelper.isRootFrame(hovered.id)
+          ? hovered.id
+          : undefined
     }
   }
 
   private onMouseEvent(e: MouseEvent) {
-    if (this.isPointerEventNone || this.renderPipeline.isSliceRendering) return
+    if (!this.canInteract) return
+    // The container's native listener runs before React's delegated handlers.
+    if (
+      e
+        .composedPath()
+        .some(
+          (node) =>
+            node instanceof Element && node.hasAttribute('data-stage-overlay'),
+        )
+    )
+      return
 
     if (e.type === 'mousedown' && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur()
     }
 
     this.prepareHitTest(XY.client(e))
+    this.dispatchHits(e)
+  }
 
+  private dispatchHits(e: MouseEvent) {
     this.traverseRootElems(
       ({ elem, stopped, stopPropagation, hitList, xy, globalXY, inBounds }) => {
         const hit = !!xy && inBounds !== false && elem.hitTest(xy)
+        if (hit) hitList?.push(elem)
+        if (stopped || !xy || !globalXY) return
 
-        if (hit) {
-          hitList?.push(elem)
-        }
-
-        if (!stopped && xy && globalXY) {
-          elem.eventHandle.triggerEvent({
-            e,
-            xy,
-            globalXY,
-            hit,
-            stopPropagation,
-            ancestors: hitList || [],
-          })
-        }
+        elem.eventHandle.triggerEvent({
+          e,
+          xy,
+          globalXY,
+          hit,
+          stopPropagation,
+          ancestors: hitList || [],
+        })
       },
     )
   }

@@ -1,6 +1,7 @@
 import { Service } from '@gitborlando/di-service'
 import { clone, getSet, miniId } from '@gitborlando/utils'
 import { Matrix, MRect } from 'src/editor/geometry'
+import { getNodeRenderMatrix } from 'src/editor/geometry/matrix'
 import { mergeOverrideArray } from 'src/shared/export'
 import { DocFinder } from './finder'
 import { DocGuards } from './guards'
@@ -62,12 +63,17 @@ export class DocHelper extends Service {
     const matrix = Matrix.identity()
     while (found.parentId) {
       found = this.finder.findParent(found.parentId)
-      if (found.matrix) matrix.prepend(found.matrix)
+      // The scene root has no transform, even though a Page stores a matrix.
+      if (found.type === 'node') matrix.prepend(getNodeRenderMatrix(found))
     }
     return matrix
   }
 
   getRootMatrix(node: S.Node) {
     return Matrix.of(node.matrix).prepend(this.getAncestorMatrix(node))
+  }
+
+  getWorldRenderMatrix(node: S.Node) {
+    return getNodeRenderMatrix(node).prepend(this.getAncestorMatrix(node))
   }
 }

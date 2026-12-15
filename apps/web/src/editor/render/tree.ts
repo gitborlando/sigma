@@ -7,25 +7,18 @@ import { Select } from 'src/editor/select'
 import type { YDocPatch } from 'src/editor/y-adapter/y-doc'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { GRAPHS } from 'src/shared/constant'
-import { Elem } from './elem/elem'
-
-export type RenderDirtyType = 'widget' | 'scene'
+import { Elem } from 'src/editor/render/elem/elem'
 
 @reflection
 export class RenderTree extends Service {
   elements = new Map<string, Elem>()
   dirtyElems = new Set<Elem>()
-  hasDirty$ = Signal.create<RenderDirtyType>()
+  hasDirty$ = Signal.create<void>()
 
   sceneRoot!: Elem
-  widgetRoot!: Elem
-  rootElems: Elem[] = []
 
   get sceneElems() {
     return this.sceneRoot.children
-  }
-  get widgetElems() {
-    return this.widgetRoot.children
   }
 
   constructor(
@@ -67,16 +60,11 @@ export class RenderTree extends Service {
 
   private setupElems() {
     this.elements.clear()
-    this.rootElems.length = 0
-    this.sceneRoot = this.createElem('sceneRoot', 'sceneElem')
-    this.widgetRoot = this.createElem('widgetRoot', 'widgetElem')
+    this.sceneRoot = this.createElem('sceneRoot')
     this.sceneRoot.hitTest = () => true
-    this.widgetRoot.hitTest = () => true
-    this.rootElems.push(this.sceneRoot, this.widgetRoot)
     this.effect(() => {
       this.elements.clear()
-      this.rootElems.forEach((elem) => elem.destroy())
-      this.rootElems.length = 0
+      this.sceneRoot.destroy()
     })
   }
 
@@ -102,7 +90,7 @@ export class RenderTree extends Service {
   private mountNode(node: S.Node) {
     const parent = this.elements.get(node.parentId) || this.sceneRoot
 
-    const elem = this.createElem(node.id, 'sceneElem')
+    const elem = this.createElem(node.id)
     this.elements.set(node.id, elem)
     parent.addChild(elem)
 
@@ -158,15 +146,12 @@ export class RenderTree extends Service {
   }
 
   private collectDirty(elem: Elem) {
-    if (elem.type === 'sceneElem' && elem.id !== 'sceneRoot') {
-      this.dirtyElems.add(elem)
-      this.hasDirty$.dispatch('scene')
-    } else if (elem.type === 'widgetElem') {
-      this.hasDirty$.dispatch('widget')
-    }
+    if (elem.id === 'sceneRoot') return
+    this.dirtyElems.add(elem)
+    this.hasDirty$.dispatch()
   }
 
-  private createElem(id = '', type: 'sceneElem' | 'widgetElem') {
-    return new Elem({ collectDirty: this.collectDirty }, id, type)
+  private createElem(id: string) {
+    return new Elem({ collectDirty: this.collectDirty }, id)
   }
 }

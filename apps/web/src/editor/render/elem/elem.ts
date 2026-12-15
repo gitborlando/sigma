@@ -1,5 +1,6 @@
 import { AABB, type IXY } from '@gitborlando/geo'
 import { type IMatrix, Matrix, MRect } from 'src/editor/geometry'
+import { getNodeRenderMatrix } from 'src/editor/geometry/matrix'
 import {
   ElemEventFunc,
   ElemEventHandler,
@@ -7,30 +8,12 @@ import {
 } from 'src/editor/render/elem/event'
 import { memorized } from 'src/shared/export'
 
-declare module 'react' {
-  namespace JSX {
-    interface IntrinsicElements {
-      elem: ElemProps
-    }
-  }
-}
-
-export type ElemProps = {
-  node: S.Node
-  hidden?: boolean
-  events?: Partial<ElemEventsMap>
-  children?: ReactNode
-}
-
-export type ElemEventsMap = Record<ElemEventType, ElemEventFunc>
-
 export type ElemContext = { collectDirty: (elem: Elem) => void }
 
 export class Elem {
   constructor(
     public context: ElemContext,
     public id = '',
-    public type: 'sceneElem' | 'widgetElem',
   ) {}
   clip = false
   hidden = false
@@ -43,21 +26,7 @@ export class Elem {
     return this.memoMRect([this.node.width, this.node.height, this.node.matrix])
   }
 
-  private memoRenderMatrix = memorized(() => {
-    const { matrix, width, height, flip } = this.node
-    const flipX = flip & 1 ? -1 : 1
-    const flipY = flip & 2 ? -1 : 1
-    return Matrix.of(matrix)
-      .append({
-        a: flipX,
-        b: 0,
-        c: 0,
-        d: flipY,
-        tx: flipX === -1 ? width : 0,
-        ty: flipY === -1 ? height : 0,
-      })
-      .plain()
-  })
+  private memoRenderMatrix = memorized(() => getNodeRenderMatrix(this.node).plain())
   get renderMatrix(): IMatrix {
     return this.memoRenderMatrix([
       this.node.width,
@@ -103,7 +72,6 @@ export class Elem {
   getVisible(sceneAABB: AABB, latestPaintRect?: AABB) {
     if (this.hidden) return false
     if (this.id === 'sceneRoot') return true
-    if (this.type === 'widgetElem') return true
     return AABB.collide(latestPaintRect ?? this.estimatedPaintRect, sceneAABB)
   }
 
@@ -133,11 +101,6 @@ export class Elem {
 
     elem.dirty()
     this.dirty()
-  }
-
-  insertBefore(elem: Elem, beforeElem: Elem) {
-    const index = this.children.indexOf(beforeElem)
-    this.addChild(elem, index === -1 ? this.children.length : index)
   }
 
   removeChild(elem: Elem) {

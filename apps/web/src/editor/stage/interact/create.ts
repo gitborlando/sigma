@@ -2,7 +2,7 @@ import { Service } from '@gitborlando/di-service'
 import { IRect } from '@gitborlando/geo'
 import { Signal } from '@gitborlando/signal'
 import type { DragData } from '@gitborlando/toolkit/browser'
-import { clone, iife } from '@gitborlando/utils'
+import { clone } from '@gitborlando/utils'
 import { makeObservable } from 'mobx'
 import { SelectAction } from 'src/editor/action/select'
 import { Undo } from 'src/editor/action/undo'
@@ -39,6 +39,7 @@ export class StageCreate extends Service {
 
   constructor(
     private readonly docFinder: DocFinder,
+    private readonly docHelper: DocHelper,
     private readonly renderTree: RenderTree,
     private readonly stageEvent: StageEvent,
     private readonly stageCursor: StageCursor,
@@ -158,12 +159,9 @@ export class StageCreate extends Service {
   }
 
   private prependParentMatrix(matrix: Matrix) {
-    const forwardMatrix = iife(() => {
-      const parent = this.parent
-      if (!DocHelper.isPage(parent)) return Matrix.of(parent.matrix)
-      return Matrix.identity()
-    })
-    return forwardMatrix.invert().append(matrix).plain()
+    if (DocHelper.isPage(this.parent)) return matrix.plain()
+    const parentWorldMatrix = this.docHelper.getWorldRenderMatrix(this.parent)
+    return Matrix.getLocal(matrix, parentWorldMatrix).plain()
   }
 
   private updateNodeMRect(node: S.Node, mrect: MRect) {

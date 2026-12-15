@@ -10,7 +10,7 @@ import { abs, round } from 'src/editor/geometry/base'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { Elem } from 'src/editor/render/elem/elem'
 import { RenderSurface } from 'src/editor/render/surface'
-import { RenderTree, type RenderDirtyType } from 'src/editor/render/tree'
+import { RenderTree } from 'src/editor/render/tree'
 import { Setting } from 'src/editor/setting'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { rgba } from 'src/shared/color'
@@ -34,13 +34,14 @@ export class RenderPipeline extends Service {
   private renderTasks: NoopFunc[] = []
   private rafRequest = this.createRafRequest()
 
-  private hasRequestedRenderTopCanvas = false
+  private topCanvasRequest?: number
 
   private fullRenderElemsMinHeap: TinyQueue<{
     elem: Elem
     selfIndex: number
     layerIndex: number
   }> = new TinyQueue()
+  @observable private hasPendingSlices = false
 
   private elemLatestPaintRectMap?: Map<Elem, AABB>
   private DEV_dirtyArea?: AABB
@@ -58,15 +59,21 @@ export class RenderPipeline extends Service {
     private readonly elemDrawer: ElemDrawer,
   ) {
     super()
-    autoBind(this)
+    autoBind(makeObservable(this))
   }
 
   get isSliceRendering() {
-    return this.setting.needSliceRender && this.fullRenderElemsMinHeap.length > 0
+    return this.setting.needSliceRender && this.hasPendingSlices
   }
 
   onCanvasInited() {
-    this.effect(this.renderTree.hasDirty$.hook(this.onDirty))
+    this.effect(
+      this.renderTree.hasDirty$.hook(() => this.requestRender('partialRender')),
+    )
+    this.effect(() => {
+      if (this.topCanvasRequest !== undefined)
+        cancelAnimationFrame(this.topCanvasRequest)
+    })
     this.effect(this.onViewportChange())
     this.effect(this.DEV_showDirtyRect())
     this.stageViewport.onWheelZoom(this.renderSurface)
@@ -82,14 +89,6 @@ export class RenderPipeline extends Service {
       untracked(() => this.stageViewport.sceneAABB),
       latestPaintRect,
     )
-  }
-
-  private onDirty(type: RenderDirtyType) {
-    if (type === 'scene') {
-      this.requestRender('partialRender')
-    } else {
-      this.requestRenderTopCanvas()
-    }
   }
 
   private onViewportChange() {
@@ -149,19 +148,17 @@ export class RenderPipeline extends Service {
     })
   }
 
-  private requestRenderTopCanvas() {
-    if (this.hasRequestedRenderTopCanvas) return
-    this.hasRequestedRenderTopCanvas = true
+  requestRenderTopCanvas() {
+    if (this.topCanvasRequest !== undefined) return
 
-    requestAnimationFrame(() => {
-      this.hasRequestedRenderTopCanvas = false
+    this.topCanvasRequest = requestAnimationFrame(() => {
+      this.topCanvasRequest = undefined
 
       const resetCtx = this.renderSurface.setCurrentCtxType('topCanvas')
       this.renderSurface.clearSurface()
       this.renderSurface.ctxSaveRestore((ctx) => {
         this.renderSurface.transformTopCanvas()
         this.renderTopCanvas$.dispatch(ctx)
-        this.renderTree.widgetRoot.children.forEach((elem) => this.drawElem(elem))
       })
       resetCtx()
     })
@@ -186,6 +183,7 @@ export class RenderPipeline extends Service {
       if (!this.isElemVisible(elem)) return
       this.fullRenderElemsMinHeap.push({ elem, selfIndex, layerIndex: 0 })
     })
+    this.setPendingSlices()
   }
 
   private drawElem(elem: Elem, shouldRender?: (elem: Elem) => boolean) {
@@ -199,10 +197,6 @@ export class RenderPipeline extends Service {
       const visualSize = this.renderSurface.getVisualSize(elem.aabb)
       if (visualSize.x < 2 && visualSize.y < 2) drawSelf = false
     }
-
-    const resetCtx = this.renderSurface.setCurrentCtxType(
-      elem.type === 'widgetElem' ? 'topCanvas' : 'mainCanvas',
-    )
 
     this.renderSurface.ctxSaveRestore((ctx) => {
       const path2d = new Path2D()
@@ -224,8 +218,6 @@ export class RenderPipeline extends Service {
 
       resetTransform()
     })
-
-    resetCtx()
   }
 
   private fullRender() {
@@ -234,6 +226,7 @@ export class RenderPipeline extends Service {
     if (!this.setting.needSliceRender) {
       this.renderTree.sceneRoot.children.forEach((elem) => this.drawElem(elem))
       while (this.fullRenderElemsMinHeap.length) this.fullRenderElemsMinHeap.pop()
+      this.setPendingSlices()
       return
     }
 
@@ -245,7 +238,12 @@ export class RenderPipeline extends Service {
       if (elem) this.drawElem(elem)
     }
 
+    this.setPendingSlices()
     if (this.fullRenderElemsMinHeap.length) this.requestRender('nextFullRender')
+  }
+
+  @action private setPendingSlices() {
+    this.hasPendingSlices = this.fullRenderElemsMinHeap.length > 0
   }
 
   private patchRender(areas: AABB[]) {

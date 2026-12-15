@@ -102,25 +102,10 @@ firstOne(this.elemsFromPoint)
 
 这种分层编辑器不能只按深度聚合命中结果，需要严格按照最终绘制栈确定 topmost target。
 
-## 5. Widget 层级处理顺序不合理
+## 5. 覆盖层事件优先级（已解决）
 
-当前顺序是：
-
-```ts
-traverse(sceneRoot)
-计算 hoverId
-traverse(widgetRoot)
-```
-
-所以：
-
-- Widget 不参与 `hoverId` 计算
-- Scene 事件先于 Widget 派发
-- Scene 元素调用 `stopPropagation()` 后，顶层 Widget 可能收不到事件
-
-但从视觉层级来说，变换框、控制点等 Widget 通常覆盖在 Scene 之上，应该优先成为事件 target。
-
-目前 Scene Elem 基本没有注册事件，所以问题还不明显；后面一旦给普通节点加事件，就容易出现冲突。
+变换框和画板标签使用原生 SVG/HTML 命中。`StageEvent` 跳过带有
+`data-stage-overlay` 的事件路径，避免原生容器监听器先于 React 委托监听器处理同一事件。
 
 ## 6. `getElemsFromPoint()` 是有副作用的查询
 

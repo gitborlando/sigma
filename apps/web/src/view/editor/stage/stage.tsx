@@ -1,40 +1,15 @@
 import { AiPreviewComp } from 'src/view/editor/ai/preview'
 import { iife } from '@gitborlando/utils'
-import { CSSProperties } from 'react'
-import { renderElem } from 'src/editor/render/react/reconciler'
 import { StageCursorsComp } from 'src/view/editor/stage/cursor'
 import { FPSComp } from 'src/view/editor/stage/fps'
 import { StageFrameLabelComp } from 'src/view/editor/stage/frame-label'
-import { StageGridComp } from 'src/view/editor/stage/grid'
-import { StageMarqueeComp } from 'src/view/editor/stage/marquee'
-import { StageOutlineComp } from 'src/view/editor/stage/outline'
-import { StageRulerComp } from 'src/view/editor/stage/ruler'
 import { StageTransformComp } from 'src/view/editor/stage/transform'
 import { useContextMenu } from 'src/view/features/context-menu'
-import {
-  EditorContext,
-  useEditor,
-  useEditorServices,
-} from 'src/view/hooks/use-services'
+import { useEditorServices } from 'src/view/hooks/use-services'
+import { withCssVars } from 'src/view/styles/classes'
 
 export const StageComp: FC<{}> = observer(({}) => {
-  const editor = useEditor()
-  const { renderTree, session } = useEditorServices()
-
-  useEffect(() => {
-    return renderElem(
-      <EditorContext.Provider value={editor}>
-        <StageGridComp />
-        <StageOutlineComp />
-        <StageTransformComp />
-        <StageMarqueeComp />
-        <StageCursorsComp />
-        <StageRulerComp />
-        <StageFrameLabelComp />
-      </EditorContext.Provider>,
-      renderTree.widgetRoot,
-    )
-  }, [editor, renderTree])
+  const { session } = useEditorServices()
 
   useEffect(() => {
     session.onCanvasInited()
@@ -88,7 +63,12 @@ const SurfaceComp: FC<{}> = observer(({}) => {
       ref={renderSurface.setContainer}
       onContextMenu={handleContextMenu}>
       <canvas ref={renderSurface.setCanvas} />
-      <canvas style={{ position: 'absolute' }} ref={renderSurface.setTopCanvas} />
+      <canvas className={topCanvasCls()} ref={renderSurface.setTopCanvas} />
+      <div className={overlayCls()}>
+        <StageFrameLabelComp />
+        <StageTransformComp />
+        <StageCursorsComp />
+      </div>
     </G>
   )
 })
@@ -96,25 +76,45 @@ const SurfaceComp: FC<{}> = observer(({}) => {
 const CooperateObservingBorderComp = observer<{}>(({}) => {
   const { yAware } = useEditorServices()
   const { observingClientId } = yAware
-  if (!observingClientId) return null
-
-  const client = yAware.others[observingClientId]
+  if (!observingClientId || !yAware.observingClient) return null
 
   return (
     <G
       className={observingBorderCls()}
-      style={{ '--color': client.color } as CSSProperties}></G>
+      style={withCssVars(undefined, {
+        '--color': yAware.getClientColor(observingClientId),
+      })}></G>
   )
 })
 
 const surfaceCls = classes(css`
-  /* background-color: #f7f8fa; */
-  background-color: var(--gray-bg);
+  @layer local-components {
+    background-color: var(--gray-bg);
+  }
+`)
+
+const topCanvasCls = classes(css`
+  @layer local-components {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+`)
+
+const overlayCls = classes(css`
+  @layer local-components {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
 `)
 
 const observingBorderCls = classes(css`
-  position: absolute;
-  top: 0;
-  left: 0;
-  border: 2px solid var(--color);
+  @layer local-components {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: calc(2 * var(--border-width)) solid var(--color);
+  }
 `)

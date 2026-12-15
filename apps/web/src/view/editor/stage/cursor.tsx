@@ -1,59 +1,55 @@
-import { values } from 'mobx'
-import { MRect } from 'src/editor/geometry/mrect'
-import { COLOR } from 'src/shared/color'
+import { MousePointer2 } from 'lucide-react'
+import { Lucide } from 'src/view/component/primitive/lucide'
+import { Text } from 'src/view/component/primitive/text'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
-export const StageCursorsComp: FC<{}> = observer(({}) => {
-  const { yAware } = useEditorServices()
-  const others = yAware.others
-  const cursors = values(others).map((other) => ({
-    xy: other.cursor,
-    name: other.userName,
-  }))
+export const StageCursorsComp = observer(() => {
+  const { yAware, stageViewport, select } = useEditorServices()
+
   return (
     <>
-      {cursors.map(
-        (cursor) =>
-          cursor.xy && (
-            <CursorComp key={cursor.name} xy={cursor.xy} name={cursor.name} />
-          ),
-      )}
+      {Object.entries(yAware.others).map(([clientId, other]) => {
+        if (!other.cursor || other.selectPageId !== select.selectPageId) return null
+
+        const { x, y } = stageViewport.toCanvasXY(other.cursor)
+        const color = yAware.getClientColor(clientId)
+        return (
+          <div
+            key={clientId}
+            className={cursorCls()}
+            style={{ left: x, top: y, color }}>
+            <Lucide icon={MousePointer2} aria-hidden='true' />
+            <span className={pillCls()}>
+              <Text>{other.userName}</Text>
+            </span>
+          </div>
+        )
+      })}
     </>
   )
 })
 
-const CursorComp: FC<{ xy: IXY; name: string }> = observer(({ xy, name }) => {
-  const { docCreator, stageViewport } = useEditorServices()
-  xy = stageViewport.toStageXY(xy)
-  const [color] = useState(() => COLOR.random())
-  const node = docCreator.rect({
-    ...xy,
-    width: 10,
-    height: 10,
-    radius: 5,
-    fills: [docCreator.fillColor(color, 1)],
-  })
-  const text = docCreator.text({
-    ...MRect.identity(60, 12)
-      .shift({ x: xy.x + 6, y: xy.y + 16 })
-      .plain(),
-    content: name,
-    style: {
-      fontSize: 12,
-      fontWeight: 100,
-      align: 'center',
-      fontFamily: 'Arial',
-      fontStyle: 'normal',
-      letterSpacing: 0,
-      lineHeight: 16,
-    },
-    fills: [docCreator.fillColor(color, 1)],
-  })
+const cursorCls = classes(css`
+  @layer local-components {
+    position: absolute;
+    white-space: nowrap;
+    > svg {
+      fill: currentColor;
+      stroke: var(--bg-surface);
+    }
+  }
+`)
 
-  return (
-    <>
-      <elem node={node} />
-      <elem node={text} />
-    </>
-  )
-})
+const pillCls = classes(css`
+  @layer local-components {
+    display: inline-block;
+    margin-top: var(--space-md);
+    vertical-align: top;
+    background: currentColor;
+    padding: var(--border-width) var(--space-sm);
+    border-radius: var(--radius-md);
+    > span[data-tone] {
+      color: var(--bg-surface);
+    }
+  }
+`)

@@ -32,6 +32,8 @@ export function hslRgb(h: number, s: number, l: number) {
   return Color.hsl(h, s, l).rgb().string()
 }
 
+export const themeColor = (lightness = 50) => hslRgb(280, 100, lightness)
+
 export function makeLinearGradientCss({ start, end, stops }: S.FillLinear) {
   const degree = Angle.sweep(XY.vector(end, start)) + 90
   return `linear-gradient(${degree}deg, ${stops[0].color} 0%, ${stops

@@ -1,6 +1,8 @@
 import { Service } from '@gitborlando/di-service'
+import { AABB } from '@gitborlando/geo'
 import { Dragger } from '@gitborlando/toolkit/browser'
 import { iife } from '@gitborlando/utils'
+import { listen } from '@gitborlando/utils/browser'
 import hotkeys from 'hotkeys-js'
 import { makeObservable } from 'mobx'
 import { NodeAction } from 'src/editor/action/node'
@@ -8,11 +10,11 @@ import { Undo } from 'src/editor/action/undo'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { HitTest, IMRect, Matrix, MRect } from 'src/editor/geometry'
-import { ElemMouseEvent } from 'src/editor/render/elem/event'
 import { Select } from 'src/editor/select'
 import { Setting } from 'src/editor/setting'
 import { StageCursor } from 'src/editor/stage/cursor'
 import { createStageDragger } from 'src/editor/stage/dragger'
+import { StageEvent } from 'src/editor/stage/event'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { snapGridRound, snapGridRoundXY, TRBL } from 'src/editor/utils'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
@@ -75,7 +77,8 @@ export class StageTransformer extends Service {
   }
 
   private action: TransformerAction = 'move'
-  private isResizing = false
+  @observable isResizing = false
+  @observable isRotating = false
   private keepRatioScale = 1 // 锁定比例节点的统一缩放倍率
   private scaleX = 1 // 选择框横向缩放倍率，用于保留翻转方向
   private scaleY = 1 // 选择框纵向缩放倍率，用于保留翻转方向
@@ -83,6 +86,7 @@ export class StageTransformer extends Service {
   private resizeDirections: TRBL[] = []
 
   private dragger!: Dragger
+  private stopReleaseCapture?: () => void
 
   constructor(
     private readonly docHelper: DocHelper,
@@ -94,14 +98,17 @@ export class StageTransformer extends Service {
     private readonly docMutator: DocMutator,
     private readonly nodeAction: NodeAction,
     private readonly stageCursor: StageCursor,
+    private readonly stageEvent: StageEvent,
   ) {
     super()
     autoBind(makeObservable(this))
     this.dragger = createStageDragger(this.stageViewport)
+    this.effect(() => this.stopReleaseCapture?.())
   }
 
   setup(selectNodes: S.Node[]) {
     if (this.isResizing) return this.mrect
+    if (selectNodes.length === 0) return (this.mrect = MRect.identity())
 
     if (selectNodes.length === 1) {
       const node = selectNodes[0]
@@ -141,53 +148,93 @@ export class StageTransformer extends Service {
     this.onEndTransform()
   }
 
-  onMove(e: ElemMouseEvent) {
+  onMove({ hostEvent, globalXY }: { hostEvent: MouseEvent; globalXY: IXY }) {
+    this.setup(this.select.getSelectedNodes())
     const { startMRect, startMatrix } = this.onStartTransform()
-    const startAABB = startMRect.aabb
-    let hasMovedNodesInOrOutFrame = false
     let previousMatrix = startMatrix
+    let sceneXY = globalXY
+    let releaseXY: IXY | undefined
+    const startClientXY = XY.client(hostEvent)
+    this.stopReleaseCapture?.()
+    this.stopReleaseCapture = listen(
+      'mouseup',
+      { capture: true, once: true },
+      (event) => {
+        releaseXY = XY.client(event)
+      },
+    )
 
     this.dragger
-      .onStart(() => {
-        if (!hotkeys.alt) return
-
-        this.stageCursor.setCursor('copy')
-        this.nodeAction.altCopy()
-      })
-      .onMove(({ shift }) => {
-        this.action = 'move'
-        this.isMoving = true
-
-        const aabb = AABB.shift(AABB.clone(startAABB), shift)
-        const snapDelta = XY.$(
-          snapGridRound(aabb.minX, this.setting.snapToGrid) - aabb.minX,
-          snapGridRound(aabb.minY, this.setting.snapToGrid) - aabb.minY,
+      .onStart(this.startMove)
+      .onMove(({ current, shift }) => {
+        previousMatrix = this.moveNodes(
+          startMRect.aabb,
+          startMatrix,
+          previousMatrix,
+          shift,
         )
-
-        const newMatrix = Matrix.of(startMatrix).shift(shift).shift(snapDelta)
-        this.diffMatrix = Matrix.of(newMatrix).divide(previousMatrix)
-        previousMatrix = newMatrix
-
-        this.transform()
-
-        hasMovedNodesInOrOutFrame = this.nodeAction.moveNodesInOrOutFrame(
-          XY.of(e.globalXY).plus(shift),
-        )
-        this.select.getSelectedNodes().forEach((node) => {
-          this.mrectCache.set(node.id, MRect.of(node))
-        })
+        sceneXY = current
+        this.nodeAction.previewDropFrame(sceneXY)
       })
-      .onDestroy(({ moved }) => {
-        this.isMoving = false
-        this.onEndTransform()
-        if (moved) {
-          const desc = hasMovedNodesInOrOutFrame
-            ? 'moved nodes in or out frame'
-            : 'moved nodes'
-          this.undo.track('state', t(desc))
+      .onDestroy(({ moved, shift }) => {
+        this.stopReleaseCapture?.()
+        this.stopReleaseCapture = undefined
+        if (!releaseXY) return this.finishMove(sceneXY, moved)
+
+        const finalShift = this.stageViewport.toSceneShift(
+          XY.of(releaseXY).minus(startClientXY),
+        )
+        if (finalShift.x !== shift.x || finalShift.y !== shift.y) {
+          this.moveNodes(startMRect.aabb, startMatrix, previousMatrix, finalShift)
         }
+        this.finishMove(
+          this.stageViewport.toSceneXY(releaseXY),
+          moved || !!(finalShift.x || finalShift.y),
+        )
       })
-      .start(e.hostEvent)
+      .start(hostEvent)
+  }
+
+  private startMove() {
+    this.isMoving = true
+    if (!hotkeys.alt) return
+
+    this.stageCursor.setCursor('copy').upReset()
+    this.nodeAction.altCopy()
+    this.cacheSelectedRects()
+  }
+
+  private moveNodes(
+    startAABB: AABB,
+    startMatrix: Matrix,
+    previousMatrix: Matrix,
+    shift: IXY,
+  ) {
+    this.action = 'move'
+
+    const aabb = AABB.shift(AABB.clone(startAABB), shift)
+    const snapDelta = XY.$(
+      snapGridRound(aabb.minX, this.setting.snapToGrid) - aabb.minX,
+      snapGridRound(aabb.minY, this.setting.snapToGrid) - aabb.minY,
+    )
+    const matrix = Matrix.of(startMatrix).shift(shift).shift(snapDelta)
+    this.diffMatrix = Matrix.of(matrix).divide(previousMatrix)
+    this.transform()
+    this.cacheSelectedRects()
+    return matrix
+  }
+
+  private finishMove(sceneXY: IXY, moved: boolean) {
+    this.stageEvent.hintId = undefined
+    this.isMoving = false
+    this.onEndTransform()
+    if (!moved) return
+
+    const reparented = this.nodeAction.reparentSelectedNodes(sceneXY)
+    this.undo.track(
+      'state',
+      t(reparented ? 'moved nodes in or out frame' : 'moved nodes'),
+    )
   }
 
   onResize(directions: TRBL[], options?: { e?: MouseEvent; shiftKey?: boolean }) {
@@ -326,23 +373,15 @@ export class StageTransformer extends Service {
       .start(e)
   }
 
-  onRotate() {
+  onRotate(e: MouseEvent) {
+    this.isRotating = true
     const { startMRect } = this.onStartTransform()
-    const startRect = AABB.rect(startMRect.aabb)
-    const startMatrix = Matrix.identity().shift(startRect)
+    const { center } = startMRect
 
     this.dragger
       .onMove(({ current, start }) => {
         this.action = 'rotate'
-
-        const rotation = Angle.sweep(
-          XY.vector(current, startMRect.center),
-          XY.vector(start, startMRect.center),
-        )
-        const aabbMRect = MRect.fromRect(startRect, startMatrix)
-        const endMatrix = aabbMRect.rotate(rotation).matrix
-        this.diffMatrix = Matrix.of(endMatrix).divide(startMatrix)
-
+        this.diffMatrix = this.getRotationDelta(center, current, start)
         this.transform()
       })
       .onDestroy(({ moved }) => {
@@ -351,15 +390,27 @@ export class StageTransformer extends Service {
           this.undo.track('state', t('rotate nodes'))
         }
       })
-      .start()
+      .start(e)
+  }
+
+  private getRotationDelta(center: IXY, current: IXY, start: IXY) {
+    const rotation = Angle.sweep(
+      XY.vector(current, center),
+      XY.vector(start, center),
+    )
+    return Matrix.identity().rotate(rotation, center)
   }
 
   private mrectCache = new Map<ID, IMRect>()
 
-  private onStartTransform() {
+  private cacheSelectedRects() {
     this.select.getSelectedNodes().forEach((node) => {
       this.mrectCache.set(node.id, MRect.of(node))
     })
+  }
+
+  private onStartTransform() {
+    this.cacheSelectedRects()
     const startMRect = this.mrect.clone()
     const startMatrix = this.isSingleSelect
       ? Matrix.identity()
@@ -369,6 +420,7 @@ export class StageTransformer extends Service {
 
   private onEndTransform() {
     this.isResizing = false
+    this.isRotating = false
     this.mrectCache.clear()
     this.diffMatrix = Matrix.identity()
     this.keepRatioScale = 1

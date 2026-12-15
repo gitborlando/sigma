@@ -4,13 +4,13 @@ import { getSet, iife, loopFor, match } from '@gitborlando/utils'
 import { StorageAPI } from '@sigma/api'
 import { clamp } from 'es-toolkit'
 import { Matrix } from 'src/editor/geometry'
+import type { Elem } from 'src/editor/render/elem/elem'
+import { addRoundRect, getUnderlinePath } from 'src/editor/render/elem/outline-path'
 import { ISplitText, TextBreaker } from 'src/editor/render/text-break/text-breaker'
 import { Setting } from 'src/editor/setting'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { ImageMgr } from 'src/global/resource/image-mgr'
-import { rgba } from 'src/shared/color'
-import { themeColor } from 'src/view/styles/color'
-import { Elem } from './elem'
+import { rgba, themeColor } from 'src/shared/color'
 
 const dpr = devicePixelRatio
 
@@ -110,12 +110,10 @@ export class ElemDrawer extends Service {
 
   private drawShapePath = () => {
     const node = this.node
-    const { width, height } = node
-
     switch (node.variant) {
       case 'frame':
       case 'rect':
-        this.drawRoundRect(width, height, node.radius)
+        addRoundRect(this.path2d, node)
         break
 
       case 'ellipse':
@@ -134,14 +132,6 @@ export class ElemDrawer extends Service {
         this.ctx.textBaseline = 'top'
         this.ctx.letterSpacing = `${letterSpacing}px`
         break
-    }
-  }
-
-  private drawRoundRect = (width: number, height: number, radius: number) => {
-    if (radius === 0) {
-      this.path2d.rect(0, 0, width, height)
-    } else {
-      this.path2d.roundRect(0, 0, width, height, radius)
     }
   }
 
@@ -526,17 +516,28 @@ export class ElemDrawer extends Service {
     )
   }
 
-  private drawOutline = () => {
-    if (!this.node.outline) return
+  drawOutline(
+    elem: Elem,
+    ctx: CanvasRenderingContext2D,
+    color: string,
+    lineWidth: number,
+  ) {
+    const { node } = elem
+    this.node = node
+    this.ctx = ctx
+    this.path2d = new Path2D()
 
-    const { width, color } = this.node.outline
-    if (width <= 0) return
-
-    this.ctx.save()
-    this.ctx.lineWidth = width
-    this.ctx.strokeStyle = color || themeColor()
-    this.ctx.stroke(new Path2D(this.path2d))
-    this.ctx.restore()
+    ctx.save()
+    ctx.transform(...Matrix.of(elem.globalMatrix).tuple())
+    this.drawShapePath()
+    ctx.lineWidth = lineWidth
+    ctx.strokeStyle = color
+    ctx.stroke(
+      node.variant === 'text'
+        ? getUnderlinePath(node.style, this.splitTexts)
+        : this.path2d,
+    )
+    ctx.restore()
   }
 
   private drawTextDecoration() {
@@ -546,21 +547,10 @@ export class ElemDrawer extends Service {
     const { style, color, width } = this.node.style.decoration
     if (!style || style === 'none' || width <= 0) return
 
-    const collideXys = this.getTextCollideXys()
-    const { fontSize } = (this.node as S.Text).style
-
-    const decorationPath = new Path2D()
-    for (let i = 0; i < collideXys.length; i += 2) {
-      const p1 = collideXys[i]
-      const p2 = collideXys[i + 1]
-      decorationPath.moveTo(p1.x, p1.y + fontSize / 2)
-      decorationPath.lineTo(p2.x, p2.y + fontSize / 2)
-    }
-
     this.ctx.save()
     this.ctx.lineWidth = width
     this.ctx.strokeStyle = color || themeColor()
-    this.ctx.stroke(decorationPath)
+    this.ctx.stroke(getUnderlinePath(this.node.style, this.splitTexts))
     this.ctx.restore()
   }
 
@@ -594,15 +584,9 @@ export class ElemDrawer extends Service {
     }
   }
 
-  private getTextCollideXys() {
-    const collideXys: ReturnType<typeof XY.$>[] = []
-    const { lineHeight, fontSize } = (this.node as S.Text).style
-
-    this.splitTexts.forEach(({ start, width }, i) => {
-      const y = i * lineHeight + fontSize / 2
-      collideXys.push(XY.$(start, y), XY.$(start + width, y))
-    })
-
-    return collideXys
+  isPointInFrame(frame: S.Frame, { x, y }: IXY) {
+    const path = new Path2D()
+    addRoundRect(path, frame)
+    return this.hitCtx.isPointInPath(path, x, y, 'evenodd')
   }
 }

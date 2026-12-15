@@ -22,7 +22,6 @@ export class YDoc extends Service {
   settler$ = Signal.create<void>()
 
   private batchCallback?: () => unknown
-  private batch: (fn: () => void) => void = (fn) => fn()
 
   private downstream = new Set<YDocDownstream>()
 
@@ -96,26 +95,18 @@ export class YDoc extends Service {
     this.runBatch(() => this.plain.transact(origin, callback))
   }
 
-  bindBatch(batch: (fn: () => void) => void) {
-    this.batch = batch
-  }
-
   runBatch<T>(fn: () => T) {
     if (this.batchCallback) return fn()
 
     this.batchCallback = fn
     try {
-      let result!: T
-      this.batch(() => {
-        try {
-          result = fn()
-        } finally {
-          this.settler$.dispatch()
-        }
-      })
-      return result
+      return fn()
     } finally {
-      this.batchCallback = undefined
+      try {
+        this.settler$.dispatch()
+      } finally {
+        this.batchCallback = undefined
+      }
     }
   }
 

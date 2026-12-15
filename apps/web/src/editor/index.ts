@@ -15,6 +15,7 @@ import { DocMutator } from 'src/editor/doc/mutator'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
+import { TopOverlay } from 'src/editor/render/top-overlay'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { Session } from 'src/editor/session'
@@ -55,6 +56,7 @@ const editorServices = {
   renderTree: RenderTree,
   renderSurface: RenderSurface,
   renderPipeline: RenderPipeline,
+  topOverlay: TopOverlay,
 
   /** doc */
   docFinder: DocFinder,

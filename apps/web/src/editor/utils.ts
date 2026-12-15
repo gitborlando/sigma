@@ -1,5 +1,4 @@
 import { IRect } from '@gitborlando/geo'
-import type { Matrix } from 'src/editor/geometry'
 
 export type TRBL = 'top' | 'right' | 'bottom' | 'left'
 
@@ -22,17 +21,4 @@ export function snapGridRoundRect(rect: IRect, snapToGrid: boolean): IRect {
   }
 }
 
-export const snapSceneXYToHalfPixel = (
-  xy: IXY,
-  sceneMatrix: Matrix,
-  axis: 'x' | 'y' | 'both' = 'both',
-) => {
-  const screenXY = sceneMatrix.applyXY(xy)
-  const snapHalfPixel = (n: number) => Math.round(n - 0.5) + 0.5
-  return sceneMatrix.invertXY(
-    XY.$(
-      axis === 'x' || axis === 'both' ? snapHalfPixel(screenXY.x) : screenXY.x,
-      axis === 'y' || axis === 'both' ? snapHalfPixel(screenXY.y) : screenXY.y,
-    ),
-  )
-}
+export const snapHalfPixel = (position: number) => Math.floor(position) + 0.5

@@ -36,6 +36,10 @@ export class YAware extends Service {
     return others[this.observingClientId]
   }
 
+  getClientColor(clientId: string | number) {
+    return this.others[clientId]?.color || `hsl(${Number(clientId) % 360} 70% 50%)`
+  }
+
   constructor(
     private readonly select: Select,
     private readonly authAPI: AuthAPI,

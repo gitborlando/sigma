@@ -2,8 +2,8 @@ import { Service } from '@gitborlando/di-service'
 import autoBind from 'auto-bind'
 import { Undo } from 'src/editor/action/undo'
 import { RenderPipeline } from 'src/editor/render/pipeline'
-import { batchStageUpdates } from 'src/editor/render/react/reconciler'
 import { RenderSurface } from 'src/editor/render/surface'
+import { TopOverlay } from 'src/editor/render/top-overlay'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { StageCursor } from 'src/editor/stage/cursor'
@@ -22,6 +22,7 @@ export class Session extends Service {
     private readonly select: Select,
     private readonly renderSurface: RenderSurface,
     private readonly renderPipeline: RenderPipeline,
+    private readonly topOverlay: TopOverlay,
     private readonly renderTree: RenderTree,
     private readonly stageInteract: StageInteract,
     private readonly stageEvent: StageEvent,
@@ -30,7 +31,6 @@ export class Session extends Service {
   ) {
     super()
     autoBind(this)
-    this.yDoc.bindBatch(batchStageUpdates)
   }
 
   sessionId = ''
@@ -61,6 +61,7 @@ export class Session extends Service {
   onCanvasInited() {
     this.renderSurface.onCanvasInited()
     this.renderPipeline.onCanvasInited()
+    this.topOverlay.onCanvasInited()
     this.stageEvent.onCanvasInited()
     this.stageInteract.onInteract()
     this.renderTree.onPatchRender()

@@ -12,6 +12,19 @@ export type IMatrix = {
 
 export type IMatrixTuple = [number, number, number, number, number, number]
 
+export function getNodeRenderMatrix({ matrix, width, height, flip }: S.Node) {
+  const flipX = flip & 1 ? -1 : 1
+  const flipY = flip & 2 ? -1 : 1
+  return Matrix.of(matrix).append({
+    a: flipX,
+    b: 0,
+    c: 0,
+    d: flipY,
+    tx: flipX === -1 ? width : 0,
+    ty: flipY === -1 ? height : 0,
+  })
+}
+
 export class Matrix {
   constructor(
     public a: number,

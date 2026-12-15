@@ -1,0 +1,191 @@
+import { Service } from '@gitborlando/di-service'
+import { comparer, reaction, toJS } from 'mobx'
+import { NodeAction } from 'src/editor/action/node'
+import { ElemDrawer } from 'src/editor/render/elem/drawer'
+import { RenderPipeline } from 'src/editor/render/pipeline'
+import { RenderTree } from 'src/editor/render/tree'
+import { Select } from 'src/editor/select'
+import { StageEvent } from 'src/editor/stage/event'
+import { StageSelect } from 'src/editor/stage/interact/select'
+import { StageTransformer } from 'src/editor/stage/transformer'
+import { StageViewport } from 'src/editor/stage/viewport'
+import { snapHalfPixel } from 'src/editor/utils'
+import { YAware } from 'src/editor/y-adapter/y-aware'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
+import { rgbToRgba, rgba, themeColor } from 'src/shared/color'
+
+const outlineColor = themeColor()
+const marqueeFill = rgbToRgba(themeColor(55), 0.05)
+const gridColor = rgba(204, 204, 204, 0.33)
+const rulerColor = '#9f9f9f'
+const tickSize = 4
+const tickTextGap = 2
+
+type RulerTicks = {
+  origin: number
+  zoom: number
+  start: number
+  end: number
+  step: number
+}
+
+@reflection
+export class TopOverlay extends Service {
+  constructor(
+    private readonly renderPipeline: RenderPipeline,
+    private readonly renderTree: RenderTree,
+    private readonly elemDrawer: ElemDrawer,
+    private readonly stageViewport: StageViewport,
+    private readonly stageEvent: StageEvent,
+    private readonly stageSelect: StageSelect,
+    private readonly stageTransformer: StageTransformer,
+    private readonly select: Select,
+    private readonly nodeAction: NodeAction,
+    private readonly yAware: YAware,
+    private readonly yDoc: YDoc,
+  ) {
+    super()
+  }
+
+  onCanvasInited() {
+    const requestRender = this.renderPipeline.requestRenderTopCanvas
+    this.effect(
+      this.renderPipeline.renderTopCanvas$.hook(this.draw),
+      this.yDoc.settler$.hook(requestRender),
+      reaction(this.getOverlayState, requestRender, {
+        equals: comparer.structural,
+        fireImmediately: true,
+      }),
+    )
+  }
+
+  private getOverlayState = () => ({
+    pageId: this.select.selectPageId,
+    selection: this.select.selectIds,
+    hoverId: this.stageEvent.hoverId,
+    hintId: this.stageEvent.hintId,
+    moving: this.stageTransformer.isMoving,
+    marquee: { ...this.stageSelect.marquee },
+    collaborators: this.getCollaboratorSelections(),
+  })
+
+  private getCollaboratorSelections() {
+    return Object.entries(this.yAware.others)
+      .filter(([, other]) => other.selectPageId === this.select.selectPageId)
+      .map(([clientId, other]) => ({
+        color: this.yAware.getClientColor(clientId),
+        selection: toJS(other.selection),
+      }))
+  }
+
+  private draw = (ctx: CanvasRenderingContext2D) => {
+    const { sceneMatrix } = this.stageViewport
+
+    ctx.save()
+    ctx.transform(...sceneMatrix.invert().tuple())
+    this.drawGrid(ctx)
+    ctx.restore()
+
+    this.drawOutlines(ctx)
+    this.drawMarquee(ctx)
+
+    ctx.save()
+    ctx.transform(...sceneMatrix.invert().tuple())
+    this.drawRuler(ctx, 'x')
+    this.drawRuler(ctx, 'y')
+    ctx.restore()
+  }
+
+  private drawGrid(ctx: CanvasRenderingContext2D) {
+    const { sceneAABB, sceneMatrix, bound, zoom } = this.stageViewport
+    if (zoom < 10.96) return
+
+    ctx.beginPath()
+    for (let x = Math.ceil(sceneAABB.minX); x <= sceneAABB.maxX; x++) {
+      const screenX = snapHalfPixel(x * zoom + sceneMatrix.tx)
+      ctx.moveTo(screenX, 0)
+      ctx.lineTo(screenX, bound.height)
+    }
+    for (let y = Math.ceil(sceneAABB.minY); y <= sceneAABB.maxY; y++) {
+      const screenY = snapHalfPixel(y * zoom + sceneMatrix.ty)
+      ctx.moveTo(0, screenY)
+      ctx.lineTo(bound.width, screenY)
+    }
+    ctx.lineWidth = 1
+    ctx.strokeStyle = gridColor
+    ctx.stroke()
+  }
+
+  private drawOutlines(ctx: CanvasRenderingContext2D) {
+    const { zoom, sceneAABB } = this.stageViewport
+    for (const [id, { color, width }] of this.getOutlines()) {
+      const elem = this.renderTree.elements.get(id)
+      if (!elem?.getVisible(sceneAABB)) continue
+      this.elemDrawer.drawOutline(elem, ctx, color, width / zoom)
+    }
+  }
+
+  private getOutlines() {
+    const outlines = new Map<ID, { color: string; width: number }>()
+    const { hoverId, hintId } = this.stageEvent
+
+    if (!this.stageTransformer.isMoving) {
+      for (const { color, selection } of this.getCollaboratorSelections()) {
+        for (const [id, selected] of Object.entries(selection || {})) {
+          if (selected) outlines.set(id, { color, width: 1 })
+        }
+      }
+      if (hoverId) outlines.set(hoverId, { color: outlineColor, width: 2 })
+      for (const id of this.select.selectIds) {
+        outlines.set(id, { color: outlineColor, width: 1 })
+      }
+    }
+    if (hintId) outlines.set(hintId, { color: outlineColor, width: 2 })
+    return outlines
+  }
+
+  private drawMarquee(ctx: CanvasRenderingContext2D) {
+    const { x, y, width, height } = this.stageSelect.marquee
+    if (width <= 0 || height <= 0) return
+
+    ctx.fillStyle = marqueeFill
+    ctx.fillRect(x, y, width, height)
+    ctx.lineWidth = 1 / this.stageViewport.zoom
+    ctx.strokeStyle = outlineColor
+    ctx.strokeRect(x, y, width, height)
+  }
+
+  private drawRuler(ctx: CanvasRenderingContext2D, axis: 'x' | 'y') {
+    const { zoom, offset, bound } = this.stageViewport
+    const length = axis === 'x' ? bound.width : bound.height
+    const origin = offset[axis] + this.nodeAction.datumXY[axis]
+    const step = this.stageViewport.getStepByZoom(zoom)
+    const start = Math.round(-origin / zoom / step) * step
+    const end = Math.round((length - origin) / zoom / step) * step
+
+    ctx.save()
+    if (axis === 'y') ctx.rotate(-Math.PI / 2)
+    ctx.beginPath()
+    ctx.font = '10px Arial'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'top'
+    ctx.fillStyle = ctx.strokeStyle = rulerColor
+    ctx.lineWidth = 1
+    this.drawTicks(ctx, axis === 'y' ? -1 : 1, { origin, zoom, start, end, step })
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  private drawTicks(
+    ctx: CanvasRenderingContext2D,
+    direction: number,
+    { origin, zoom, start, end, step }: RulerTicks,
+  ) {
+    for (let value = start; value <= end; value += step) {
+      const tickX = direction * snapHalfPixel(value * zoom + origin)
+      ctx.moveTo(tickX, 0)
+      ctx.lineTo(tickX, tickSize)
+      ctx.fillText(String(value), tickX, tickSize + tickTextGap)
+    }
+  }
+}

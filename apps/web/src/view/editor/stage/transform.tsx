@@ -1,270 +1,311 @@
 import { twoDecimal } from '@gitborlando/geo'
 import { isLeftMouse, stopPropagation } from '@gitborlando/utils/browser'
-import { clamp } from 'es-toolkit'
-import { ceil } from 'es-toolkit/compat'
 import hotkeys from 'hotkeys-js'
-import { Fragment } from 'react'
-import { Matrix, MRect } from 'src/editor/geometry'
-import { ElemMouseEvent } from 'src/editor/render/elem/event'
-import { TRBL } from 'src/editor/utils'
-import { COLOR } from 'src/shared/color'
+import type { MouseEvent } from 'react'
+import { Matrix, type MRect } from 'src/editor/geometry'
+import type { TRBL } from 'src/editor/utils'
+import { Text } from 'src/view/component/primitive/text'
+import { getUprightLabelMatrix } from 'src/view/editor/stage/label-matrix'
 import { useSelectNodes } from 'src/view/hooks/use-doc'
 import { useEditorServices } from 'src/view/hooks/use-services'
-import { themeColor } from 'src/view/styles/color'
 
-const arrayLoopGet = <T,>(arr: T[], index: number) => {
-  const loopIndex = index < 0 ? arr.length - 1 : index >= arr.length ? 0 : index
-  return arr[loopIndex]
-}
+const sides: TRBL[] = ['top', 'right', 'bottom', 'left']
+const corners: TRBL[][] = [
+  ['top', 'left'],
+  ['top', 'right'],
+  ['bottom', 'right'],
+  ['bottom', 'left'],
+]
+const cornerSigns = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+]
 
-export const StageTransformComp: FC<{}> = observer(({}) => {
-  const { docCreator, stageInteract, stageTransformer } = useEditorServices()
+export const StageTransformComp = observer(() => {
+  const { stageEvent, stageInteract, stageTransformer, stageViewport } =
+    useEditorServices()
   const selectNodes = useSelectNodes()
-  const { mrect } = stageTransformer
+  const { isSelectOneLine, isMoving, isResizing, isRotating, mrect } =
+    stageTransformer
+  const { sceneMatrix, zoom } = stageViewport
 
   useLayoutEffect(() => {
-    stageTransformer.setup(selectNodes)
-  }, [selectNodes])
+    stageTransformer.setup(selectNodes.filter(Boolean))
+  }, [stageTransformer, selectNodes])
 
-  const node = docCreator.rect({ id: 'transform', fills: [], ...mrect.plain() })
+  if (!selectNodes.length || isMoving) return null
 
-  const mousedown = (e: ElemMouseEvent) => {
-    if (stageInteract.interaction !== 'select') return
-
-    if (isLeftMouse(e.hostEvent)) {
-      e.stopPropagation()
-      stageTransformer.onMove(e)
-    }
-  }
-
-  if (selectNodes.length < 1 || stageTransformer.isMoving) {
-    return null
-  }
-
-  if (stageTransformer.isSelectOneLine) {
-    return (
-      <elem node={node} events={{ mousedown }}>
-        <LineComp type='top' index={0} />
-        <VertexComp type='top-left' index={0} />
-        <VertexComp type='top-right' index={1} />
-      </elem>
-    )
-  }
+  const screenMatrix = Matrix.of(sceneMatrix).append(mrect.matrix)
+  const vertices = mrect.vertices.map((vertex) => sceneMatrix.applyXY(vertex))
+  const handles = isSelectOneLine ? vertices.slice(0, 2) : vertices
+  const interactive =
+    stageEvent.canInteract &&
+    stageInteract.interaction === 'select' &&
+    !isResizing &&
+    !isRotating
 
   return (
-    <elem node={node} events={{ mousedown }}>
-      <LineComp type='top' index={0} />
-      <LineComp type='right' index={1} />
-      <LineComp type='bottom' index={2} />
-      <LineComp type='left' index={3} />
-      <VertexComp type='top-left' index={0} />
-      <VertexComp type='top-right' index={1} />
-      <VertexComp type='bottom-right' index={2} />
-      <VertexComp type='bottom-left' index={3} />
-      <RotatePointComp index={0} />
-      <RotatePointComp index={1} />
-      <RotatePointComp index={2} />
-      <RotatePointComp index={3} />
-      <SizeLabelComp />
-    </elem>
+    <>
+      <svg
+        className={transformCls()}
+        data-interactive={interactive || undefined}
+        aria-hidden='true'>
+        {sides.slice(0, isSelectOneLine ? 1 : 4).map((side, index) => (
+          <TransformEdge
+            key={side}
+            side={side}
+            from={vertices[index]}
+            to={vertices[(index + 1) % 4]}
+          />
+        ))}
+        {!isSelectOneLine &&
+          handles.map((_, index) => (
+            <RotateHandle
+              key={index}
+              index={index}
+              screenMatrix={screenMatrix}
+              mrect={mrect}
+              zoom={zoom}
+            />
+          ))}
+        {handles.map((vertex, index) => (
+          <VertexHandle
+            key={index}
+            index={index}
+            vertex={vertex}
+            rotation={mrect.rotation}
+          />
+        ))}
+      </svg>
+      {!isSelectOneLine && (
+        <SizeLabel screenMatrix={screenMatrix} zoom={zoom} mrect={mrect} />
+      )}
+    </>
   )
 })
 
-const LineComp: FC<{ type: TRBL; index: number }> = observer(({ type, index }) => {
-  const { docCreator, stageCursor, stageTransformer, stageViewport } =
-    useEditorServices()
-  const zoom = stageViewport.zoom
-  const { width, height } = stageTransformer.mrect.plain()
-  const mrect = MRect.identity(width, height)
-  const p1 = arrayLoopGet(mrect.vertices, index)
-  const p2 = arrayLoopGet(mrect.vertices, index + 1)
+const TransformEdge = observer(
+  ({ side, from, to }: { side: TRBL; from: IXY; to: IXY }) => {
+    const { stageTransformer, stageCursor, stageEvent, stageViewport } =
+      useEditorServices()
+    const { isSelectOneLine, mrect } = stageTransformer
+    const edge = { x1: from.x, y1: from.y, x2: to.x, y2: to.y }
 
-  const line = docCreator.line({
-    id: `transform-line-${type}`,
-    points: [docCreator.point(p1), docCreator.point(p2)],
-    stroke: docCreator.solidStroke(themeColor(), 1 / zoom),
-  })
+    const onMouseDown = stopPropagation((event: MouseEvent<SVGLineElement>) => {
+      const hostEvent = event.nativeEvent
+      if (!stageEvent.canInteract || !isLeftMouse(hostEvent)) return
 
-  const hover = (e: ElemMouseEvent) => {
-    if (!e.hovered) {
-      return stageCursor.setCursor('select')
-    }
-    if (stageTransformer.isSelectOneLine) {
-      return stageCursor.setCursor('select')
-    }
-    const extraRotation = type === 'top' || type === 'bottom' ? 90 : 0
-    stageCursor.setCursor('resize', stageTransformer.mrect.rotation + extraRotation)
-  }
-
-  const mousedown = (e: ElemMouseEvent) => {
-    e.stopPropagation()
-    stageCursor.lock()
-    if (stageTransformer.isSelectOneLine) {
-      return stageTransformer.onMove(e)
-    }
-    stageTransformer.onResize([type], { e: e.hostEvent, shiftKey: hotkeys.shift })
-  }
-
-  return <elem node={line} events={{ hover, mousedown }} />
-})
-
-const VertexComp: FC<{
-  type: 'top-left' | 'top-right' | 'bottom-right' | 'bottom-left'
-  index: number
-}> = observer(({ type, index }) => {
-  const { docCreator, stageCursor, stageTransformer, stageViewport } =
-    useEditorServices()
-  const zoom = stageViewport.zoom
-  const radius = 4 / zoom
-  const { width, height } = stageTransformer.mrect.plain()
-
-  const getMatrix = (x: number, y: number) => Matrix.identity().shift(XY.from(x, y))
-
-  const matrix1 = getMatrix(-radius, -radius)
-  const matrix2 = getMatrix(width - radius, -radius)
-  const matrix3 = getMatrix(width - radius, height - radius)
-  const matrix4 = getMatrix(-radius, height - radius)
-
-  const rect = docCreator.rect({
-    id: `transform-vertex-${type}`,
-    radius: 2 / zoom,
-    width: radius * 2,
-    height: radius * 2,
-    matrix: [matrix1, matrix2, matrix3, matrix4][index].plain(),
-    stroke: docCreator.solidStroke(themeColor(), 1 / zoom),
-    fills: [docCreator.fillColor(COLOR.white)],
-  })
-
-  const hover = stopPropagation((e: ElemMouseEvent) => {
-    if (!e.hovered) {
-      return stageCursor.setCursor('select')
-    }
-    if (stageTransformer.isSelectOneLine) {
-      return stageCursor.setCursor('move')
-    }
-    const extraRotation = type === 'top-left' || type === 'bottom-right' ? 45 : -45
-    stageCursor.setCursor('resize', stageTransformer.mrect.rotation + extraRotation)
-  })
-
-  const mousedown = (e: ElemMouseEvent) => {
-    e.stopPropagation()
-    stageCursor.lock()
-    stageTransformer.onResize(type.split('-') as TRBL[], {
-      e: e.hostEvent,
-      shiftKey: hotkeys.shift,
+      if (isSelectOneLine) {
+        stageTransformer.onMove({
+          hostEvent,
+          globalXY: stageViewport.toSceneXY(XY.client(event)),
+        })
+        return
+      }
+      stageCursor.lock().upReset()
+      stageTransformer.onResize([side], { e: hostEvent, shiftKey: hotkeys.shift })
     })
-  }
 
-  return <elem node={rect} events={{ hover, mousedown }} />
-})
-
-const RotatePointComp: FC<{ index: number }> = observer(({ index }) => {
-  const { docCreator, stageCursor, stageTransformer, stageViewport } =
-    useEditorServices()
-  const zoom = stageViewport.zoom
-  const size = 12 / zoom
-  const gap = 4 / zoom
-  const { width, height } = stageTransformer.mrect.plain()
-
-  const getMatrix = (x: number, y: number) => Matrix.identity().shift(XY.from(x, y))
-
-  const matrix1 = getMatrix(-(gap + size), -(gap + size))
-  const matrix2 = getMatrix(width + gap, -(gap + size))
-  const matrix3 = getMatrix(width + gap, height + gap)
-  const matrix4 = getMatrix(-(gap + size), height + gap)
-
-  const ellipse = docCreator.ellipse({
-    id: `transform-rotatePoint-${index}`,
-    width: size,
-    height: size,
-    matrix: [matrix1, matrix2, matrix3, matrix4][index].plain(),
-    fills: [docCreator.fillColor(COLOR.black, 0)],
-  })
-
-  const hover = (e: ElemMouseEvent) => {
-    if (!e.hovered) return stageCursor.setCursor('select')
-    stageCursor.setCursor('rotate')
-  }
-
-  const mousedown = (e: ElemMouseEvent) => {
-    e.stopPropagation()
-    stageCursor.setCursor('rotate').lock().upReset()
-    stageTransformer.onRotate()
-  }
-
-  return <elem node={ellipse} events={{ hover, mousedown }} />
-})
-
-const FONT_SIZE = 11
-const LINE_HEIGHT = 14
-const TEXT_WIDTH = 54
-
-const SizeLabelComp: FC<{}> = observer(({}) => {
-  const { stageViewport, docCreator, stageTransformer, elemDrawer } =
-    useEditorServices()
-  const { zoom } = stageViewport
-  const mrect = stageTransformer.mrect.plain()
-  const { width, height } = mrect
-
-  const label = `${twoDecimal(width)} × ${twoDecimal(height)}`
-  const textWidth =
-    elemDrawer.textBreaker?.measureWidth(
-      label,
-      `500 ${FONT_SIZE}px system-ui, sans-serif`,
-    ) || TEXT_WIDTH
-  const gap = 4 / zoom
-  const labelWidth = ceil(textWidth + 6) / zoom
-  const labelHeight = ceil(LINE_HEIGHT + 2) / zoom
-
-  const getMatrix = (rotation: number, x: number, y: number) =>
-    Matrix.identity().rotate(rotation).shift(XY.from(x, y))
-
-  const matrix1 = getMatrix(0, (width - labelWidth) / 2, height + gap)
-  const matrix2 = getMatrix(90, -gap, (height - labelWidth) / 2)
-  const matrix3 = getMatrix(180, (width + labelWidth) / 2, -gap)
-  const matrix4 = getMatrix(270, width + gap, (height + labelWidth) / 2)
-
-  const matrix = [matrix1, matrix2, matrix3, matrix4].find((matrix) => {
-    const rootMatrix = Matrix.of(mrect.matrix).append(matrix)
-    const rotation = new MRect(1, 1, rootMatrix, 1).rotation
     return (
-      clamp(rotation, 0, 45) === rotation || clamp(rotation, 315, 360) === rotation
+      <>
+        <line {...edge} className={visibleEdgeCls()} />
+        <line
+          {...edge}
+          className={edgeHitCls()}
+          data-stage-overlay=''
+          onMouseDown={onMouseDown}
+          onMouseMove={stopPropagation()}
+          onMouseEnter={() => {
+            stageEvent.hoverId = undefined
+            if (isSelectOneLine) return
+            const extraRotation = side === 'top' || side === 'bottom' ? 90 : 0
+            stageCursor.setCursor('resize', mrect.rotation + extraRotation)
+          }}
+          onMouseLeave={() => stageCursor.setCursor('select')}
+        />
+      </>
     )
-  })
+  },
+)
 
-  if (!matrix) return null
+const VertexHandle = observer(
+  ({
+    index,
+    vertex,
+    rotation,
+  }: {
+    index: number
+    vertex: IXY
+    rotation: number
+  }) => {
+    const { stageTransformer, stageEvent, stageCursor } = useEditorServices()
 
-  const rect = docCreator.rect({
-    id: 'transform-size-label-bg',
-    width: labelWidth,
-    height: labelHeight,
-    matrix: matrix.plain(),
-    radius: 4 / zoom,
-    fills: [docCreator.fillColor(themeColor())],
-  })
+    const onMouseDown = stopPropagation((event: MouseEvent<SVGRectElement>) => {
+      if (!stageEvent.canInteract || !isLeftMouse(event.nativeEvent)) return
 
-  const text = docCreator.text({
-    id: 'transform-size-label',
-    content: label,
-    width: textWidth / zoom,
-    height: LINE_HEIGHT / zoom,
-    matrix: matrix.shift(XY.$(3 / zoom, 2 / zoom)).plain(),
-    style: {
-      fontSize: FONT_SIZE / zoom,
-      fontWeight: 500,
-      align: 'center',
-      fontFamily: 'system-ui, sans-serif',
-      fontStyle: 'normal',
-      letterSpacing: 0,
-      lineHeight: LINE_HEIGHT / zoom,
-    },
-    fills: [docCreator.fillColor(COLOR.white)],
-  })
+      stageCursor.lock().upReset()
+      stageTransformer.onResize(corners[index], {
+        e: event.nativeEvent,
+        shiftKey: hotkeys.shift,
+      })
+    })
+
+    return (
+      <g transform={`translate(${vertex.x} ${vertex.y}) rotate(${rotation})`}>
+        <rect
+          className={vertexCls()}
+          data-stage-overlay=''
+          onMouseDown={onMouseDown}
+          onMouseMove={stopPropagation()}
+          onMouseEnter={() => {
+            stageEvent.hoverId = undefined
+            if (stageTransformer.isSelectOneLine)
+              return stageCursor.setCursor('move')
+            stageCursor.setCursor('resize', rotation + (index % 2 === 0 ? 45 : -45))
+          }}
+          onMouseLeave={() => stageCursor.setCursor('select')}
+        />
+      </g>
+    )
+  },
+)
+
+const RotateHandle = observer(
+  ({
+    index,
+    screenMatrix,
+    mrect,
+    zoom,
+  }: {
+    index: number
+    screenMatrix: Matrix
+    mrect: MRect
+    zoom: number
+  }) => {
+    const { stageTransformer, stageEvent, stageCursor } = useEditorServices()
+    const [xSign, ySign] = cornerSigns[index]
+    const gap = 10 / zoom
+    const center = screenMatrix.applyXY({
+      x: (xSign > 0 ? mrect.width : 0) + xSign * gap,
+      y: (ySign > 0 ? mrect.height : 0) + ySign * gap,
+    })
+
+    return (
+      <circle
+        cx={center.x}
+        cy={center.y}
+        className={rotateCls()}
+        data-stage-overlay=''
+        onMouseDown={stopPropagation((event: MouseEvent<SVGCircleElement>) => {
+          if (!stageEvent.canInteract || !isLeftMouse(event.nativeEvent)) return
+          stageCursor.setCursor('rotate').lock().upReset()
+          stageTransformer.onRotate(event.nativeEvent)
+        })}
+        onMouseMove={stopPropagation()}
+        onMouseEnter={() => {
+          stageEvent.hoverId = undefined
+          stageCursor.setCursor('rotate')
+        }}
+        onMouseLeave={() => stageCursor.setCursor('select')}
+      />
+    )
+  },
+)
+
+const SizeLabel = ({
+  screenMatrix,
+  zoom,
+  mrect,
+}: {
+  screenMatrix: Matrix
+  zoom: number
+  mrect: MRect
+}) => {
+  const { width, height } = mrect
+  const gap = 4 / zoom
+  const transform = getUprightLabelMatrix(screenMatrix, zoom, height, [
+    { x: width / 2, y: height + gap },
+    { x: -gap, y: height / 2 },
+    { x: width / 2, y: -gap },
+    { x: width + gap, y: height / 2 },
+  ])
+  if (!transform) return null
 
   return (
-    <Fragment>
-      <elem node={rect} />
-      <elem node={text} />
-    </Fragment>
+    <div className={sizeLabelCls()} style={{ transform }}>
+      <Text>
+        {twoDecimal(width)} × {twoDecimal(height)}
+      </Text>
+    </div>
   )
-})
+}
+
+const transformCls = classes(css`
+  @layer local-components {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    &[data-interactive] [data-stage-overlay] {
+      pointer-events: auto;
+    }
+    &[data-interactive] line[data-stage-overlay] {
+      pointer-events: stroke;
+    }
+  }
+`)
+
+const visibleEdgeCls = classes(css`
+  @layer local-components {
+    stroke: var(--color);
+    stroke-width: var(--border-width);
+  }
+`)
+
+const edgeHitCls = classes(css`
+  @layer local-components {
+    stroke: transparent;
+    stroke-width: var(--space-sm);
+  }
+`)
+
+const vertexCls = classes(css`
+  @layer local-components {
+    x: calc(-1 * var(--space-xs));
+    y: calc(-1 * var(--space-xs));
+    width: var(--space-md);
+    height: var(--space-md);
+    rx: var(--radius-sm);
+    fill: var(--bg-surface);
+    stroke: var(--color);
+    stroke-width: var(--border-width);
+  }
+`)
+
+const rotateCls = classes(css`
+  @layer local-components {
+    r: var(--space-sm);
+    fill: transparent;
+  }
+`)
+
+const sizeLabelCls = classes(css`
+  @layer local-components {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: top left;
+    white-space: nowrap;
+    > span[data-tone] {
+      display: inline-block;
+      transform: translateX(-50%);
+      font-size: var(--font-size-xs);
+      padding: var(--border-width) var(--space-xs);
+      border-radius: var(--radius-sm);
+      background: var(--color);
+      color: var(--bg-surface);
+    }
+  }
+`)

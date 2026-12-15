@@ -1,9 +1,9 @@
 import { Service } from '@gitborlando/di-service'
 import { AABB } from '@gitborlando/geo'
-import { MRect } from 'src/editor/geometry'
+import { DocMutator } from 'src/editor/doc/mutator'
+import { Matrix } from 'src/editor/geometry'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
-import { GRAPHS } from 'src/shared/constant'
 import { Undo } from '../../action/undo'
 import { DocHelper } from '../../doc/helper'
 import { YDoc } from '../../y-adapter/y-doc'
@@ -29,6 +29,7 @@ export class DesignAlign extends Service {
 
   constructor(
     private readonly docHelper: DocHelper,
+    private readonly docMutator: DocMutator,
     private readonly yDoc: YDoc,
     private readonly undo: Undo,
     private readonly select: Select,
@@ -116,12 +117,13 @@ export class DesignAlign extends Service {
     })
   }
 
-  private setAlignState(node: S.Node, shift: IXY) {
-    if (shift.x === 0 && shift.y === 0) return
+  private setAlignState(node: S.Node, sceneShift: IXY) {
+    if (sceneShift.x === 0 && sceneShift.y === 0) return
 
-    const mrect = this.docHelper.getMRect(node)
-    const newMRect = MRect.of(mrect).shift(shift)
-    this.yDoc.set<S.Node>([GRAPHS, node.id, 'matrix'], newMRect.matrix)
+    const localShift = this.docHelper
+      .getAncestorMatrix(node)
+      .applyShift(sceneShift, true)
+    this.docMutator.setMatrix(node, Matrix.of(node.matrix).shift(localShift).plain())
     this.aligned = true
   }
 
