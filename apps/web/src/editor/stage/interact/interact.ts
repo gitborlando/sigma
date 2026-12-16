@@ -3,9 +3,12 @@ import { listen } from '@gitborlando/utils/browser'
 import { Service, inject } from '@gitborlando/di-service'
 import { StageCreate } from 'src/editor/stage/interact/create'
 import { StageMove } from 'src/editor/stage/interact/move'
+import { StagePen } from 'src/editor/stage/interact/pen'
 import { StageSelect } from 'src/editor/stage/interact/select'
+import { Select } from 'src/editor/select'
+import { StageEvent } from 'src/editor/stage/event'
 
-export type IStageInteraction = 'select' | 'move' | 'create'
+export type IStageInteraction = 'select' | 'move' | 'create' | 'pen'
 
 export class StageInteract extends Service {
   @observable interaction: IStageInteraction = 'select'
@@ -17,20 +20,21 @@ export class StageInteract extends Service {
     private readonly stageSelect = inject(StageSelect),
     private readonly stageMove = inject(StageMove),
     private readonly stageCreate = inject(StageCreate),
+    private readonly stagePen = inject(StagePen),
+    private readonly stageEvent = inject(StageEvent),
+    private readonly select = inject(Select),
   ) {
     super()
     autoBind(makeObservable(this))
     this.effect(this.onFinishCreate())
+    this.effect(
+      this.stagePen.finishDrawing$.hook(() => (this.interaction = 'select')),
+    )
   }
 
   onInteract() {
-    const dispose = autorun(() => {
-      this.offInteract?.()
-      this.offInteract = match(this.interaction, {
-        select: () => this.stageSelect.startInteract(),
-        move: () => this.stageMove.startInteract(),
-        create: () => this.stageCreate.startInteract(),
-      })
+    const dispose = reaction(() => this.interaction, this.switchTool, {
+      fireImmediately: true,
     })
     this.effect(
       dispose,
@@ -42,6 +46,32 @@ export class StageInteract extends Service {
       listen('blur', this.releaseSpace),
       reaction(() => this.stageMove.isMoving, this.restoreInteraction),
     )
+  }
+
+  private switchTool(interaction: IStageInteraction) {
+    this.offInteract?.()
+    if (
+      interaction !== 'pen' &&
+      !(interaction === 'move' && this.previousInteraction)
+    ) {
+      this.previousInteraction = undefined
+      this.stagePen.leaveTool()
+    }
+
+    this.offInteract = match(interaction, {
+      select: () => this.stageSelect.startInteract(),
+      move: () => this.stageMove.startInteract(),
+      create: () => this.stageCreate.startInteract(),
+      pen: () => this.stagePen.startDrawing(this.findDrawParent),
+    })
+  }
+
+  private findDrawParent(event: MouseEvent) {
+    const frame = this.stageEvent
+      .hitsAt(XY.client(event))
+      .map((elem) => elem.node)
+      .find((node) => node?.variant === 'frame')
+    return frame ?? this.select.getSelectedPage()
   }
 
   private onSpaceDown(event: KeyboardEvent) {

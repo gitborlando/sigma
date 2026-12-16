@@ -74,7 +74,8 @@ namespace S {
 
   type Line = NodeLike & VectorLike & { variant: 'line' }
 
-  type Path = NodeLike & VectorLike & { variant: 'path' }
+  type Path = NodeLike &
+    VectorLike & { variant: 'path'; fillRule?: 'nonzero' | 'evenodd' }
 
   type Text = NodeLike & {
     variant: 'text'

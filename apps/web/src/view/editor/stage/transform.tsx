@@ -27,6 +27,7 @@ export const StageTransformComp = observer(() => {
   const {
     stageEvent,
     stageInteract,
+    stagePen,
     stageTextEditor,
     stageTransformer,
     stageViewport,
@@ -40,7 +41,13 @@ export const StageTransformComp = observer(() => {
     stageTransformer.setup(selectNodes.filter(Boolean))
   }, [stageTransformer, selectNodes])
 
-  if (!selectNodes.length || isMoving || stageTextEditor.editingNodeId) return null
+  if (
+    !selectNodes.length ||
+    isMoving ||
+    stageTextEditor.editingNodeId ||
+    stagePen.editingNodeId
+  )
+    return null
 
   const screenMatrix = Matrix.of(sceneMatrix).append(mrect.matrix)
   const vertices = mrect.vertices.map((vertex) => sceneMatrix.applyXY(vertex))

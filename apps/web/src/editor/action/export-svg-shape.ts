@@ -1,27 +1,8 @@
-import { loopFor } from '@gitborlando/utils'
 import { clamp, escape } from 'es-toolkit'
+import { vectorPathToSvgD } from 'src/editor/geometry/path'
 
 export function svgAttribute(value: string | number) {
   return `"${escape(String(value))}"`
-}
-
-function vectorPath(points: S.Point[]) {
-  const commands: string[] = []
-  const xy = (point: IXY) => `${point.x} ${point.y}`
-  loopFor(points, (point, next, _, index) => {
-    if (point.isStart || index === 0) commands.push(`M${xy(point)}`)
-    if (point.isEnd) {
-      commands.push('Z')
-      return
-    }
-    if (point.out && next.in)
-      commands.push(`C${xy(point.out)} ${xy(next.in)} ${xy(next)}`)
-    else if (point.out || next.in)
-      commands.push(`Q${xy(point.out ?? next.in!)} ${xy(next)}`)
-    else if (!next.isStart && index < points.length - 1)
-      commands.push(`L${xy(next)}`)
-  })
-  return commands.join(' ')
 }
 
 function ellipseArc(node: S.Ellipse) {
@@ -64,7 +45,7 @@ export function svgShape(node: S.Node, attributes: string) {
       return `<path d="${ellipseArc(node)}" ${attributes}/>`
     case 'line':
     case 'path':
-      return `<path d="${vectorPath(node.points)}" ${attributes}/>`
+      return `<path d="${vectorPathToSvgD(node.points)}" ${attributes}/>`
     default:
       return ''
   }

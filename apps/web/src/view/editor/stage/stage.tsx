@@ -4,6 +4,7 @@ import { isImageFile } from 'src/editor/action/image-import'
 import { StageCursorsComp } from 'src/view/editor/stage/cursor'
 import { FPSComp } from 'src/view/editor/stage/fps'
 import { StageFrameLabelComp } from 'src/view/editor/stage/frame-label'
+import { StagePenOverlay } from 'src/view/editor/stage/pen-overlay'
 import { StageTransformComp } from 'src/view/editor/stage/transform'
 import { StageTextEditorComp } from 'src/view/editor/stage/text-editor'
 import { useContextMenu } from 'src/view/features/context-menu'
@@ -77,6 +78,7 @@ const SurfaceComp: FC<{}> = observer(({}) => {
         <StageTransformComp />
         <StageCursorsComp />
         <StageTextEditorComp />
+        <StagePenOverlay />
       </div>
     </G>
   )

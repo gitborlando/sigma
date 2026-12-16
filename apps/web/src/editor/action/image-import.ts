@@ -3,6 +3,8 @@ import { listen } from '@gitborlando/utils/browser'
 import { AuthAPI, StorageAPI } from '@sigma/api'
 import { nanoid } from 'nanoid'
 import { NodeAction } from 'src/editor/action/node'
+import { extractSvgMarkup } from 'src/editor/action/svg-document'
+import { SvgImport, type ImportedGraphic } from 'src/editor/action/svg-import'
 import { Undo } from 'src/editor/action/undo'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocHelper } from 'src/editor/doc/helper'
@@ -14,7 +16,11 @@ import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { Uploader } from 'src/global/resource/uploader'
 
-export const isImageFile = (file: { type: string }) => file.type.startsWith('image/')
+export const isSvgFile = (file: { type: string; name?: string }) =>
+  file.type === 'image/svg+xml' || !!file.name?.toLowerCase().endsWith('.svg')
+
+export const isImageFile = (file: { type: string; name?: string }) =>
+  file.type.startsWith('image/') || isSvgFile(file)
 
 export class ImageImport extends Service {
   private localOnly = true
@@ -25,6 +31,7 @@ export class ImageImport extends Service {
     private readonly storageAPI = inject(StorageAPI),
     private readonly uploader = inject(Uploader),
     private readonly nodeAction = inject(NodeAction),
+    private readonly svgImport = inject(SvgImport),
     private readonly undo = inject(Undo),
     private readonly docCreator = inject(DocCreator),
     private readonly docHelper = inject(DocHelper),
@@ -57,6 +64,29 @@ export class ImageImport extends Service {
       return
 
     const clipboard = event.clipboardData
+    const imageFiles = this.clipboardFiles(clipboard)
+    const svgFiles = imageFiles.filter(isSvgFile)
+    if (imageFiles.length) {
+      event.preventDefault()
+      void this.importFiles(svgFiles.length ? svgFiles : imageFiles)
+      return
+    }
+
+    const markup =
+      extractSvgMarkup(clipboard?.getData('image/svg+xml') ?? '') ??
+      extractSvgMarkup(clipboard?.getData('text/plain') ?? '')
+    if (markup) {
+      event.preventDefault()
+      const svg = this.svgImport.prepare(markup, 'SVG')
+      if (svg && this.select.selectPageId)
+        this.insertGraphics([svg], '', this.viewportCenter())
+    } else if (this.nodeAction.copiedIds.length) {
+      event.preventDefault()
+      this.nodeAction.pasteNodes()
+    }
+  }
+
+  private clipboardFiles(clipboard: DataTransfer | null) {
     const imageFiles = Array.from(clipboard?.files ?? []).filter(isImageFile)
     if (!imageFiles.length) {
       for (const entry of Array.from(clipboard?.items ?? [])) {
@@ -65,10 +95,13 @@ export class ImageImport extends Service {
       }
     }
 
-    if (!imageFiles.length && !this.nodeAction.copiedIds.length) return
-    event.preventDefault()
-    if (imageFiles.length) void this.importFiles(imageFiles)
-    else this.nodeAction.pasteNodes()
+    return imageFiles
+  }
+
+  private viewportCenter() {
+    return this.stageViewport.sceneMatrix.invertXY(
+      XY.center(this.stageViewport.bound),
+    )
   }
 
   async importFiles(files: File[], dropClientXY?: IXY) {
@@ -78,7 +111,7 @@ export class ImageImport extends Service {
 
     const center = dropClientXY
       ? this.stageViewport.toSceneXY(dropClientXY)
-      : this.stageViewport.sceneMatrix.invertXY(XY.center(this.stageViewport.bound))
+      : this.viewportCenter()
     const hitFrame =
       dropClientXY &&
       this.stageEvent
@@ -87,19 +120,21 @@ export class ImageImport extends Service {
     const frameId = hitFrame ? hitFrame.id : ''
 
     const canUpload =
-      !this.localOnly && !!(await this.authAPI.getUser().catch(() => null))
+      !this.localOnly &&
+      images.some((file) => !isSvgFile(file)) &&
+      !!(await this.authAPI.getUser().catch(() => null))
     const prepared = await Promise.allSettled(
-      images.map((file) => this.prepareImage(file, canUpload)),
+      images.map((file) => this.prepareGraphic(file, canUpload)),
     )
     if (this.disposed || this.select.selectPageId !== pageId) return
 
     const nodes = prepared.flatMap((image) =>
-      image.status === 'fulfilled' ? [image.value] : [],
+      image.status === 'fulfilled' && image.value ? [image.value] : [],
     )
-    if (nodes.length) this.insertImages(nodes, frameId, center)
+    if (nodes.length) this.insertGraphics(nodes, frameId, center)
   }
 
-  private insertImages(nodes: S.Rect[], frameId: ID, center: IXY) {
+  private insertGraphics(graphics: ImportedGraphic[], frameId: ID, center: IXY) {
     const frame = this.yDoc.doc.graphs[frameId]
     const dropFrame =
       frame?.type === 'node' && frame.variant === 'frame' ? frame : undefined
@@ -108,7 +143,7 @@ export class ImageImport extends Service {
       dropFrame && this.docHelper.getWorldRenderMatrix(dropFrame).invert()
 
     this.yDoc.transact(() => {
-      nodes.forEach((node, index) => {
+      graphics.forEach(({ root: node, children }, index) => {
         const offset = index * 24
         const matrix = Matrix.identity().translate(
           center.x + offset - node.width / 2,
@@ -117,14 +152,26 @@ export class ImageImport extends Service {
         if (inverse) matrix.prepend(inverse)
         node.matrix = matrix.plain()
         node.parentId = parent.id
-        this.docMutator.addNodes([node])
+        this.docMutator.addNodes([node, ...children])
         this.docMutator.insertChildAt(parent, node)
       })
     })
     this.select.replaceSelection(
-      Object.fromEntries(nodes.map((node) => [node.id, true])),
+      Object.fromEntries(graphics.map(({ root }) => [root.id, true])),
     )
-    this.undo.track('all', t('insert image'))
+    this.undo.track(
+      'all',
+      graphics.some((graphic) => graphic.svg) ? t('insert svg') : t('insert image'),
+    )
+  }
+
+  private async prepareGraphic(
+    file: File,
+    canUpload: boolean,
+  ): Promise<ImportedGraphic | undefined> {
+    if (isSvgFile(file))
+      return this.svgImport.prepare(await file.text(), file.name || 'SVG')
+    return { root: await this.prepareImage(file, canUpload), children: [] }
   }
 
   private async prepareImage(file: File, canUpload: boolean) {
@@ -168,8 +215,7 @@ export class ImageImport extends Service {
       }
     }
 
-    if (file.size <= 512 * 1024 && file.type !== 'image/svg+xml')
-      return this.uploader.readAs(file, 'DataURL')
+    if (file.size <= 512 * 1024) return this.uploader.readAs(file, 'DataURL')
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height

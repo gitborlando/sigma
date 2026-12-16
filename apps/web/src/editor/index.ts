@@ -8,6 +8,7 @@ import { ImageImport } from 'src/editor/action/image-import'
 import { NodeAction } from 'src/editor/action/node'
 import { PageAction } from 'src/editor/action/page'
 import { SelectAction } from 'src/editor/action/select'
+import { SvgImport } from 'src/editor/action/svg-import'
 import { Undo } from 'src/editor/action/undo'
 import { ViewportAction } from 'src/editor/action/viewport'
 import { DocFinder } from 'src/editor/doc/finder'
@@ -28,6 +29,7 @@ import { StageGuides } from 'src/editor/stage/guide-state'
 import { StageCreate } from 'src/editor/stage/interact/create'
 import { StageInteract } from 'src/editor/stage/interact/interact'
 import { StageMove } from 'src/editor/stage/interact/move'
+import { StagePen } from 'src/editor/stage/interact/pen'
 import { StageSelect } from 'src/editor/stage/interact/select'
 import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageTransformer } from 'src/editor/stage/transformer'
@@ -52,6 +54,7 @@ const editorServices = {
   command: Command,
   docExporter: DocExporter,
   imageImport: ImageImport,
+  svgImport: SvgImport,
   nodeAction: NodeAction,
   pageAction: PageAction,
   selectAction: SelectAction,
@@ -74,6 +77,7 @@ const editorServices = {
   stageCreate: StageCreate,
   stageInteract: StageInteract,
   stageMove: StageMove,
+  stagePen: StagePen,
   stageSelect: StageSelect,
   stageTextEditor: StageTextEditor,
   stageEvent: StageEvent,

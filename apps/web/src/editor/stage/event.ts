@@ -10,15 +10,9 @@ import { Elem } from 'src/editor/render/elem/elem'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
 import { RenderTree } from 'src/editor/render/tree'
+import { isStageOverlayEvent } from 'src/editor/stage/overlay-event'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
-
-export const isStageOverlayEvent = (event: Event) =>
-  event
-    .composedPath()
-    .some(
-      (node) => node instanceof Element && node.hasAttribute('data-stage-overlay'),
-    )
 
 export class StageEvent extends Service {
   @observable hoverId?: string

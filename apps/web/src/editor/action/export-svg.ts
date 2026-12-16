@@ -2,6 +2,7 @@ import type { IRect } from '@gitborlando/geo'
 import { escape } from 'es-toolkit'
 import { svgAttribute as attr, svgShape } from 'src/editor/action/export-svg-shape'
 import { Matrix } from 'src/editor/geometry'
+import { vectorFillRule } from 'src/editor/geometry/path'
 import type { Elem } from 'src/editor/render/elem/elem'
 import type { TextBreaker } from 'src/editor/render/text-break/text-breaker'
 
@@ -35,9 +36,11 @@ export function exportSvg({
       node.variant === 'text'
         ? textShape(node, textBreaker)
         : (attrs: string) => svgShape(node, attrs)
+    const fillRule = vectorFillRule(node)
     const clip = () =>
       addDef(
-        (id) => `<clipPath id="${id}">${shape('clip-rule="evenodd"')}</clipPath>`,
+        (id) =>
+          `<clipPath id="${id}">${shape(`clip-rule="${fillRule}"`)}</clipPath>`,
       )
     const fillLayers = node.fills
       .filter((fill) => fill.visible)
@@ -47,7 +50,7 @@ export function exportSvg({
           return `<image href=${attr(imageUrl(fill))} width="${width}" height="${height}" preserveAspectRatio="xMinYMin slice" clip-path=${attr(clip())} opacity=${attr(fill.alpha)}/>`
         }
         return shape(
-          `fill=${attr(svgPaint(fill, node, addDef))} fill-opacity=${attr(fill.alpha)} fill-rule="evenodd"`,
+          `fill=${attr(svgPaint(fill, node, addDef))} fill-opacity=${attr(fill.alpha)} fill-rule="${fillRule}"`,
         )
       })
     const strokes = strokeLayers(node, shape, addDef)

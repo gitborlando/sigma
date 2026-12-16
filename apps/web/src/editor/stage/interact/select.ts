@@ -13,7 +13,9 @@ import { RenderSurface } from 'src/editor/render/surface'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select, type Selection } from 'src/editor/select'
 import { createStageDragger } from 'src/editor/stage/dragger'
-import { isStageOverlayEvent, StageEvent } from 'src/editor/stage/event'
+import { StageEvent } from 'src/editor/stage/event'
+import { StagePen } from 'src/editor/stage/interact/pen'
+import { isStageOverlayEvent } from 'src/editor/stage/overlay-event'
 import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageTransformer } from 'src/editor/stage/transformer'
 import { StageViewport } from 'src/editor/stage/viewport'
@@ -43,6 +45,7 @@ export class StageSelect extends Service {
     private readonly yDoc = inject(YDoc),
     private readonly stageViewport = inject(StageViewport),
     private readonly stageTextEditor = inject(StageTextEditor),
+    private readonly stagePen = inject(StagePen),
   ) {
     super()
     autoBind(makeObservable(this))
@@ -60,9 +63,14 @@ export class StageSelect extends Service {
   private onDoubleClick(e: MouseEvent) {
     if (isStageOverlayEvent(e)) return
 
-    const textElem = this.stageEvent.hitsAt(XY.client(e))[0]
-    if (textElem?.node.variant === 'text') {
-      this.onEditText(textElem.node)
+    const hitNode = this.stageEvent.hitsAt(XY.client(e))[0]?.node
+    if (hitNode?.variant === 'path') {
+      this.selectAction.onStageSelect(hitNode.id)
+      this.stagePen.startEdit(hitNode.id)
+      return
+    }
+    if (hitNode?.variant === 'text') {
+      this.onEditText(hitNode)
       return
     }
     if (!this.hoverId) return
@@ -78,6 +86,11 @@ export class StageSelect extends Service {
   }
 
   private onMouseDown(e: ElemMouseEvent) {
+    if (this.stagePen.editingNodeId) {
+      if (isLeftMouse(e.hostEvent)) this.stagePen.commitEdit()
+      return
+    }
+
     this.lastSelection = clone(this.select.selection)
 
     const leftMouse = isLeftMouse(e.hostEvent)

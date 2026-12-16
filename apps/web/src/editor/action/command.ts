@@ -14,6 +14,7 @@ import { Session } from 'src/editor/session'
 import { Setting } from 'src/editor/setting'
 import { StageInteract } from 'src/editor/stage/interact/interact'
 import { StageCreate } from 'src/editor/stage/interact/create'
+import { StagePen } from 'src/editor/stage/interact/pen'
 import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { toHotkeyBinding } from 'src/shared/shortcut'
@@ -46,6 +47,7 @@ export class Command extends Service {
     private readonly stageInteract = inject(StageInteract),
     private readonly nodeAction = inject(NodeAction),
     private readonly stageCreate = inject(StageCreate),
+    private readonly stagePen = inject(StagePen),
     private readonly stageTextEditor = inject(StageTextEditor),
     private readonly viewportAction = inject(ViewportAction),
     private readonly stageViewport = inject(StageViewport),
@@ -81,6 +83,22 @@ export class Command extends Service {
 
     event.preventDefault()
     if (!event.repeat) this.togglePalette()
+  }
+
+  private onPenKey(event: KeyboardEvent) {
+    const focused = document.activeElement
+    if (
+      this.paletteOpen ||
+      this.stageTextEditor.editingNodeId ||
+      (focused instanceof HTMLElement &&
+        (focused.isContentEditable ||
+          ['INPUT', 'TEXTAREA', 'SELECT'].includes(focused.tagName)))
+    )
+      return
+
+    if (!this.stagePen.onKeyDown(event)) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
   }
 
   get copyPasteGroup() {
@@ -151,7 +169,7 @@ export class Command extends Service {
       {
         name: t('delete'),
         shortcut: 'del',
-        when: () => !!this.select.selectIds.length,
+        when: () => !this.stagePen.isActive && !!this.select.selectIds.length,
         callback: () => {
           this.nodeAction.deleteSelectedNodes()
         },
@@ -249,6 +267,12 @@ export class Command extends Service {
           this.stageInteract.interaction = 'create'
         },
       })),
+      {
+        name: t('pen'),
+        shortcut: 'p',
+        keywords: '钢笔 路径 pen path',
+        callback: () => (this.stageInteract.interaction = 'pen'),
+      },
     ]
   }
 
@@ -379,6 +403,7 @@ export class Command extends Service {
       bindings.push(binding)
       hotkeys(binding, (event) => {
         if (this.paletteOpen || this.stageTextEditor.editingNodeId) return
+        if (this.stagePen.isActive && !shortcut.includes('+')) return
         if (when && !when()) return
 
         event.preventDefault()
@@ -389,6 +414,7 @@ export class Command extends Service {
 
     return Disposer.combine(
       ...bindings.map((binding) => () => hotkeys.unbind(binding)),
+      listen('keydown', { capture: true }, this.onPenKey),
       listen('keydown', (event) => {
         if (
           event.key === 'Alt' &&

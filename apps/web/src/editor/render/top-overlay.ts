@@ -9,6 +9,7 @@ import { Select } from 'src/editor/select'
 import { StageEvent } from 'src/editor/stage/event'
 import { StageGuides } from 'src/editor/stage/guide-state'
 import { StageSelect } from 'src/editor/stage/interact/select'
+import { StagePen } from 'src/editor/stage/interact/pen'
 import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageTransformer } from 'src/editor/stage/transformer'
 import { StageViewport } from 'src/editor/stage/viewport'
@@ -46,6 +47,7 @@ export class TopOverlay extends Service {
     private readonly yAware = inject(YAware),
     private readonly yDoc = inject(YDoc),
     private readonly stageTextEditor = inject(StageTextEditor),
+    private readonly stagePen = inject(StagePen),
   ) {
     super()
   }
@@ -64,6 +66,7 @@ export class TopOverlay extends Service {
 
   private getOverlayState = () => ({
     pageId: this.select.selectPageId,
+    editingPathId: this.stagePen.editingNodeId,
     selection: this.select.selectIds,
     hoverId: this.stageEvent.hoverId,
     hintId: this.stageEvent.hintId,
@@ -135,7 +138,11 @@ export class TopOverlay extends Service {
   private drawOutlines(ctx: CanvasRenderingContext2D) {
     const { zoom, sceneAABB } = this.stageViewport
     for (const [id, { color, width }] of this.getOutlines()) {
-      if (id === this.stageTextEditor.editingNodeId) continue
+      if (
+        id === this.stageTextEditor.editingNodeId ||
+        id === this.stagePen.editingNodeId
+      )
+        continue
 
       const elem = this.renderTree.elements.get(id)
       if (!elem?.getVisible(sceneAABB)) continue

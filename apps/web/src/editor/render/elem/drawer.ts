@@ -1,6 +1,7 @@
 import { Service, inject } from '@gitborlando/di-service'
 import { AABB } from '@gitborlando/geo'
-import { getSet, iife, loopFor, match } from '@gitborlando/utils'
+import { getSet, iife, match } from '@gitborlando/utils'
+import { traceVectorPath, vectorFillRule } from 'src/editor/geometry/path'
 import { StorageAPI } from '@sigma/api'
 import { clamp } from 'es-toolkit'
 import { Matrix } from 'src/editor/geometry'
@@ -207,30 +208,7 @@ export class ElemDrawer extends Service {
   }
 
   private drawPath(points: S.Point[]) {
-    loopFor(points, (cur, next, last, i) => {
-      if (cur.isEnd) {
-        return this.path2d.closePath()
-      }
-      if (cur.isStart) {
-        this.path2d.moveTo(cur.x, cur.y)
-      }
-      if (cur.out && next.in) {
-        this.path2d.bezierCurveTo(
-          cur.out.x,
-          cur.out.y,
-          next.in.x,
-          next.in.y,
-          next.x,
-          next.y,
-        )
-      } else if (cur.out) {
-        this.path2d.quadraticCurveTo(cur.out.x, cur.out.y, next.x, next.y)
-      } else if (next.in) {
-        this.path2d.quadraticCurveTo(next.in.x, next.in.y, cur.x, cur.y)
-      } else if (!next.isStart) {
-        this.path2d.lineTo(next.x, next.y)
-      }
-    })
+    traceVectorPath(this.path2d, points)
   }
 
   private splitTextsCache = new Map<string, ISplitText[]>()
@@ -276,7 +254,7 @@ export class ElemDrawer extends Service {
       if (this.node.variant === 'text') {
         this.fillOrStrokeText('fillText')
       } else {
-        this.ctx.fill(this.path2d, 'evenodd')
+        this.ctx.fill(this.path2d, vectorFillRule(this.node))
       }
     }
 
@@ -349,7 +327,7 @@ export class ElemDrawer extends Service {
 
       this.ctx.lineWidth = stroke.width * 2
       if (stroke.align === 'inner') {
-        this.ctx.clip(this.path2d, 'evenodd')
+        this.ctx.clip(this.path2d, vectorFillRule(this.node))
       } else {
         const { width, height } = this.node
         const padding =
@@ -505,7 +483,7 @@ export class ElemDrawer extends Service {
         ctx.fillText(text, start, i * node.style.lineHeight),
       )
     } else if (this.isClosedPath()) {
-      ctx.fill(this.path2d, 'evenodd')
+      ctx.fill(this.path2d, vectorFillRule(this.node))
     } else if (stroke.width > 0) {
       ctx.lineCap = stroke.cap
       ctx.lineJoin = stroke.join
@@ -586,9 +564,9 @@ export class ElemDrawer extends Service {
     const hasStroke =
       stroke.visible && stroke.width > 0 && stroke.fills.some((fill) => fill.visible)
 
+    const fillRule = vectorFillRule(node)
     this.elem.hitTest = ({ x, y }) => {
-      const inside =
-        variant !== 'line' && hitCtx.isPointInPath(path, x, y, 'evenodd')
+      const inside = variant !== 'line' && hitCtx.isPointInPath(path, x, y, fillRule)
       if (inside) return true
       if (!hasStroke || (alignedStroke && stroke.align === 'inner')) return false
 

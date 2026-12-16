@@ -1,8 +1,18 @@
 import { match } from '@gitborlando/utils'
-import { ArrowUp, Check, Cloud, Menu as MenuIcon, Redo, Undo, X } from 'lucide-react'
+import {
+  ArrowUp,
+  Check,
+  Cloud,
+  Menu as MenuIcon,
+  PenTool,
+  Redo,
+  Undo,
+  X,
+} from 'lucide-react'
 import { IStageCreateType } from 'src/editor/stage/interact/create'
 import { Btn } from 'src/view/component/primitive/btn'
 import { EditableText } from 'src/view/component/control/editable-text'
+import { Tooltip } from 'src/view/component/control/tooltip'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { Menu } from 'src/view/component/control/menu'
 import { Icon } from 'src/view/component/primitive/svg-icon'
@@ -46,6 +56,7 @@ export const EditorHeaderComp: FC<{}> = observer(({}) => {
           {stageCreate.createTypes.map((type) => (
             <CreateShapeIcon key={type} type={type} />
           ))}
+          <PenToolButton />
         </G>
       </G>
       <G center horizontal gap='var(--space-md)' jc='flex-end'>
@@ -144,6 +155,23 @@ const CreateShapeIcon: FC<{ type: IStageCreateType }> = observer(({ type }) => {
         stageCreate.createType = type
       })}
     />
+  )
+})
+
+const PenToolButton = observer(() => {
+  const { stageInteract } = useEditorServices()
+  const label = t('pen')
+
+  return (
+    <Tooltip content={label} shortcut={['P']}>
+      <Btn
+        size='md'
+        aria-label={label}
+        active={stageInteract.interaction === 'pen'}
+        icon={<Lucide icon={PenTool} />}
+        onClick={action(() => (stageInteract.interaction = 'pen'))}
+      />
+    </Tooltip>
   )
 })
 
