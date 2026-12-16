@@ -1,13 +1,12 @@
 import hotkeys from 'hotkeys-js'
 import { Undo } from 'src/editor/action/undo'
 import { Select, type Selection } from 'src/editor/select'
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 
-@reflection
 export class SelectAction extends Service {
   constructor(
-    private readonly select: Select,
-    private readonly undo: Undo,
+    private readonly select = inject(Select),
+    private readonly undo = inject(Undo),
   ) {
     super()
     autoBind(this)

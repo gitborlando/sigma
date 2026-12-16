@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { YPlain } from '@gitborlando/y-plain'
 import { FileAPI } from '@sigma/api'
 import { DocCreator } from 'src/editor/doc/creator'
@@ -7,12 +7,11 @@ import { ThumbnailStore } from 'src/global/resource/thumbnail-store'
 import { Try } from 'src/shared/export'
 import { IndexeddbPersistence } from 'y-indexeddb'
 
-@reflection
 export class FileAction extends Service {
   constructor(
-    private readonly docCreator: DocCreator,
-    private readonly fileAPI: FileAPI,
-    private readonly thumbnailStore: ThumbnailStore,
+    private readonly docCreator = inject(DocCreator),
+    private readonly fileAPI = inject(FileAPI),
+    private readonly thumbnailStore = inject(ThumbnailStore),
   ) {
     super()
     autoBind(this)

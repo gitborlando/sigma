@@ -8,7 +8,6 @@ import { COLOR, themeColor } from 'src/shared/color'
 import { mergeOverrideArray } from 'src/shared/export'
 import { t } from 'src/view/i18n/config'
 
-@reflection
 export class DocCreator extends Service {
   constructor() {
     super()

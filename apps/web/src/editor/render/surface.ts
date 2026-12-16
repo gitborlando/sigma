@@ -2,13 +2,12 @@ import { AABB } from '@gitborlando/geo'
 import { Matrix } from 'src/editor/geometry'
 import { IMatrix } from 'src/editor/geometry/matrix'
 import { StageViewport } from 'src/editor/stage/viewport'
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 
 const dpr = devicePixelRatio
 
 export type SurfaceCanvasType = 'mainCanvas' | 'topCanvas'
 
-@reflection
 export class RenderSurface extends Service {
   private container!: HTMLDivElement
 
@@ -18,7 +17,7 @@ export class RenderSurface extends Service {
   private topCanvas!: HTMLCanvasElement
   private topCtx!: CanvasRenderingContext2D
 
-  constructor(private readonly stageViewport: StageViewport) {
+  constructor(private readonly stageViewport = inject(StageViewport)) {
     super()
     autoBind(this)
   }

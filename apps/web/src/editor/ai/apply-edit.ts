@@ -1,28 +1,27 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { miniId } from '@gitborlando/utils'
-import { Undo } from '../action/undo'
-import { DocCreator } from '../doc/creator'
-import { DocMutator } from '../doc/mutator'
-import { MRect } from '../geometry'
-import { Select } from '../select'
-import { YDoc } from '../y-adapter/y-doc'
-import { normalizeAiEdit } from './normalize-edit'
-import { readAiPageMarker } from './read-page'
-import type { AiFill, AiTarget } from './schema'
+import { Undo } from 'src/editor/action/undo'
+import { DocCreator } from 'src/editor/doc/creator'
+import { DocMutator } from 'src/editor/doc/mutator'
+import { MRect } from 'src/editor/geometry'
+import { Select } from 'src/editor/select'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
+import { normalizeAiEdit } from 'src/editor/ai/normalize-edit'
+import { readAiPageMarker } from 'src/editor/ai/read-page'
+import type { AiFill, AiTarget } from 'src/editor/ai/schema'
 
 type Changes = Extract<
   import('./schema').AiEditResult['operations'][number],
   { op: 'update' }
 >['changes']
 
-@reflection
 export class AiEdit extends Service {
   constructor(
-    private readonly yDoc: YDoc,
-    private readonly creator: DocCreator,
-    private readonly mutator: DocMutator,
-    private readonly select: Select,
-    private readonly undo: Undo,
+    private readonly yDoc = inject(YDoc),
+    private readonly creator = inject(DocCreator),
+    private readonly mutator = inject(DocMutator),
+    private readonly select = inject(Select),
+    private readonly undo = inject(Undo),
   ) {
     super()
   }

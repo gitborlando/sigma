@@ -5,7 +5,7 @@ import { clamp } from 'es-toolkit'
 import { IMatrix, Matrix } from 'src/editor/geometry'
 import { RenderSurface } from 'src/editor/render/surface'
 import { Select } from 'src/editor/select'
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 
 const createInitBound = () => ({
   left: 240,
@@ -16,7 +16,6 @@ const createInitBound = () => ({
   height: window.innerHeight - 48 - 0,
 })
 
-@reflection
 export class StageViewport extends Service {
   @observable.ref sceneMatrix = Matrix.identity()
   @observable bound = createInitBound()
@@ -34,7 +33,7 @@ export class StageViewport extends Service {
   private wheeler = new Wheeler()
   private animationFrame?: number
 
-  constructor(private readonly select: Select) {
+  constructor(private readonly select = inject(Select)) {
     super()
     autoBind(makeObservable(this))
     this.effect(this.onBoundChange())

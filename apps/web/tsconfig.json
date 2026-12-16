@@ -5,7 +5,6 @@
     "allowJs": false,
     "allowImportingTsExtensions": true,
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
     "noEmit": true,
     "jsx": "react-jsx",
     "paths": { "src/*": ["./src/*"], "types/*": ["../../types/*"] }

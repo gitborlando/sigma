@@ -1,13 +1,12 @@
 import { match, NoopFunc } from '@gitborlando/utils'
 import { listen } from '@gitborlando/utils/browser'
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { StageCreate } from 'src/editor/stage/interact/create'
 import { StageMove } from 'src/editor/stage/interact/move'
 import { StageSelect } from 'src/editor/stage/interact/select'
 
 export type IStageInteraction = 'select' | 'move' | 'create'
 
-@reflection
 export class StageInteract extends Service {
   @observable interaction: IStageInteraction = 'select'
   private offInteract?: NoopFunc
@@ -15,9 +14,9 @@ export class StageInteract extends Service {
   private spacePressed = false
 
   constructor(
-    private readonly stageSelect: StageSelect,
-    private readonly stageMove: StageMove,
-    private readonly stageCreate: StageCreate,
+    private readonly stageSelect = inject(StageSelect),
+    private readonly stageMove = inject(StageMove),
+    private readonly stageCreate = inject(StageCreate),
   ) {
     super()
     autoBind(makeObservable(this))

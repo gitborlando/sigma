@@ -29,17 +29,17 @@ description: 从空目录初始化采用 Sigma 工程约定的 TypeScript 项目
 
 ### 核心可选项
 
-| 选项                    | 推荐默认值                                                         |
-| ----------------------- | ------------------------------------------------------------------ |
-| 状态管理与 DI           | 开启 MobX v6 + `first-di` 服务容器（默认单容器，按需扩展父子容器） |
-| API 契约/后端适配器解耦 | 关闭；需要多后端或隔离契约时开启                                   |
-| UI 组件深度             | 最小骨架；完整工具型 UI Kit 关闭                                   |
-| 工作台视觉规范 `ui.md`  | 关闭；专业工具工作台项目开启                                       |
-| 运行时主题色注入        | 关闭，使用静态 `tokens.css`                                        |
-| i18n                    | 关闭                                                               |
-| 嵌套静态资源索引插件    | 开启；用户明确不需要时可关闭                                       |
-| Vitest                  | 关闭                                                               |
-| VSCode snippets         | 按已选技术裁剪；默认仅通用 React/样式片段                          |
+| 选项                    | 推荐默认值                                                                |
+| ----------------------- | ------------------------------------------------------------------------- |
+| 状态管理与 DI           | 开启 MobX v6 + `@needle-di/core` 服务容器（默认单容器，按需扩展父子容器） |
+| API 契约/后端适配器解耦 | 关闭；需要多后端或隔离契约时开启                                          |
+| UI 组件深度             | 最小骨架；完整工具型 UI Kit 关闭                                          |
+| 工作台视觉规范 `ui.md`  | 关闭；专业工具工作台项目开启                                              |
+| 运行时主题色注入        | 关闭，使用静态 `tokens.css`                                               |
+| i18n                    | 关闭                                                                      |
+| 嵌套静态资源索引插件    | 开启；用户明确不需要时可关闭                                              |
+| Vitest                  | 关闭                                                                      |
+| VSCode snippets         | 按已选技术裁剪；默认仅通用 React/样式片段                                 |
 
 ### 特定领域/低频可选项
 
@@ -127,7 +127,7 @@ description: 从空目录初始化采用 Sigma 工程约定的 TypeScript 项目
 }
 ```
 
-仅 first-di 使用 `@reflection` 自动注入时，在应用 `compilerOptions` 加 `"experimentalDecorators": true` 与 `"emitDecoratorMetadata": true`。
+仅使用 MobX legacy 装饰器时，在应用 `compilerOptions` 加 `"experimentalDecorators": true`。
 
 ### 工具库铁律
 
@@ -254,7 +254,6 @@ export const autoImportConfig = autoImportPlugin({
 | 选项         | 追加项                                             |
 | ------------ | -------------------------------------------------- |
 | MobX         | `mobx`、`mobx-react-lite`                          |
-| first-di     | `first-di` 的 `reflection`                         |
 | i18n         | `react-i18next`、配置模块的 `t`                    |
 | geo          | `@gitborlando/geo` 的 `AABB`、`OBB`、`XY`、`Angle` |
 | Yjs          | `yjs` 的 `*` 映射为 `Y`                            |
@@ -281,7 +280,7 @@ export default defineConfig({
 })
 ```
 
-默认加入 `@gitborlando/vite-plugin-nested-assets` 并配置资源目录；用户明确关闭时移除。只有 first-di 的 `@reflection` 构造函数自动注入才在 React Babel 配置加入 `babel-plugin-transform-typescript-metadata`、`@babel/plugin-proposal-decorators`（`legacy: true`）、`@babel/plugin-proposal-class-properties`（`loose: true`）。
+默认加入 `@gitborlando/vite-plugin-nested-assets` 并配置资源目录；用户明确关闭时移除。仅使用 MobX legacy 装饰器时，在 React Babel 配置加入 `@babel/plugin-proposal-decorators`（`legacy: true`）和 `@babel/plugin-proposal-class-properties`（`loose: true`）。
 
 ### AI 协作规范：生成 `agents.md`
 
@@ -361,40 +360,24 @@ for (const item of items) {
 
 ### 状态管理与 DI（三档，可降级）
 
-1. **MobX v6 + `first-di` 服务容器（默认单容器，按需扩展父子容器）**：普通项目先用一个应用级容器。`Service` 管理服务生命周期/disposer；`ServiceContainer` 持有 services map 并暴露 `resolve(key)`；`Disposer` 注册、组合、执行清理；`useServiceState(ServiceClass)` 在组件挂载时创建 Service 实例，卸载时自动调用 `state.dispose()`；基于 `Proxy` 的服务访问 Hook 将属性读取转发为容器解析。仅项目明确存在多实例/独立作用域（如多文档编辑器、独立画布会话）时，才使用 `ScopedDI` 拆分父子容器及父容器委派；普通项目不要默认强造多层容器。
+1. **MobX v6 + `@needle-di/core` 服务容器（默认单容器，按需扩展父子容器）**：普通项目先用一个应用级容器。`Service` 通过 `effect` 注册清理，`ServiceContainer` 通过 `resolve(key)` 解析服务，React Hook 复用 `getServicesProxy(container)`。依赖通过 `inject(Token)` 显式声明。需要独立会话时，通过 `new ServiceContainer(services, { parent })` 创建子容器，并在会话卸载时销毁。
 2. **纯 MobX v6（可降级）**：安装 `mobx`、`mobx-react-lite`。状态类使用 `makeAutoObservable(this)` 或 `makeObservable(this, { ... })`，初始化 `configure({ enforceActions: 'never' })`，需要时启用 `autoBind`。
 3. **无/轻量 React State（可降级）**：使用组件 state/context 解决局部状态，不安装 MobX 或 DI。
 
-MobX v6 本身不依赖装饰器，使用上述 observable API 即可。仅当 `first-di` 使用 `@reflection` 构造函数自动注入时，才启用 `reflect-metadata`、`experimentalDecorators`/`emitDecoratorMetadata` 与 Babel 插件组。非自动注入用法无需这些配置。
+MobX v6 可直接使用 observable API；选择 legacy 装饰器时才启用 TypeScript 和 Babel 的装饰器配置。DI 不依赖装饰器。
 
 ```ts
-abstract class Service {
-  dispose(): void
-}
-class ServiceContainer {
-  resolve<K extends keyof Map>(key: K): Map[K]
-}
-class Disposer {
-  register(...cleanup: Array<() => void>): void
-  dispose(): void
-}
 const useServiceState = <T extends Service>(service: new () => T) => {
   const [state] = useState(() => new service())
   useEffect(() => () => state.dispose(), [])
   return state
 }
-const services = new Proxy({}, { get: (_, key) => container.resolve(key) })
-// 多实例/独立作用域时才按需引入 ScopedDI；parent 委派可选。
-class ScopedDI {
-  constructor(services: ServiceMap, parent?: ScopedDI)
-  resolve<T>(token: ServiceToken<T>): T
-  dispose(): void
-}
+const services = getServicesProxy(container)
 ```
 
 ### API 契约与后端适配器解耦层
 
-仅用户开启时采用：将 Zod schema、`abstract class *API` 契约和 `setupAPIImplements` 放在 `packages/api`，具体实现放在 `adapters/<provider>`。适配器保持后端无关，可对接 REST/HTTP、Supabase、Firebase、Mock 等，**不绑定 Supabase**；配套 `@tanstack/react-query`、`QUERY_KEY` 与 `invalidateQuery`，契约及适配器不依赖 UI。
+仅用户开启时采用：将 Zod schema、`abstract class *API` 契约和 `createAPIProviders` 放在 `packages/api`，具体实现放在 `adapters/<provider>`。适配器保持后端无关，可对接 REST/HTTP、Supabase、Firebase、Mock 等，**不绑定 Supabase**；配套 `@tanstack/react-query`、`QUERY_KEY` 与 `invalidateQuery`，契约及适配器不依赖 UI。
 
 ### UI 组件深度
 
@@ -428,17 +411,17 @@ class ScopedDI {
 
 1. 确认目标为空目录与用户对写入/命令执行的授权；默认允许写入、初始化 Git、安装依赖及运行 `pnpm install`、`pnpm typecheck`、`pnpm build`。按询问流程收集其余选择并复述，等待确认。
 2. 建 Monorepo 根目录结构与 `pnpm-workspace.yaml`（`apps/*`、`packages/*`、`adapters/*`）、`types/`、`package.json`、`.gitignore`、Prettier 与 Git hooks；初始化 Git，配置 `re-i`。依赖版本选兼容版本。
-3. 建 `tsconfig.base.json`、应用 tsconfig、`src/*`/`types/*` 路径别名；Vite alias 同步。默认启用 MobX + first-di；仅按 `@reflection` 自动注入情况决定装饰器 metadata 配置。
+3. 建 `tsconfig.base.json`、应用 tsconfig、`src/*`/`types/*` 路径别名；Vite alias 同步。默认启用 MobX + @needle-di/core；仅按 MobX legacy 装饰器用法决定装饰器配置。
 4. 建 React 入口、路由和最小页面；创建 `app.css`、`tokens.css`、`classes.ts`、`Grid/G`、`Btn` 与组件 README。
-5. 按依赖选择动态拼接 `auto-import.ts`：加入基础 React/Router/Emotion/classes/Grid/isDEV 项，以及默认 MobX、first-di、嵌套资源的导入；Yjs、i18n、几何按选择追加。组件目录始终显式 import。
-6. 动态拼接 `vite.config.ts`：始终使用 Vite + React，默认加入嵌套资源插件；Babel metadata/装饰器插件仅在 first-di `@reflection` 自动注入时加入。保证插件配置、依赖与 `tsconfig.json` 一致。
+5. 按依赖选择动态拼接 `auto-import.ts`：加入基础 React/Router/Emotion/classes/Grid/isDEV 项，以及默认 MobX、嵌套资源的导入；Yjs、i18n、几何按选择追加。组件目录始终显式 import。
+6. 动态拼接 `vite.config.ts`：始终使用 Vite + React，默认加入嵌套资源插件；仅在使用 MobX legacy 装饰器时加入相应 Babel 插件。保证插件配置、依赖与 `tsconfig.json` 一致。
 7. 生成 `agents.md` 并沿用上述协作约定；仅勾选视觉规范时创建 `ui.md` 并加引用。按已选项生成 VSCode 设置与 snippets。
 8. 按需建立 API、adapters、MobX/DI、测试、i18n、主题及领域目录和实现；核对未选能力没有残留依赖或配置。
 9. 执行 `pnpm install`，再运行 `pnpm typecheck`、`pnpm build`。修正本次引入的问题并复验；向用户报告实际运行命令和未运行项。
 
 ## 验收清单
 
-- [ ] 已确认目标目录和项目用途；默认 Monorepo、React Router v7、Git、MobX + first-di 与嵌套资源插件已启用，其余选项完成询问、复述并获确认。
+- [ ] 已确认目标目录和项目用途；默认 Monorepo、React Router v7、Git、MobX + @needle-di/core 与嵌套资源插件已启用，其余选项完成询问、复述并获确认。
 - [ ] pnpm、`re-i`、lockfile 规则、Prettier、`.prettierignore`、Git hook 齐备。
 - [ ] tsconfig 继承关系、别名与 Vite alias 一致；装饰器配置与 DI 档位匹配。
 - [ ] 工具库必装，自动导入只涵盖已选依赖；组件目录均显式 import。

@@ -1,11 +1,10 @@
-import { Service } from '@gitborlando/di-service'
-import { DocGuards } from './guards'
-import { YDoc } from '../y-adapter/y-doc'
+import { Service, inject } from '@gitborlando/di-service'
+import { DocGuards } from 'src/editor/doc/guards'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { debugId } from 'src/shared/dev'
 
-@reflection
 export class DocFinder extends Service {
-  constructor(private readonly yDoc: YDoc) {
+  constructor(private readonly yDoc = inject(YDoc)) {
     super()
   }
 

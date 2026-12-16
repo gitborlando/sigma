@@ -11,7 +11,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@gitborlando/toolkit": "workspace:*",
-    "first-di": "^3.4.16"
+    "@needle-di/core": "^1.2.1"
   }
 }

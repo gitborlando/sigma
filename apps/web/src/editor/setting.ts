@@ -17,7 +17,6 @@ const initSetting = () => ({
 
 export interface Setting extends ReturnType<typeof initSetting> {}
 
-@reflection
 export class Setting extends Service {
   @observable private settings = initSetting()
 

@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { listen } from '@gitborlando/utils/browser'
 import { DocExporter } from 'src/editor/action/exporter'
 import { ImageImport } from 'src/editor/action/image-import'
@@ -20,28 +20,27 @@ import { YAware } from 'src/editor/y-adapter/y-aware'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YSync } from 'src/editor/y-adapter/y-sync'
 
-@reflection
 export class Session extends Service {
   constructor(
-    private readonly yDoc: YDoc,
-    private readonly ySync: YSync,
-    private readonly yAware: YAware,
-    private readonly undo: Undo,
-    private readonly select: Select,
-    private readonly renderSurface: RenderSurface,
-    private readonly renderPipeline: RenderPipeline,
-    private readonly topOverlay: TopOverlay,
-    private readonly renderTree: RenderTree,
-    private readonly stageInteract: StageInteract,
-    private readonly stageEvent: StageEvent,
-    private readonly stageCursor: StageCursor,
-    private readonly stageGuides: StageGuides,
-    private readonly stageTransformer: StageTransformer,
-    private readonly stageMove: StageMove,
-    private readonly layerNodeTree: LayerNodeTree,
-    private readonly imageImport: ImageImport,
-    private readonly docExporter: DocExporter,
-    private readonly viewportAction: ViewportAction,
+    private readonly yDoc = inject(YDoc),
+    private readonly ySync = inject(YSync),
+    private readonly yAware = inject(YAware),
+    private readonly undo = inject(Undo),
+    private readonly select = inject(Select),
+    private readonly renderSurface = inject(RenderSurface),
+    private readonly renderPipeline = inject(RenderPipeline),
+    private readonly topOverlay = inject(TopOverlay),
+    private readonly renderTree = inject(RenderTree),
+    private readonly stageInteract = inject(StageInteract),
+    private readonly stageEvent = inject(StageEvent),
+    private readonly stageCursor = inject(StageCursor),
+    private readonly stageGuides = inject(StageGuides),
+    private readonly stageTransformer = inject(StageTransformer),
+    private readonly stageMove = inject(StageMove),
+    private readonly layerNodeTree = inject(LayerNodeTree),
+    private readonly imageImport = inject(ImageImport),
+    private readonly docExporter = inject(DocExporter),
+    private readonly viewportAction = inject(ViewportAction),
   ) {
     super()
     autoBind(this)

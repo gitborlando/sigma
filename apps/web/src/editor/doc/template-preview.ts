@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { getSet } from '@gitborlando/utils'
 import { exportSvg } from 'src/editor/action/export-svg'
 import { DocCreator } from 'src/editor/doc/creator'
@@ -42,13 +42,16 @@ export function renderDocPreviewSvg(doc: S.Doc) {
   })
 }
 
-@reflection
 export class TemplatePreview extends Service {
   private readonly previews = new Map<string, string>()
 
+  constructor(private readonly docCreator = inject(DocCreator)) {
+    super()
+  }
+
   get(template: (typeof designTemplates)[number]) {
     return getSet(this.previews, template.id, () => {
-      const svg = renderDocPreviewSvg(template.create(new DocCreator()))
+      const svg = renderDocPreviewSvg(template.create(this.docCreator))
       return `data:image/svg+xml,${encodeURIComponent(svg)}`
     })
   }

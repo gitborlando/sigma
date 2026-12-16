@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
 import { DocFinder } from 'src/editor/doc/finder'
 import { DocHelper } from 'src/editor/doc/helper'
@@ -9,7 +9,6 @@ import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { GRAPHS } from 'src/shared/constant'
 import { Elem } from 'src/editor/render/elem/elem'
 
-@reflection
 export class RenderTree extends Service {
   elements = new Map<string, Elem>()
   dirtyElems = new Set<Elem>()
@@ -22,10 +21,10 @@ export class RenderTree extends Service {
   }
 
   constructor(
-    private readonly docFinder: DocFinder,
-    private readonly docHelper: DocHelper,
-    private readonly select: Select,
-    private readonly yDoc: YDoc,
+    private readonly docFinder = inject(DocFinder),
+    private readonly docHelper = inject(DocHelper),
+    private readonly select = inject(Select),
+    private readonly yDoc = inject(YDoc),
   ) {
     super()
     autoBind(this)

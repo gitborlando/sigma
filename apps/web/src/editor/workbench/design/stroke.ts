@@ -1,26 +1,20 @@
-import { NodeAction } from 'src/editor/action/node'
+import { inject } from '@gitborlando/di-service'
 import { Undo } from 'src/editor/action/undo'
 import { DocCreator } from 'src/editor/doc/creator'
-import { Select } from 'src/editor/select'
 import { DesignEffect } from 'src/editor/workbench/design/effect'
-import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { COLOR } from 'src/shared/color'
 import { GRAPHS } from 'src/shared/constant'
 
-@reflection
 export class DesignStroke extends DesignEffect<'stroke'> {
   get stroke() {
     return this.value
   }
 
   constructor(
-    protected readonly undo: Undo,
-    protected readonly yDoc: YDoc,
-    protected readonly docCreator: DocCreator,
-    protected readonly nodeAction: NodeAction,
-    protected readonly select: Select,
+    protected readonly undo = inject(Undo),
+    protected readonly docCreator = inject(DocCreator),
   ) {
-    super('stroke', () => docCreator.stroke(), yDoc, nodeAction, select)
+    super('stroke', () => docCreator.stroke())
     autoBind(this)
   }
 

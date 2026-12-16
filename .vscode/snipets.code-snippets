@@ -54,7 +54,6 @@
       "import { Service } from '@gitborlando/di-service'",
       "import autoBind from 'auto-bind'",
       "",
-      "@reflection",
       "export class $1${TM_FILENAME_BASE/(^|-)([a-z])/${2:/upcase}/g} extends Service {",
       "  constructor() {",
       "     super()",

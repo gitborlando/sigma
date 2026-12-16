@@ -15,7 +15,6 @@ export const autoImportConfig = autoImportPlugin({
     {
       yjs: [['*', 'Y']],
       'auto-bind': [['default', 'autoBind']],
-      'first-di': ['reflection'],
       '@emotion/css': ['css', 'cx'],
       '@gitborlando/geo': ['AABB', 'OBB', 'XY', 'Angle'],
       'src/shared/common': ['isDEV'],

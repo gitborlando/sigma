@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { IRect } from '@gitborlando/geo'
 import { Signal } from '@gitborlando/signal'
 import type { DragData } from '@gitborlando/toolkit/browser'
@@ -27,7 +27,6 @@ export type IStageCreateType = (typeof createTypes)[number]
 
 const defaultCreateSize = 100
 
-@reflection
 export class StageCreate extends Service {
   createTypes = createTypes
   @observable createType: IStageCreateType = 'frame'
@@ -38,19 +37,19 @@ export class StageCreate extends Service {
   finishCreate$ = Signal.create<void>()
 
   constructor(
-    private readonly docFinder: DocFinder,
-    private readonly docHelper: DocHelper,
-    private readonly renderTree: RenderTree,
-    private readonly stageEvent: StageEvent,
-    private readonly stageCursor: StageCursor,
-    private readonly docMutator: DocMutator,
-    private readonly undo: Undo,
-    private readonly docCreator: DocCreator,
-    private readonly yDoc: YDoc,
-    private readonly select: Select,
-    private readonly stageViewport: StageViewport,
-    private readonly setting: Setting,
-    private readonly selectAction: SelectAction,
+    private readonly docFinder = inject(DocFinder),
+    private readonly docHelper = inject(DocHelper),
+    private readonly renderTree = inject(RenderTree),
+    private readonly stageEvent = inject(StageEvent),
+    private readonly stageCursor = inject(StageCursor),
+    private readonly docMutator = inject(DocMutator),
+    private readonly undo = inject(Undo),
+    private readonly docCreator = inject(DocCreator),
+    private readonly yDoc = inject(YDoc),
+    private readonly select = inject(Select),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly setting = inject(Setting),
+    private readonly selectAction = inject(SelectAction),
   ) {
     super()
     autoBind(makeObservable(this))

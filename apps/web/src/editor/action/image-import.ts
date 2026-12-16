@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { listen } from '@gitborlando/utils/browser'
 import { AuthAPI, StorageAPI } from '@sigma/api'
 import { nanoid } from 'nanoid'
@@ -16,24 +16,23 @@ import { Uploader } from 'src/global/resource/uploader'
 
 export const isImageFile = (file: { type: string }) => file.type.startsWith('image/')
 
-@reflection
 export class ImageImport extends Service {
   private localOnly = true
   private disposed = false
 
   constructor(
-    private readonly authAPI: AuthAPI,
-    private readonly storageAPI: StorageAPI,
-    private readonly uploader: Uploader,
-    private readonly nodeAction: NodeAction,
-    private readonly undo: Undo,
-    private readonly docCreator: DocCreator,
-    private readonly docHelper: DocHelper,
-    private readonly docMutator: DocMutator,
-    private readonly select: Select,
-    private readonly stageEvent: StageEvent,
-    private readonly stageViewport: StageViewport,
-    private readonly yDoc: YDoc,
+    private readonly authAPI = inject(AuthAPI),
+    private readonly storageAPI = inject(StorageAPI),
+    private readonly uploader = inject(Uploader),
+    private readonly nodeAction = inject(NodeAction),
+    private readonly undo = inject(Undo),
+    private readonly docCreator = inject(DocCreator),
+    private readonly docHelper = inject(DocHelper),
+    private readonly docMutator = inject(DocMutator),
+    private readonly select = inject(Select),
+    private readonly stageEvent = inject(StageEvent),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly yDoc = inject(YDoc),
   ) {
     super()
     autoBind(this)

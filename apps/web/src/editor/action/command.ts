@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { Disposer } from '@gitborlando/toolkit'
 import { listen } from '@gitborlando/utils/browser'
 import hotkeys from 'hotkeys-js'
@@ -33,25 +33,24 @@ type PaletteCommand = ICommand & {
 
 const createShortcuts = { frame: 'f', rect: 'r', ellipse: 'o', line: 'l', text: 't' }
 
-@reflection
 export class Command extends Service {
   @observable paletteOpen = false
 
   constructor(
-    private readonly docFinder: DocFinder,
-    private readonly pageAction: PageAction,
-    private readonly select: Select,
-    private readonly setting: Setting,
-    private readonly undo: Undo,
-    private readonly renderTree: RenderTree,
-    private readonly stageInteract: StageInteract,
-    private readonly nodeAction: NodeAction,
-    private readonly stageCreate: StageCreate,
-    private readonly stageTextEditor: StageTextEditor,
-    private readonly viewportAction: ViewportAction,
-    private readonly stageViewport: StageViewport,
-    private readonly docExporter: DocExporter,
-    private readonly session: Session,
+    private readonly docFinder = inject(DocFinder),
+    private readonly pageAction = inject(PageAction),
+    private readonly select = inject(Select),
+    private readonly setting = inject(Setting),
+    private readonly undo = inject(Undo),
+    private readonly renderTree = inject(RenderTree),
+    private readonly stageInteract = inject(StageInteract),
+    private readonly nodeAction = inject(NodeAction),
+    private readonly stageCreate = inject(StageCreate),
+    private readonly stageTextEditor = inject(StageTextEditor),
+    private readonly viewportAction = inject(ViewportAction),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly docExporter = inject(DocExporter),
+    private readonly session = inject(Session),
   ) {
     super()
     autoBind(makeObservable(this))

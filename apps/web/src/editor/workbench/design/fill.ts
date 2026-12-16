@@ -1,25 +1,19 @@
-import { NodeAction } from 'src/editor/action/node'
+import { inject } from '@gitborlando/di-service'
 import { DocCreator } from 'src/editor/doc/creator'
-import { Select } from 'src/editor/select'
 import { COLOR } from 'src/shared/color'
-import { Undo } from '../../action/undo'
-import { YDoc } from '../../y-adapter/y-doc'
-import { DesignEffect } from './effect'
+import { Undo } from 'src/editor/action/undo'
+import { DesignEffect } from 'src/editor/workbench/design/effect'
 
-@reflection
 export class DesignFill extends DesignEffect<'fills'> {
   get fills() {
     return this.value
   }
 
   constructor(
-    protected readonly yDoc: YDoc,
-    protected readonly nodeAction: NodeAction,
-    protected readonly select: Select,
-    private readonly docCreator: DocCreator,
-    private readonly undo: Undo,
+    private readonly docCreator = inject(DocCreator),
+    private readonly undo = inject(Undo),
   ) {
-    super('fills', () => [docCreator.fillColor()], yDoc, nodeAction, select)
+    super('fills', () => [docCreator.fillColor()])
     autoBind(this)
   }
 

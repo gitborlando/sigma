@@ -1,7 +1,6 @@
 import { iife } from '@gitborlando/utils'
 import { Navigate } from 'react-router'
 import { Editor } from 'src/editor'
-import { DocCreator } from 'src/editor/doc/creator'
 import type { EditorDemo } from 'src/editor/doc/demos'
 import { findDesignTemplate } from 'src/editor/doc/templates'
 import { CommandPalette } from 'src/view/editor/command-palette'
@@ -34,10 +33,10 @@ export const EditorComp: FC<{ demo?: EditorDemo }> = ({ demo }) => {
     iife(async () => {
       const session = editor.resolve('session')
       if (template) {
-        const doc = template.create(new DocCreator())
+        const doc = template.create(editor.resolve('docCreator'))
         await session.setupFile(`template:${template.id}`, doc, { localOnly: true })
       } else if (demo) {
-        const doc = demo.create(new DocCreator())
+        const doc = demo.create(editor.resolve('docCreator'))
         await session.setupFile(`demo:${demo.id}`, doc, { localOnly: true })
       } else if (fileId) {
         await session.setupFile(fileId)

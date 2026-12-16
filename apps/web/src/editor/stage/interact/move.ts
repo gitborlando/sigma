@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { isLeftMouse, listen } from '@gitborlando/utils/browser'
 import { runInAction } from 'mobx'
@@ -8,16 +8,15 @@ import { StageCursor } from 'src/editor/stage/cursor'
 import { StageEvent } from 'src/editor/stage/event'
 import { StageViewport } from 'src/editor/stage/viewport'
 
-@reflection
 export class StageMove extends Service {
   @observable isMoving = false
   private offDrag?: () => void
 
   constructor(
-    private readonly renderSurface: RenderSurface,
-    private readonly stageEvent: StageEvent,
-    private readonly stageCursor: StageCursor,
-    private readonly stageViewport: StageViewport,
+    private readonly renderSurface = inject(RenderSurface),
+    private readonly stageEvent = inject(StageEvent),
+    private readonly stageCursor = inject(StageCursor),
+    private readonly stageViewport = inject(StageViewport),
   ) {
     super()
     autoBind(makeObservable(this))

@@ -1,10 +1,9 @@
 import { DesignFill } from 'src/editor/workbench/design/fill'
 import { DesignStroke } from 'src/editor/workbench/design/stroke'
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 
 type DesignPickerTarget = 'fill' | 'stroke'
 
-@reflection
 export class DesignPicker extends Service {
   @observable pickerPos = XY.$()
   @observable fillIndex = -1
@@ -13,8 +12,8 @@ export class DesignPicker extends Service {
   @observable target: DesignPickerTarget = 'fill'
 
   constructor(
-    private readonly designFill: DesignFill,
-    private readonly designStroke: DesignStroke,
+    private readonly designFill = inject(DesignFill),
+    private readonly designStroke = inject(DesignStroke),
   ) {
     super()
     autoBind(makeObservable(this))

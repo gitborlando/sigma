@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { getSet, match } from '@gitborlando/utils'
 import { listen } from '@gitborlando/utils/browser'
 import { floor } from 'src/editor/geometry/base'
@@ -14,13 +14,12 @@ export type StageCursorType =
   | 'hand'
   | 'grab'
 
-@reflection
 export class StageCursor extends Service {
   private type: StageCursorType = 'select'
   private rotation = 0
   private locked = false
 
-  constructor(private readonly renderSurface: RenderSurface) {
+  constructor(private readonly renderSurface = inject(RenderSurface)) {
     super()
     autoBind(this)
     this.effect(listen('mouseup', () => (this.locked = false)))

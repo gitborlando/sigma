@@ -3,14 +3,13 @@ import { Matrix } from 'src/editor/geometry'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { StageViewport } from 'src/editor/stage/viewport'
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 
-@reflection
 export class ViewportAction extends Service {
   constructor(
-    private readonly stageViewport: StageViewport,
-    private readonly select: Select,
-    private readonly renderTree: RenderTree,
+    private readonly stageViewport = inject(StageViewport),
+    private readonly select = inject(Select),
+    private readonly renderTree = inject(RenderTree),
   ) {
     super()
     autoBind(this)

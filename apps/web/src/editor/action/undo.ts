@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import equal from 'fast-deep-equal'
 import { action, makeObservable, runInAction } from 'mobx'
 import { Select, type SelectState } from 'src/editor/select'
@@ -16,7 +16,6 @@ export type UndoInfo = {
   afterSelect: SelectState
 }
 
-@reflection
 export class Undo extends Service {
   @observable.shallow stack: UndoInfo[] = []
   @observable next = 0
@@ -27,8 +26,8 @@ export class Undo extends Service {
   private shouldTrack = true
 
   constructor(
-    private readonly yDoc: YDoc,
-    private readonly select: Select,
+    private readonly yDoc = inject(YDoc),
+    private readonly select = inject(Select),
   ) {
     super()
     autoBind(makeObservable(this))

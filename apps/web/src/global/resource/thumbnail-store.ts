@@ -1,6 +1,5 @@
 import { Service } from '@gitborlando/di-service'
 
-@reflection
 export class ThumbnailStore extends Service {
   readonly previews = observable.map<string, string | undefined>()
   private database?: Promise<IDBDatabase>

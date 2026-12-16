@@ -1,7 +1,7 @@
-import { AiController } from './ai/controller'
-import { AiPreview } from './ai/preview'
+import { AiController } from 'src/editor/ai/controller'
+import { AiPreview } from 'src/editor/ai/preview'
 import { ServiceContainer, ServiceInstances } from '@gitborlando/di-service'
-import { AiEdit } from './ai/apply-edit'
+import { AiEdit } from 'src/editor/ai/apply-edit'
 import { Command } from 'src/editor/action/command'
 import { DocExporter } from 'src/editor/action/exporter'
 import { ImageImport } from 'src/editor/action/image-import'
@@ -10,8 +10,8 @@ import { PageAction } from 'src/editor/action/page'
 import { SelectAction } from 'src/editor/action/select'
 import { Undo } from 'src/editor/action/undo'
 import { ViewportAction } from 'src/editor/action/viewport'
-import { DocFinder } from './doc/finder'
-import { DocHelper } from './doc/helper'
+import { DocFinder } from 'src/editor/doc/finder'
+import { DocHelper } from 'src/editor/doc/helper'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
@@ -111,6 +111,6 @@ export type EditorServiceId = keyof EditorServices
 
 export class Editor extends ServiceContainer<typeof editorServices> {
   constructor(global?: ServiceContainer) {
-    super(editorServices, global)
+    super(editorServices, { parent: global })
   }
 }

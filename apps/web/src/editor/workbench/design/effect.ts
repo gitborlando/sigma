@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { clone } from '@gitborlando/utils'
 import equal from 'fast-deep-equal'
 import { makeObservable } from 'mobx'
@@ -17,9 +17,9 @@ export abstract class DesignEffect<Key extends DesignEffectKey> extends Service 
   constructor(
     private readonly property: Key,
     private readonly getInitialValue: () => DesignEffectValue<Key>,
-    protected readonly yDoc: YDoc,
-    protected readonly nodeAction: NodeAction,
-    protected readonly select: Select,
+    protected readonly yDoc = inject(YDoc),
+    protected readonly nodeAction = inject(NodeAction),
+    protected readonly select = inject(Select),
   ) {
     super()
     autoBind(makeObservable(this))

@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { comparer, reaction, toJS } from 'mobx'
 import { NodeAction } from 'src/editor/action/node'
 import { drawGuides } from 'src/editor/render/draw-guides'
@@ -31,22 +31,21 @@ type RulerTicks = {
   step: number
 }
 
-@reflection
 export class TopOverlay extends Service {
   constructor(
-    private readonly renderPipeline: RenderPipeline,
-    private readonly renderTree: RenderTree,
-    private readonly elemDrawer: ElemDrawer,
-    private readonly stageViewport: StageViewport,
-    private readonly stageEvent: StageEvent,
-    private readonly stageSelect: StageSelect,
-    private readonly stageTransformer: StageTransformer,
-    private readonly stageGuides: StageGuides,
-    private readonly select: Select,
-    private readonly nodeAction: NodeAction,
-    private readonly yAware: YAware,
-    private readonly yDoc: YDoc,
-    private readonly stageTextEditor: StageTextEditor,
+    private readonly renderPipeline = inject(RenderPipeline),
+    private readonly renderTree = inject(RenderTree),
+    private readonly elemDrawer = inject(ElemDrawer),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly stageEvent = inject(StageEvent),
+    private readonly stageSelect = inject(StageSelect),
+    private readonly stageTransformer = inject(StageTransformer),
+    private readonly stageGuides = inject(StageGuides),
+    private readonly select = inject(Select),
+    private readonly nodeAction = inject(NodeAction),
+    private readonly yAware = inject(YAware),
+    private readonly yDoc = inject(YDoc),
+    private readonly stageTextEditor = inject(StageTextEditor),
   ) {
     super()
   }

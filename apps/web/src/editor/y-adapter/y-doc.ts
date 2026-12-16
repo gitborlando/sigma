@@ -11,7 +11,6 @@ export type YDocPatch = YPlainPatch
 
 type YDocDownstream = (patches: YDocPatch[]) => void
 
-@reflection
 export class YDoc extends Service {
   yDoc!: Y.Doc
   plain!: YPlain<S.Doc>

@@ -1,21 +1,20 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { Undo } from 'src/editor/action/undo'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { Select } from 'src/editor/select'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { GRAPHS } from 'src/shared/constant'
 
-@reflection
 export class StageTextEditor extends Service {
   @observable editingNodeId = ''
   @observable draftContent = ''
   private initialContent = ''
 
   constructor(
-    private readonly yDoc: YDoc,
-    private readonly select: Select,
-    private readonly undo: Undo,
-    private readonly elemDrawer: ElemDrawer,
+    private readonly yDoc = inject(YDoc),
+    private readonly select = inject(Select),
+    private readonly undo = inject(Undo),
+    private readonly elemDrawer = inject(ElemDrawer),
   ) {
     super()
     autoBind(makeObservable(this))

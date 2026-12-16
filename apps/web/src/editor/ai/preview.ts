@@ -3,7 +3,6 @@ import { makeObservable, observable } from 'mobx'
 import { projectAiPreview, type AiPreviewScene } from 'src/editor/ai/preview-scene'
 import type { AiPageSnapshot, AiTarget } from 'src/editor/ai/schema'
 
-@reflection
 export class AiPreview extends Service {
   @observable mode: 'none' | 'scene' | 'html' = 'none'
   @observable html = ''

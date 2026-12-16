@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
 import { AuthAPI, FileAPI, RealtimeAPI } from '@sigma/api'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
@@ -175,7 +175,6 @@ class FileSync {
   }
 }
 
-@reflection
 export class YSync extends Service {
   @observable status: SyncStatus = 'syncing'
   readonly saved$ = Signal.create<string>()
@@ -189,10 +188,10 @@ export class YSync extends Service {
   }
 
   constructor(
-    private readonly fileAPI: FileAPI,
-    private readonly yDoc: YDoc,
-    private readonly realtimeAPI: RealtimeAPI,
-    private readonly authAPI: AuthAPI,
+    private readonly fileAPI = inject(FileAPI),
+    private readonly yDoc = inject(YDoc),
+    private readonly realtimeAPI = inject(RealtimeAPI),
+    private readonly authAPI = inject(AuthAPI),
   ) {
     super()
     autoBind(makeObservable(this))

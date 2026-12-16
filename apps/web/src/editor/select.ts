@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
 import equal from 'fast-deep-equal'
 import { intercept, makeObservable, runInAction, untracked } from 'mobx'
@@ -9,15 +9,14 @@ export type SelectState = { selection: Selection; selectPageId: ID | '' }
 
 export type Selection = Record<string, boolean>
 
-@reflection
 export class Select extends Service {
   @observable.ref selection: Selection = {}
   @observable selectPageId: ID | '' = ''
   afterSelect = Signal.create<void>()
 
   constructor(
-    private readonly docFinder: DocFinder,
-    private readonly yDoc: YDoc,
+    private readonly docFinder = inject(DocFinder),
+    private readonly yDoc = inject(YDoc),
   ) {
     super()
     autoBind(makeObservable(this))

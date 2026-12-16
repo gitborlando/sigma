@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocFinder } from 'src/editor/doc/finder'
 import { Undo } from 'src/editor/action/undo'
@@ -8,14 +8,13 @@ import { Select } from 'src/editor/select'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { GRAPHS } from 'src/shared/constant'
 
-@reflection
 export class PageAction extends Service {
   constructor(
-    private readonly docFinder: DocFinder,
-    private readonly docCreator: DocCreator,
-    private readonly yDoc: YDoc,
-    private readonly undo: Undo,
-    private readonly select: Select,
+    private readonly docFinder = inject(DocFinder),
+    private readonly docCreator = inject(DocCreator),
+    private readonly yDoc = inject(YDoc),
+    private readonly undo = inject(Undo),
+    private readonly select = inject(Select),
   ) {
     super()
     autoBind(this)

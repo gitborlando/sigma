@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { AABB, type IXY } from '@gitborlando/geo'
 import { firstOne, type NoopFunc } from '@gitborlando/utils'
 import { listen } from '@gitborlando/utils/browser'
@@ -20,7 +20,6 @@ export const isStageOverlayEvent = (event: Event) =>
       (node) => node instanceof Element && node.hasAttribute('data-stage-overlay'),
     )
 
-@reflection
 export class StageEvent extends Service {
   @observable hoverId?: string
   @observable hintId?: string
@@ -35,12 +34,12 @@ export class StageEvent extends Service {
   }
 
   constructor(
-    private readonly docHelper: DocHelper,
-    private readonly renderTree: RenderTree,
-    private readonly renderSurface: RenderSurface,
-    private readonly renderPipeline: RenderPipeline,
-    private readonly stageViewport: StageViewport,
-    private readonly yDoc: YDoc,
+    private readonly docHelper = inject(DocHelper),
+    private readonly renderTree = inject(RenderTree),
+    private readonly renderSurface = inject(RenderSurface),
+    private readonly renderPipeline = inject(RenderPipeline),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly yDoc = inject(YDoc),
   ) {
     super()
     autoBind(makeObservable(this))

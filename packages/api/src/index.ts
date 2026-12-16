@@ -1,17 +1,17 @@
-import {
-  ClassConstructor,
-  ScopedDI,
+import type {
+  ConstructorProvider,
+  Provider,
   ServiceInstances,
 } from '@gitborlando/di-service'
-import { AuthAPI } from './auth'
-import { FileAPI } from './file'
-import { RealtimeAPI } from './realtime'
-import { StorageAPI } from './storage'
+import { AuthAPI } from '#api/auth'
+import { FileAPI } from '#api/file'
+import { RealtimeAPI } from '#api/realtime'
+import { StorageAPI } from '#api/storage'
 
-export * from './auth'
-export * from './file'
-export * from './realtime'
-export * from './storage'
+export * from '#api/auth'
+export * from '#api/file'
+export * from '#api/realtime'
+export * from '#api/storage'
 
 export const apiServices = {
   authAPI: AuthAPI,
@@ -23,10 +23,15 @@ export const apiServices = {
 export type APIServices = ServiceInstances<typeof apiServices>
 export type APIServiceId = keyof APIServices
 
-export type APIImplements = { [K in APIServiceId]: ClassConstructor<APIServices[K]> }
+export type APIImplements = {
+  [K in APIServiceId]: ConstructorProvider<APIServices[K]>
+}
 
-export function setupAPIImplements(container: ScopedDI, providers: APIImplements) {
-  for (const key of Object.keys(providers) as APIServiceId[]) {
-    container.override(apiServices[key], providers[key] as any)
-  }
+export function createAPIProviders(
+  implementsMap: APIImplements,
+): Provider<unknown>[] {
+  return (Object.keys(apiServices) as APIServiceId[]).map((key) => ({
+    provide: apiServices[key],
+    useClass: implementsMap[key],
+  }))
 }

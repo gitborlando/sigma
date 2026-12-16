@@ -18,10 +18,9 @@ import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageTransformer } from 'src/editor/stage/transformer'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
-import { Service } from '@gitborlando/di-service'
-import { Undo } from '../../action/undo'
+import { Service, inject } from '@gitborlando/di-service'
+import { Undo } from 'src/editor/action/undo'
 
-@reflection
 export class StageSelect extends Service {
   @observable marquee: IRect = { x: 0, y: 0, width: 0, height: 0 }
 
@@ -33,17 +32,17 @@ export class StageSelect extends Service {
   private isPointerDown = false
 
   constructor(
-    private readonly docHelper: DocHelper,
-    private readonly renderTree: RenderTree,
-    private readonly renderSurface: RenderSurface,
-    private readonly stageEvent: StageEvent,
-    private readonly stageTransformer: StageTransformer,
-    private readonly select: Select,
-    private readonly selectAction: SelectAction,
-    private readonly undo: Undo,
-    private readonly yDoc: YDoc,
-    private readonly stageViewport: StageViewport,
-    private readonly stageTextEditor: StageTextEditor,
+    private readonly docHelper = inject(DocHelper),
+    private readonly renderTree = inject(RenderTree),
+    private readonly renderSurface = inject(RenderSurface),
+    private readonly stageEvent = inject(StageEvent),
+    private readonly stageTransformer = inject(StageTransformer),
+    private readonly select = inject(Select),
+    private readonly selectAction = inject(SelectAction),
+    private readonly undo = inject(Undo),
+    private readonly yDoc = inject(YDoc),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly stageTextEditor = inject(StageTextEditor),
   ) {
     super()
     autoBind(makeObservable(this))

@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { listen } from '@gitborlando/utils/browser'
 import { AuthAPI, type AuthSchema } from '@sigma/api'
@@ -24,7 +24,6 @@ type Client = {
 
 type Clients = { [clientId: string]: Client }
 
-@reflection
 export class YAware extends Service {
   clientId?: number
   awareness?: Awareness
@@ -61,10 +60,10 @@ export class YAware extends Service {
   }
 
   constructor(
-    private readonly select: Select,
-    private readonly authAPI: AuthAPI,
-    private readonly stageViewport: StageViewport,
-    private readonly yDoc: YDoc,
+    private readonly select = inject(Select),
+    private readonly authAPI = inject(AuthAPI),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly yDoc = inject(YDoc),
   ) {
     super()
     makeObservable(this, {

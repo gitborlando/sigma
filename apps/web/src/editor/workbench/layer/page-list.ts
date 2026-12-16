@@ -1,7 +1,6 @@
 import { makeObservable } from 'mobx'
 import { Service } from '@gitborlando/di-service'
 
-@reflection
 export class LayerPageList extends Service {
   @observable panelHeight = 200
   @observable isCollapsed = false

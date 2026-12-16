@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { firstOne, iife, objKeys } from '@gitborlando/utils'
 import { Undo } from 'src/editor/action/undo'
 import { DocCreator } from 'src/editor/doc/creator'
@@ -17,21 +17,20 @@ import { GRAPHS } from 'src/shared/constant'
 
 type SelectedBranch = { node: S.Node; ancestors: S.Parent[]; paintOrder: number[] }
 
-@reflection
 export class NodeAction extends Service {
   @observable renamingNodeId = ''
 
   constructor(
-    private readonly docFinder: DocFinder,
-    private readonly docHelper: DocHelper,
-    private readonly docMutator: DocMutator,
-    private readonly select: Select,
-    private readonly yDoc: YDoc,
-    private readonly undo: Undo,
-    private readonly docCreator: DocCreator,
-    private readonly renderTree: RenderTree,
-    private readonly elemDrawer: ElemDrawer,
-    private readonly stageEvent: StageEvent,
+    private readonly docFinder = inject(DocFinder),
+    private readonly docHelper = inject(DocHelper),
+    private readonly docMutator = inject(DocMutator),
+    private readonly select = inject(Select),
+    private readonly yDoc = inject(YDoc),
+    private readonly undo = inject(Undo),
+    private readonly docCreator = inject(DocCreator),
+    private readonly renderTree = inject(RenderTree),
+    private readonly elemDrawer = inject(ElemDrawer),
+    private readonly stageEvent = inject(StageEvent),
   ) {
     super()
     autoBind(makeObservable(this))

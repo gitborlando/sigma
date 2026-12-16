@@ -1,6 +1,5 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { objKeys } from '@gitborlando/utils'
-import { reflection } from 'first-di'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
@@ -14,7 +13,7 @@ import {
   type DesignGeomFieldContext,
   type DesignGeomFieldValue,
   type DesignGeomKey,
-} from './field-definitions'
+} from 'src/editor/workbench/design/geom/field-definitions'
 
 type DesignGeomDiff = Partial<Record<DesignGeomKey, DesignGeomFieldValue>>
 
@@ -22,15 +21,14 @@ const clearObject = (obj: Record<string, any>) => {
   objKeys(obj).forEach((key) => delete obj[key])
 }
 
-@reflection
 export class DesignGeom extends Service {
   @observable currentGeom = createDesignGeomInfo()
   @observable.ref currentFields = <DesignGeomField[]>[]
 
   constructor(
-    private readonly docHelper: DocHelper,
-    private readonly docMutator: DocMutator,
-    private readonly yDoc: YDoc,
+    private readonly docHelper = inject(DocHelper),
+    private readonly docMutator = inject(DocMutator),
+    private readonly yDoc = inject(YDoc),
   ) {
     super()
     autoBind(makeObservable(this))

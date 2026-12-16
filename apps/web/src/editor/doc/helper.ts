@@ -1,14 +1,13 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { clone, getSet, miniId } from '@gitborlando/utils'
 import { Matrix, MRect } from 'src/editor/geometry'
 import { getNodeRenderMatrix } from 'src/editor/geometry/matrix'
 import { mergeOverrideArray } from 'src/shared/export'
-import { DocFinder } from './finder'
-import { DocGuards } from './guards'
+import { DocFinder } from 'src/editor/doc/finder'
+import { DocGuards } from 'src/editor/doc/guards'
 
-@reflection
 export class DocHelper extends Service {
-  constructor(private readonly finder: DocFinder) {
+  constructor(private readonly finder = inject(DocFinder)) {
     super()
   }
 

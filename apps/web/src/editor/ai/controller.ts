@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { createZodStorage } from '@gitborlando/toolkit'
 import { makeObservable, observable } from 'mobx'
 import { ViewportAction } from 'src/editor/action/viewport'
@@ -37,7 +37,6 @@ type Pending = AiDraft & Generation
 type HtmlGeneration = Generation & { html: string; prompt: string }
 
 // One generation: read the page, stream a completion, preview it, then commit once.
-@reflection
 export class AiController extends Service {
   @observable phase: 'idle' | 'streaming' = 'idle'
   @observable target: AiTarget = 'new'
@@ -51,12 +50,12 @@ export class AiController extends Service {
   private sandbox?: HtmlSandbox
 
   constructor(
-    private readonly aiEdit: AiEdit,
-    private readonly aiPreview: AiPreview,
-    private readonly yDoc: YDoc,
-    private readonly select: Select,
-    private readonly session: Session,
-    private readonly viewportAction: ViewportAction,
+    private readonly aiEdit = inject(AiEdit),
+    private readonly aiPreview = inject(AiPreview),
+    private readonly yDoc = inject(YDoc),
+    private readonly select = inject(Select),
+    private readonly session = inject(Session),
+    private readonly viewportAction = inject(ViewportAction),
   ) {
     super()
     autoBind(makeObservable(this))

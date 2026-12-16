@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { AABB } from '@gitborlando/geo'
 import { Dragger } from '@gitborlando/toolkit/browser'
 import { iife } from '@gitborlando/utils'
@@ -63,7 +63,6 @@ const calculateAxisPosition = ({
   return endSelectionMin + anchor * (endSelectionSize - endNodeSize)
 }
 
-@reflection
 export class StageTransformer extends Service {
   @observable.ref mrect = MRect.identity()
   @observable.ref diffMatrix = Matrix.identity()
@@ -90,17 +89,17 @@ export class StageTransformer extends Service {
   private stopReleaseCapture?: () => void
 
   constructor(
-    private readonly docHelper: DocHelper,
-    private readonly yDoc: YDoc,
-    private readonly undo: Undo,
-    private readonly stageViewport: StageViewport,
-    private readonly setting: Setting,
-    private readonly select: Select,
-    private readonly docMutator: DocMutator,
-    private readonly nodeAction: NodeAction,
-    private readonly stageCursor: StageCursor,
-    private readonly stageEvent: StageEvent,
-    private readonly stageGuides: StageGuides,
+    private readonly docHelper = inject(DocHelper),
+    private readonly yDoc = inject(YDoc),
+    private readonly undo = inject(Undo),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly setting = inject(Setting),
+    private readonly select = inject(Select),
+    private readonly docMutator = inject(DocMutator),
+    private readonly nodeAction = inject(NodeAction),
+    private readonly stageCursor = inject(StageCursor),
+    private readonly stageEvent = inject(StageEvent),
+    private readonly stageGuides = inject(StageGuides),
   ) {
     super()
     autoBind(makeObservable(this))

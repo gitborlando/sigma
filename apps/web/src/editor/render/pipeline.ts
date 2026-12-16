@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { AABB } from '@gitborlando/geo'
 import { Signal } from '@gitborlando/signal'
 import { Disposer } from '@gitborlando/toolkit/disposer'
@@ -24,7 +24,6 @@ export type SurfaceRenderType =
   | 'nextFullRender'
   | 'partialRender'
 
-@reflection
 export class RenderPipeline extends Service {
   renderTopCanvas$ = Signal.create<CanvasRenderingContext2D>()
 
@@ -53,12 +52,12 @@ export class RenderPipeline extends Service {
   private accumulatedErrorY = 0
 
   constructor(
-    private readonly setting: Setting,
-    private readonly renderTree: RenderTree,
-    private readonly renderSurface: RenderSurface,
-    private readonly stageViewport: StageViewport,
-    private readonly elemDrawer: ElemDrawer,
-    private readonly stageTextEditor: StageTextEditor,
+    private readonly setting = inject(Setting),
+    private readonly renderTree = inject(RenderTree),
+    private readonly renderSurface = inject(RenderSurface),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly elemDrawer = inject(ElemDrawer),
+    private readonly stageTextEditor = inject(StageTextEditor),
   ) {
     super()
     autoBind(makeObservable(this))

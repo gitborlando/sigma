@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { AABB, XY } from '@gitborlando/geo'
 import { listen } from '@gitborlando/utils/browser'
 import { runInAction } from 'mobx'
@@ -15,7 +15,6 @@ import {
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 
-@reflection
 export class StageGuides extends Service {
   @observable.ref alignLines: GuideLine[] = []
   @observable.ref spacingGuides: SpacingGuide[] = []
@@ -24,11 +23,11 @@ export class StageGuides extends Service {
   @observable altPressed = false
 
   constructor(
-    private readonly select: Select,
-    private readonly renderTree: RenderTree,
-    private readonly stageEvent: StageEvent,
-    private readonly stageViewport: StageViewport,
-    private readonly yDoc: YDoc,
+    private readonly select = inject(Select),
+    private readonly renderTree = inject(RenderTree),
+    private readonly stageEvent = inject(StageEvent),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly yDoc = inject(YDoc),
   ) {
     super()
     autoBind(makeObservable(this))

@@ -4,11 +4,10 @@ import { DocHelper } from 'src/editor/doc/helper'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
 import { Select } from 'src/editor/select'
 import { YDocPatch } from 'src/editor/y-adapter/y-doc'
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 
 export type LayerNodeTreeInfo = { id: string; indent: number; ancestorIds: string[] }
 
-@reflection
 export class LayerNodeTree extends Service {
   private expandedNodeMap = observable.map<string, boolean>()
   @observable private nodeInfoVersion = 0
@@ -27,9 +26,9 @@ export class LayerNodeTree extends Service {
   }
 
   constructor(
-    private readonly docHelper: DocHelper,
-    private readonly yDoc: YDoc,
-    private readonly select: Select,
+    private readonly docHelper = inject(DocHelper),
+    private readonly yDoc = inject(YDoc),
+    private readonly select = inject(Select),
   ) {
     super()
     autoBind(makeObservable(this))

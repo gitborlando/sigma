@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { AABB } from '@gitborlando/geo'
 import { createTraverser } from '@gitborlando/toolkit/traverser'
 import { getSet } from '@gitborlando/utils'
@@ -14,19 +14,18 @@ import { ImageMgr } from 'src/global/resource/image-mgr'
 import { ThumbnailStore } from 'src/global/resource/thumbnail-store'
 import { Uploader } from 'src/global/resource/uploader'
 
-@reflection
 export class DocExporter extends Service {
   private thumbnailGeneration = 0
 
   constructor(
-    private readonly yDoc: YDoc,
-    private readonly select: Select,
-    private readonly renderTree: RenderTree,
-    private readonly elemDrawer: ElemDrawer,
-    private readonly imageMgr: ImageMgr,
-    private readonly storageAPI: StorageAPI,
-    private readonly uploader: Uploader,
-    private readonly thumbnailStore: ThumbnailStore,
+    private readonly yDoc = inject(YDoc),
+    private readonly select = inject(Select),
+    private readonly renderTree = inject(RenderTree),
+    private readonly elemDrawer = inject(ElemDrawer),
+    private readonly imageMgr = inject(ImageMgr),
+    private readonly storageAPI = inject(StorageAPI),
+    private readonly uploader = inject(Uploader),
+    private readonly thumbnailStore = inject(ThumbnailStore),
   ) {
     super()
     autoBind(this)

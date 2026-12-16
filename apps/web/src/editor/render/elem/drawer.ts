@@ -1,4 +1,4 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { AABB } from '@gitborlando/geo'
 import { getSet, iife, loopFor, match } from '@gitborlando/utils'
 import { StorageAPI } from '@sigma/api'
@@ -18,7 +18,6 @@ import { rgba, themeColor } from 'src/shared/color'
 
 const dpr = devicePixelRatio
 
-@reflection
 export class ElemDrawer extends Service {
   private node!: S.Node
   private elem!: Elem
@@ -27,10 +26,10 @@ export class ElemDrawer extends Service {
   private exportScale?: number
 
   constructor(
-    private readonly setting: Setting,
-    private readonly stageViewport: StageViewport,
-    private readonly imageMgr: ImageMgr,
-    private readonly storageAPI: StorageAPI,
+    private readonly setting = inject(Setting),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly imageMgr = inject(ImageMgr),
+    private readonly storageAPI = inject(StorageAPI),
   ) {
     super()
     autoBind(this)

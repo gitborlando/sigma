@@ -1,12 +1,12 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import { AABB } from '@gitborlando/geo'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { Matrix } from 'src/editor/geometry'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
-import { Undo } from '../../action/undo'
-import { DocHelper } from '../../doc/helper'
-import { YDoc } from '../../y-adapter/y-doc'
+import { Undo } from 'src/editor/action/undo'
+import { DocHelper } from 'src/editor/doc/helper'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
 
 const alignTypes = <const>[
   'alignLeft',
@@ -19,7 +19,6 @@ const alignTypes = <const>[
 
 export type IAlignType = (typeof alignTypes)[number]
 
-@reflection
 export class DesignAlign extends Service {
   alignTypes = alignTypes
   @observable canAlign = false
@@ -28,12 +27,12 @@ export class DesignAlign extends Service {
   private aligned = false
 
   constructor(
-    private readonly docHelper: DocHelper,
-    private readonly docMutator: DocMutator,
-    private readonly yDoc: YDoc,
-    private readonly undo: Undo,
-    private readonly select: Select,
-    private readonly renderTree: RenderTree,
+    private readonly docHelper = inject(DocHelper),
+    private readonly docMutator = inject(DocMutator),
+    private readonly yDoc = inject(YDoc),
+    private readonly undo = inject(Undo),
+    private readonly select = inject(Select),
+    private readonly renderTree = inject(RenderTree),
   ) {
     super()
     autoBind(makeObservable(this))
