@@ -282,11 +282,14 @@ export type YPlainListener<T extends AnyObject = AnyObject> = (
   change: YPlainChange<T>,
 ) => void
 
+export type YPlainOptions = { mutableContainers?: readonly YPlainPath[] }
+
 type YPlainTransact = { <R>(fn: () => R): R; <R>(origin: unknown, fn: () => R): R }
 
 export class YPlain<T extends AnyObject = AnyObject> {
   private plainState: T
   private listeners = new Set<YPlainListener<T>>()
+  private mutableContainerPaths?: Set<string>
   private observeCount = 0
   private transactionDepth = 0
   private pendingProjectionPatches: YPlainPatch[] = []
@@ -297,7 +300,13 @@ export class YPlain<T extends AnyObject = AnyObject> {
   constructor(
     private yMap: Y.Map<unknown>,
     initialState?: T,
+    options?: YPlainOptions,
   ) {
+    if (options?.mutableContainers?.length) {
+      this.mutableContainerPaths = new Set(
+        options.mutableContainers.map(joinYPlainPath),
+      )
+    }
     this.plainState = toJSON(yMap) as T
     if (initialState !== undefined && !this.replaceYMapState(initialState)) {
       throw new Error('YPlain initialState must be serializable')
@@ -572,12 +581,13 @@ export class YPlain<T extends AnyObject = AnyObject> {
 
     const patches: YPlainPatch[] = []
     let nextState = this.plainState
+    const context = createPlainPatchContext(this.mutableContainerPaths)
 
     events.forEach((event) => {
       const result =
         this.transactionDepth > 0
-          ? projectYTransactionEvent(nextState, event)
-          : projectYEvent(nextState, event)
+          ? projectYTransactionEvent(nextState, event, context)
+          : projectYEvent(nextState, event, context)
       nextState = result.state as T
       patches.push(...result.patches)
     })
@@ -689,6 +699,7 @@ export class YPlain<T extends AnyObject = AnyObject> {
     this.plainState = applyPlainPatches(
       this.plainState,
       this.pendingProjectionPatches,
+      createPlainPatchContext(this.mutableContainerPaths),
     )
     this.pendingProjectionPatches = []
   }
@@ -714,13 +725,14 @@ export function joinYPlainPath(path: YPlainPath) {
 export function projectYEvent<T extends AnyObject>(
   state: T,
   event: Y.YEvent<Y.Map<unknown> | Y.Array<unknown>>,
+  context?: PlainPatchContext,
 ) {
   if (event.target instanceof Y.Map) {
-    return projectYMapEvent(state, event as Y.YMapEvent<unknown>)
+    return projectYMapEvent(state, event as Y.YMapEvent<unknown>, context)
   }
 
   if (event.target instanceof Y.Array) {
-    return projectYArrayEvent(state, event as Y.YArrayEvent<unknown>)
+    return projectYArrayEvent(state, event as Y.YArrayEvent<unknown>, context)
   }
 
   return { state, patches: [] }
@@ -729,17 +741,23 @@ export function projectYEvent<T extends AnyObject>(
 function projectYTransactionEvent<T extends AnyObject>(
   state: T,
   event: Y.YEvent<Y.Map<unknown> | Y.Array<unknown>>,
+  context?: PlainPatchContext,
 ) {
   if (event.target instanceof Y.Array) {
-    return projectYArraySnapshotEvent(state, event as Y.YArrayEvent<unknown>)
+    return projectYArraySnapshotEvent(
+      state,
+      event as Y.YArrayEvent<unknown>,
+      context,
+    )
   }
 
-  return projectYEvent(state, event)
+  return projectYEvent(state, event, context)
 }
 
 function projectYMapEvent<T extends AnyObject>(
   state: T,
   event: Y.YMapEvent<unknown>,
+  context?: PlainPatchContext,
 ) {
   const patches: YPlainPatch[] = []
   let nextState = state
@@ -754,7 +772,7 @@ function projectYMapEvent<T extends AnyObject>(
     if (change.action === 'delete') {
       if (!existed) return
 
-      nextState = deletePlainValue(nextState, keys)
+      nextState = deletePlainValue(nextState, keys, context)
       patches.push({ type: 'remove', keys, oldValue })
       return
     }
@@ -762,7 +780,7 @@ function projectYMapEvent<T extends AnyObject>(
     const value = toJSON(event.target.get(key))
     if (existed && deepEqual(value, oldValue)) return
 
-    nextState = setPlainValue(nextState, keys, value)
+    nextState = setPlainValue(nextState, keys, value, context)
     patches.push(
       existed
         ? { type: 'replace', keys, value, oldValue }
@@ -776,6 +794,7 @@ function projectYMapEvent<T extends AnyObject>(
 function projectYArrayEvent<T extends AnyObject>(
   state: T,
   event: Y.YArrayEvent<unknown>,
+  context?: PlainPatchContext,
 ) {
   if (!isSafePlainPath(event.path)) return { state, patches: [] }
 
@@ -835,12 +854,13 @@ function projectYArrayEvent<T extends AnyObject>(
     return { state, patches: [] }
   }
 
-  return { state: setPlainValue(state, event.path, nextArray), patches }
+  return { state: setPlainValue(state, event.path, nextArray, context), patches }
 }
 
 function projectYArraySnapshotEvent<T extends AnyObject>(
   state: T,
   event: Y.YArrayEvent<unknown>,
+  context?: PlainPatchContext,
 ) {
   if (!isSafePlainPath(event.path)) return { state, patches: [] }
 
@@ -851,7 +871,7 @@ function projectYArraySnapshotEvent<T extends AnyObject>(
   }
 
   return {
-    state: setPlainValue(state, event.path, nextArray),
+    state: setPlainValue(state, event.path, nextArray, context),
     patches: diffPlainArray(
       event.path,
       Array.isArray(oldArray) ? oldArray : [],
@@ -1022,39 +1042,61 @@ function diffPlainObject(
   return patches
 }
 
-function applyPlainPatches<T>(state: T, patches: YPlainPatch[]) {
+type PlainPatchContext = {
+  cloned: WeakSet<object>
+  mutableContainerPaths?: Set<string>
+}
+
+function createPlainPatchContext(
+  mutableContainerPaths?: Set<string>,
+): PlainPatchContext {
+  return { cloned: new WeakSet(), mutableContainerPaths }
+}
+
+function applyPlainPatches<T>(
+  state: T,
+  patches: YPlainPatch[],
+  context = createPlainPatchContext(),
+) {
   return patches.reduce((nextState, patch) => {
     if (patch.type === 'add') {
-      return insertPlainValue(nextState, patch.keys, patch.value)
+      return insertPlainValue(nextState, patch.keys, patch.value, context)
     }
     if (patch.type === 'replace') {
-      return setPlainValue(nextState, patch.keys, patch.value)
+      return setPlainValue(nextState, patch.keys, patch.value, context)
     }
-    return deletePlainValue(nextState, patch.keys)
+    return deletePlainValue(nextState, patch.keys, context)
   }, state)
 }
 
-function insertPlainValue<T>(root: T, keys: YPlainPath, value: unknown): T {
+function insertPlainValue<T>(
+  root: T,
+  keys: YPlainPath,
+  value: unknown,
+  context?: PlainPatchContext,
+): T {
   if (keys.length === 0) return value as T
   if (!isSafePlainPath(keys)) return root
 
   const parent = getPlainValue(root, keys.slice(0, -1))
   const lastKey = keys[keys.length - 1]
   if (!Array.isArray(parent) || !isYPlainArrayIndex(lastKey)) {
-    return setPlainValue(root, keys, value)
+    return setPlainValue(root, keys, value, context)
   }
 
-  const nextRoot = clonePlainContainer(root, keys[0])
+  const nextRoot = resolvePlainContainer(root, keys[0], '', context)
   let current: any = nextRoot
   let previous: any = root
+  let containerPath = ''
 
   keys.slice(0, -1).forEach((key, index) => {
     const nextKey = keys[index + 1]
     const child = previous?.[key]
+    containerPath = containerPath ? `${containerPath}.${key}` : String(key)
     const nextChild =
       index === keys.length - 2
-        ? [...(child || [])]
-        : clonePlainContainer(child, nextKey)
+        ? resolvePlainArrayContainer(child, containerPath, context)
+        : resolvePlainContainer(child, nextKey, containerPath, context)
 
     current[key] = nextChild
     current = nextChild
@@ -1065,18 +1107,25 @@ function insertPlainValue<T>(root: T, keys: YPlainPath, value: unknown): T {
   return nextRoot as T
 }
 
-function setPlainValue<T>(root: T, keys: YPlainPath, value: unknown): T {
+function setPlainValue<T>(
+  root: T,
+  keys: YPlainPath,
+  value: unknown,
+  context?: PlainPatchContext,
+): T {
   if (keys.length === 0) return value as T
   if (!isSafePlainPath(keys)) return root
 
-  const nextRoot = clonePlainContainer(root, keys[0])
+  const nextRoot = resolvePlainContainer(root, keys[0], '', context)
   let current: any = nextRoot
   let previous: any = root
+  let containerPath = ''
 
   keys.slice(0, -1).forEach((key, index) => {
     const nextKey = keys[index + 1]
     const child = previous?.[key]
-    const nextChild = clonePlainContainer(child, nextKey)
+    containerPath = containerPath ? `${containerPath}.${key}` : String(key)
+    const nextChild = resolvePlainContainer(child, nextKey, containerPath, context)
 
     current[key] = nextChild
     current = nextChild
@@ -1089,18 +1138,24 @@ function setPlainValue<T>(root: T, keys: YPlainPath, value: unknown): T {
   return nextRoot as T
 }
 
-function deletePlainValue<T>(root: T, keys: YPlainPath): T {
+function deletePlainValue<T>(
+  root: T,
+  keys: YPlainPath,
+  context?: PlainPatchContext,
+): T {
   if (keys.length === 0) return undefined as T
   if (!isSafePlainPath(keys)) return root
 
-  const nextRoot = clonePlainContainer(root, keys[0])
+  const nextRoot = resolvePlainContainer(root, keys[0], '', context)
   let current: any = nextRoot
   let previous: any = root
+  let containerPath = ''
 
   keys.slice(0, -1).forEach((key, index) => {
     const nextKey = keys[index + 1]
     const child = previous?.[key]
-    const nextChild = clonePlainContainer(child, nextKey)
+    containerPath = containerPath ? `${containerPath}.${key}` : String(key)
+    const nextChild = resolvePlainContainer(child, nextKey, containerPath, context)
 
     current[key] = nextChild
     current = nextChild
@@ -1118,10 +1173,49 @@ function deletePlainValue<T>(root: T, keys: YPlainPath): T {
   return nextRoot as T
 }
 
-function clonePlainContainer(value: unknown, nextKey: unknown) {
-  if (Array.isArray(value)) return [...value]
-  if (isPlainObject(value)) return { ...value }
-  return isYPlainArrayIndex(nextKey) ? [] : {}
+function resolvePlainContainer(
+  value: unknown,
+  nextKey: unknown,
+  containerPath: string,
+  context?: PlainPatchContext,
+) {
+  if (Array.isArray(value) || isPlainObject(value)) {
+    if (
+      context?.cloned.has(value) ||
+      context?.mutableContainerPaths?.has(containerPath)
+    ) {
+      return value
+    }
+    const cloned = Array.isArray(value) ? [...value] : { ...value }
+    context?.cloned.add(cloned)
+    return cloned
+  }
+
+  const created: object = isYPlainArrayIndex(nextKey) ? [] : {}
+  context?.cloned.add(created)
+  return created
+}
+
+function resolvePlainArrayContainer(
+  value: unknown,
+  containerPath: string,
+  context?: PlainPatchContext,
+) {
+  if (Array.isArray(value)) {
+    if (
+      context?.cloned.has(value) ||
+      context?.mutableContainerPaths?.has(containerPath)
+    ) {
+      return value
+    }
+    const cloned = [...value]
+    context?.cloned.add(cloned)
+    return cloned
+  }
+
+  const created: unknown[] = []
+  context?.cloned.add(created)
+  return created
 }
 
 function clampIndex(index: number, length: number) {

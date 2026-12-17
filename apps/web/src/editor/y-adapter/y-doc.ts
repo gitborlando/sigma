@@ -80,7 +80,11 @@ export class YDoc extends Service {
       await this.persistence.whenSynced
     }
 
-    this.plain = autoBind(new YPlain(this.yDoc.getMap<unknown>('doc'), doc))
+    this.plain = autoBind(
+      new YPlain(this.yDoc.getMap<unknown>('doc'), doc, {
+        mutableContainers: [[GRAPHS]],
+      }),
+    )
 
     this.effect(() => {
       this.beforeDestroy$.dispatch()

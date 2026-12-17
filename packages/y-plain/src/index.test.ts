@@ -249,6 +249,36 @@ describe('YPlain', () => {
     disposeObserve()
   })
 
+  it('mutates configured mutableContainers in place while cloning updated leaves', () => {
+    const doc = new Y.Doc()
+    const yMap = doc.getMap('state')
+    const plain = new YPlain<{ graphs: Record<string, { x: number; y: number }> }>(
+      yMap,
+      { graphs: { a: { x: 1, y: 2 }, b: { x: 3, y: 4 } } },
+      { mutableContainers: [['graphs']] },
+    )
+    const disposeObserve = plain.observe()
+    const prevGraphs = plain.state.graphs
+    const prevA = plain.state.graphs.a
+    const prevB = plain.state.graphs.b
+
+    plain.transact(() => {
+      plain.set(['graphs', 'a', 'x'], 10)
+      plain.set(['graphs', 'a', 'y'], 20)
+    })
+
+    expect(plain.state.graphs).toBe(prevGraphs)
+    expect(plain.state.graphs.a).not.toBe(prevA)
+    expect(plain.state.graphs.a).toEqual({ x: 10, y: 20 })
+    expect(plain.state.graphs.b).toBe(prevB)
+
+    plain.delete(['graphs', 'b'])
+    expect(plain.state.graphs).toBe(prevGraphs)
+    expect(plain.state.graphs.b).toBeUndefined()
+
+    disposeObserve()
+  })
+
   it('joins paths for display', () => {
     expect(joinYPlainPath(['nodes', 0, 'name'])).toBe('nodes.0.name')
   })
