@@ -129,6 +129,7 @@ export class Session extends Service {
     if (this.select.selectPageId) {
       this.renderSurface.clearSurface()
       this.renderTree.pageFirstRender()
+      this.renderPipeline.requestFullRender()
     }
   }
 }

@@ -52,10 +52,46 @@ const isPrimitiveValue = (v: unknown) =>
   typeof v === 'number' ||
   typeof v === 'boolean'
 
-const toYValue = (value: any) => {
+const clonePlainValue = (value: unknown): unknown => {
   if (isPrimitiveValue(value)) return value
 
   if (isArray(value)) {
+    const children = new Array(value.length)
+
+    for (let index = 0; index < value.length; index++) {
+      if (!Object.prototype.hasOwnProperty.call(value, index)) {
+        throw NON_SERIALIZABLE_ERROR
+      }
+      children[index] = clonePlainValue(value[index])
+    }
+
+    return children
+  }
+
+  if (isPlainObject(value)) {
+    const record: AnyObject = {}
+    for (const [key, child] of Object.entries(value)) {
+      if (!isYPlainMapKey(key)) throw NON_SERIALIZABLE_ERROR
+      record[key] = clonePlainValue(child)
+    }
+    return record
+  }
+
+  throw NON_SERIALIZABLE_ERROR
+}
+
+const toYValue = (
+  value: any,
+  path: YPlainPath = [],
+  shouldUseYType?: YPlainShouldUseYType,
+): any => {
+  if (isPrimitiveValue(value)) return value
+
+  if (isArray(value)) {
+    if (shouldUseYType && !shouldUseYType(path, value)) {
+      return clonePlainValue(value)
+    }
+
     const array = new Y.Array()
     const children = []
 
@@ -63,7 +99,7 @@ const toYValue = (value: any) => {
       if (!Object.prototype.hasOwnProperty.call(value, index)) {
         throw NON_SERIALIZABLE_ERROR
       }
-      children.push(toYValue(value[index]))
+      children.push(toYValue(value[index], path.concat(index), shouldUseYType))
     }
 
     array.insert(0, children)
@@ -71,10 +107,14 @@ const toYValue = (value: any) => {
   }
 
   if (isPlainObject(value)) {
+    if (shouldUseYType && !shouldUseYType(path, value)) {
+      return clonePlainValue(value)
+    }
+
     const map = new Y.Map()
     Object.entries(value).forEach(([key, child]) => {
       if (!isYPlainMapKey(key)) throw NON_SERIALIZABLE_ERROR
-      map.set(key, toYValue(child))
+      map.set(key, toYValue(child, path.concat(key), shouldUseYType))
     })
     return map
   }
@@ -282,7 +322,12 @@ export type YPlainListener<T extends AnyObject = AnyObject> = (
   change: YPlainChange<T>,
 ) => void
 
-export type YPlainOptions = { mutableContainers?: readonly YPlainPath[] }
+export type YPlainShouldUseYType = (path: YPlainPath, value: unknown) => boolean
+
+export type YPlainOptions = {
+  mutableContainers?: readonly YPlainPath[]
+  shouldUseYType?: YPlainShouldUseYType
+}
 
 type YPlainTransact = { <R>(fn: () => R): R; <R>(origin: unknown, fn: () => R): R }
 
@@ -290,6 +335,7 @@ export class YPlain<T extends AnyObject = AnyObject> {
   private plainState: T
   private listeners = new Set<YPlainListener<T>>()
   private mutableContainerPaths?: Set<string>
+  private shouldUseYType?: YPlainShouldUseYType
   private observeCount = 0
   private transactionDepth = 0
   private pendingProjectionPatches: YPlainPatch[] = []
@@ -307,6 +353,7 @@ export class YPlain<T extends AnyObject = AnyObject> {
         options.mutableContainers.map(joinYPlainPath),
       )
     }
+    this.shouldUseYType = options?.shouldUseYType
     this.plainState = toJSON(yMap) as T
     if (initialState !== undefined && !this.replaceYMapState(initialState)) {
       throw new Error('YPlain initialState must be serializable')
@@ -402,17 +449,14 @@ export class YPlain<T extends AnyObject = AnyObject> {
 
     if (!(target instanceof Y.Array)) return false
 
-    const result = tryToYValue(value)
+    const index = hasIndex ? clampIndex(key, target.length) : target.length
+    const itemPath = (hasIndex ? path.slice(0, -1) : path).concat(index)
+    const result = tryToYValue(value, itemPath, this.shouldUseYType)
     if (!result.ok || result.value === undefined) return false
 
-    const index = hasIndex ? clampIndex(key, target.length) : target.length
     target.insert(index, [result.value])
     this.enqueuePatches([
-      {
-        type: 'add',
-        keys: (hasIndex ? path.slice(0, -1) : path).concat(index),
-        value: toJSON(result.value),
-      },
+      { type: 'add', keys: itemPath, value: toJSON(result.value) },
     ])
     return true
   }
@@ -436,7 +480,7 @@ export class YPlain<T extends AnyObject = AnyObject> {
     if (!target) return false
 
     const { parent, key } = target
-    const result = tryToYValue(value)
+    const result = tryToYValue(value, path, this.shouldUseYType)
     if (!result.ok || result.value === undefined) return false
 
     if (parent instanceof Y.Map) {
@@ -497,7 +541,7 @@ export class YPlain<T extends AnyObject = AnyObject> {
       const oldValue = toJSON(parent.get(key))
       if (value === undefined) parent.delete(key)
       else {
-        const result = tryToYValue(value)
+        const result = tryToYValue(value, path, this.shouldUseYType)
         if (!result.ok || result.value === undefined) return false
         parent.set(key, result.value)
         const nextValue = toJSON(result.value)
@@ -523,7 +567,7 @@ export class YPlain<T extends AnyObject = AnyObject> {
       return true
     }
 
-    const result = tryToYValue(value)
+    const result = tryToYValue(value, path, this.shouldUseYType)
     if (!result.ok || result.value === undefined) return false
 
     transactY(parent, () => {
@@ -620,7 +664,7 @@ export class YPlain<T extends AnyObject = AnyObject> {
 
     for (const [key, value] of Object.entries(state)) {
       if (!isYPlainMapKey(key)) return false
-      const result = tryToYValue(value)
+      const result = tryToYValue(value, [key], this.shouldUseYType)
       if (!result.ok) return false
       entries.push([key, result.value])
     }
@@ -632,7 +676,7 @@ export class YPlain<T extends AnyObject = AnyObject> {
       entries.forEach(([key, value]) => this.yMap.set(key, value))
     })
 
-    const nextState = toJSON(this.yMap) as T
+    const nextState = clonePlainValue(state) as T
     if (!notify) {
       this.plainState = nextState
       return true
@@ -1228,9 +1272,13 @@ function transactY(type: Y.AbstractType<any>, fn: () => void) {
   else fn()
 }
 
-function tryToYValue(value: unknown) {
+function tryToYValue(
+  value: unknown,
+  path: YPlainPath = [],
+  shouldUseYType?: YPlainShouldUseYType,
+) {
   try {
-    return { ok: true as const, value: toYValue(value) }
+    return { ok: true as const, value: toYValue(value, path, shouldUseYType) }
   } catch (error) {
     if (error === NON_SERIALIZABLE_ERROR) return { ok: false as const }
     throw error

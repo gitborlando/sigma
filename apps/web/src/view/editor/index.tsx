@@ -7,16 +7,14 @@ import { CommandPalette } from 'src/view/editor/command-palette'
 import { EditorHeaderComp } from 'src/view/editor/header'
 import { LeftPanelComp } from 'src/view/editor/left-panel'
 import { RightPanelComp } from 'src/view/editor/right-panel'
+import { SkeletonLoading } from 'src/view/editor/skeleton-loading'
 import { StageComp } from 'src/view/editor/stage/stage'
 import { EditorContext, useGlobal } from 'src/view/hooks/use-services'
 
-const SkeletonLoading: FC = () => (
-  <img
-    src={Assets.editor.skeleton}
-    alt=''
-    style={{ width: '100vw', height: '100vh', display: 'block' }}
-  />
-)
+const waitNextPaint = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve, 0))
+  })
 
 export const EditorComp: FC<{ demo?: EditorDemo }> = ({ demo }) => {
   const global = useGlobal()
@@ -31,6 +29,9 @@ export const EditorComp: FC<{ demo?: EditorDemo }> = ({ demo }) => {
     let disposed = false
     const editor = new Editor(global)
     iife(async () => {
+      await waitNextPaint()
+      if (disposed) return
+
       const session = editor.resolve('session')
       if (template) {
         const doc = template.create(editor.resolve('docCreator'))

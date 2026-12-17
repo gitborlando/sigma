@@ -134,6 +134,10 @@ export class RenderPipeline extends Service {
     )
   }
 
+  requestFullRender() {
+    this.requestRender('firstFullRender')
+  }
+
   private requestRender(type: SurfaceRenderType) {
     if (this.renderType === type) return
     this.renderType = type

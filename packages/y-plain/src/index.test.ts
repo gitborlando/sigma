@@ -279,6 +279,58 @@ describe('YPlain', () => {
     disposeObserve()
   })
 
+  it('stores plain JSON values when shouldUseYType returns false', () => {
+    const doc = new Y.Doc()
+    const yMap = doc.getMap('state')
+    const plain = new YPlain<{
+      meta: { pageIds: string[] }
+      graphs: Record<
+        string,
+        {
+          childIds: string[]
+          matrix: { tx: number; ty: number }
+          fills: { color: string }[]
+        }
+      >
+    }>(
+      yMap,
+      {
+        meta: { pageIds: ['p1'] },
+        graphs: {
+          n1: {
+            childIds: ['c1'],
+            matrix: { tx: 10, ty: 20 },
+            fills: [{ color: '#fff' }],
+          },
+        },
+      },
+      {
+        mutableContainers: [['graphs']],
+        shouldUseYType: (path) =>
+          path.length <= 2 ||
+          (path.length === 3 && path[0] === 'graphs' && path[2] === 'childIds'),
+      },
+    )
+    const disposeObserve = plain.observe()
+
+    expect(plain.getY(['meta', 'pageIds'])).toBeInstanceOf(Y.Array)
+    expect(plain.getY(['graphs', 'n1'])).toBeInstanceOf(Y.Map)
+    expect(plain.getY(['graphs', 'n1', 'childIds'])).toBeInstanceOf(Y.Array)
+    expect(plain.getY(['graphs', 'n1', 'matrix'])).not.toBeInstanceOf(Y.AbstractType)
+    expect(plain.getY(['graphs', 'n1', 'fills'])).not.toBeInstanceOf(Y.AbstractType)
+
+    expect(plain.insert(['graphs', 'n1', 'childIds'], 'c2')).toBe(true)
+    expect(plain.set(['graphs', 'n1', 'matrix'], { tx: 30, ty: 40 })).toBe(true)
+    expect(plain.getY(['graphs', 'n1', 'matrix'])).toEqual({ tx: 30, ty: 40 })
+    expect(plain.state.graphs.n1).toEqual({
+      childIds: ['c1', 'c2'],
+      matrix: { tx: 30, ty: 40 },
+      fills: [{ color: '#fff' }],
+    })
+
+    disposeObserve()
+  })
+
   it('joins paths for display', () => {
     expect(joinYPlainPath(['nodes', 0, 'name'])).toBe('nodes.0.name')
   })

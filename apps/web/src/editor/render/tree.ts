@@ -13,6 +13,7 @@ export class RenderTree extends Service {
   elements = new Map<string, Elem>()
   dirtyElems = new Set<Elem>()
   hasDirty$ = Signal.create<void>()
+  private suppressDirty = false
 
   sceneRoot!: Elem
 
@@ -36,15 +37,21 @@ export class RenderTree extends Service {
   }
 
   pageFirstRender() {
-    ;[...this.sceneRoot.children].forEach((child) => this.unmountNode(child.id))
+    this.suppressDirty = true
+    this.dirtyElems.clear()
+    try {
+      ;[...this.sceneRoot.children].forEach((child) => this.unmountNode(child.id))
 
-    createGraphTraverse({
-      getDoc: () => this.yDoc.doc,
-      enter: ({ graph }) => {
-        if (!DocHelper.isNode(graph)) return false
-        this.render('add', [GRAPHS, graph.id])
-      },
-    })(this.select.getSelectedPage().childIds)
+      createGraphTraverse({
+        getDoc: () => this.yDoc.doc,
+        enter: ({ graph }) => {
+          if (!DocHelper.isNode(graph)) return false
+          this.render('add', [GRAPHS, graph.id])
+        },
+      })(this.select.getSelectedPage().childIds)
+    } finally {
+      this.suppressDirty = false
+    }
   }
 
   onPatchRender() {
@@ -146,7 +153,7 @@ export class RenderTree extends Service {
   }
 
   private collectDirty(elem: Elem) {
-    if (elem.id === 'sceneRoot') return
+    if (this.suppressDirty || elem.id === 'sceneRoot') return
     this.dirtyElems.add(elem)
     this.hasDirty$.dispatch()
   }

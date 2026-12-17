@@ -83,6 +83,9 @@ export class YDoc extends Service {
     this.plain = autoBind(
       new YPlain(this.yDoc.getMap<unknown>('doc'), doc, {
         mutableContainers: [[GRAPHS]],
+        shouldUseYType: (path) =>
+          path.length <= 2 ||
+          (path.length === 3 && path[0] === GRAPHS && path[2] === 'childIds'),
       }),
     )
 
