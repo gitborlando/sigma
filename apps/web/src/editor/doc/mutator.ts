@@ -39,8 +39,8 @@ export class DocMutator extends Service {
     this.yDoc.set<S.Node>([GRAPHS, node.id, 'height'], height)
   }
 
-  setMatrix(nodeOrPage: S.Node | S.Page, matrix: IMatrix) {
-    this.yDoc.set<S.Node | S.Page>([GRAPHS, nodeOrPage.id, 'matrix'], matrix)
+  setMatrix(node: S.Node, matrix: IMatrix) {
+    this.yDoc.set<S.Node>([GRAPHS, node.id, 'matrix'], matrix)
   }
 
   addNodes(nodes: S.Node[]) {

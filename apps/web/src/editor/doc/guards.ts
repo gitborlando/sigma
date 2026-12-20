@@ -22,6 +22,10 @@ export class DocGuards {
   }
 
   static isParent<T extends S.Parent>(item: AnyObject): item is T {
-    return this.isGraph(item) && 'childIds' in item
+    if (!this.isGraph(item)) return false
+    if (item.type === 'page') return true
+    return (
+      item.type === 'node' && (item.variant === 'frame' || item.variant === 'group')
+    )
   }
 }

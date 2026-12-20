@@ -43,7 +43,7 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
 
       const childIds = 'childIds' in graph ? graph.childIds : undefined
       let ctxParent = parent
-      if (!ctxParent && graph.parentId) {
+      if (!ctxParent && graph.type === 'node' && graph.parentId) {
         const candidate = doc.graphs[graph.parentId]
         if (!candidate) throw new Error(`Item not found: ${graph.parentId}`)
         if (!DocGuards.isParent(candidate))

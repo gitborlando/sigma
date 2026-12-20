@@ -60,9 +60,8 @@ export class DocHelper extends Service {
   getAncestorMatrix(node: S.Node) {
     let found: S.Graph = node
     const matrix = Matrix.identity()
-    while (found.parentId) {
+    while (found.type === 'node' && found.parentId) {
       found = this.finder.findParent(found.parentId)
-      // The scene root has no transform, even though a Page stores a matrix.
       if (found.type === 'node') matrix.prepend(getNodeRenderMatrix(found))
     }
     return matrix

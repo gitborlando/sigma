@@ -11,7 +11,11 @@ export const StageTextEditorComp = observer(() => {
 
   // Observe ancestor patches as well as the edited text's own geometry.
   let ancestorId = node.parentId
-  while (ancestorId) ancestorId = yDoc.observedGraph(ancestorId)?.parentId ?? ''
+  while (ancestorId) {
+    const ancestor = yDoc.observedGraph(ancestorId)
+    if (ancestor?.type !== 'node') break
+    ancestorId = ancestor.parentId
+  }
 
   const matrix = Matrix.of(stageViewport.sceneMatrix).append(
     docHelper.getWorldRenderMatrix(node),

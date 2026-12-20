@@ -14,15 +14,18 @@ namespace S {
     userId: string
   }
 
-  type GraphLike = { id: string; name: string; parentId: string } & MRect
-
   type Graph = Page | Node
 
   type ParentLike = { childIds: string[] }
 
-  type Parent = Extract<Graph, ParentLike>
+  type Parent = Page | Frame | Group
 
-  type Page = GraphLike & ParentLike & { type: 'page'; background?: string }
+  type Page = {
+    type: 'page'
+    id: string
+    name: string
+    background?: string
+  } & ParentLike
 
   type Node = Frame | Group | Rect | Ellipse | Line | Path | Text
 
@@ -39,7 +42,14 @@ namespace S {
     isEnd?: boolean
   }
 
-  type NodeMeta = GraphLike & { type: 'node'; lock: boolean; visible: boolean }
+  type NodeMeta = {
+    id: string
+    name: string
+    parentId: string
+    type: 'node'
+    lock: boolean
+    visible: boolean
+  } & MRect
 
   type NodeEffect = {
     opacity: number

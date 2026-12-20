@@ -18,7 +18,7 @@ export class DocCreator extends Service {
     const page = this.page()
     const meta = this.meta()
     meta.pageIds = [page.id]
-    return Object.assign({ meta }, { graphs: { [page.id]: page }, points: {} })
+    return { meta, graphs: { [page.id]: page } }
   }
 
   meta(): S.Meta {
@@ -37,9 +37,7 @@ export class DocCreator extends Service {
       type: 'page',
       id: `page_${miniId(8)}`,
       childIds: [],
-      parentId: '',
       name: this.createNodeName('page'),
-      ...MRect.identity(Infinity, Infinity).plain(),
     }
   }
 

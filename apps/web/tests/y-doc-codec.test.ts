@@ -52,11 +52,9 @@ class DocFixture {
       },
       graphs: {
         page: {
-          ...DocFixture.geometry,
           type: 'page',
           id: 'page',
           name: '页面',
-          parentId: '',
           childIds: ['frame'],
           background: '#ffffff',
         },
@@ -118,11 +116,14 @@ class DocFixture {
 
     for (const graph of Object.values(plain.state.graphs)) {
       expect(plain.getY(['graphs', graph.id])).toBeInstanceOf(Y.Map)
-      DocFixture.expectPlainObject(plain.getY(['graphs', graph.id, 'matrix']))
       if ('childIds' in graph)
         expect(plain.getY(['graphs', graph.id, 'childIds'])).toBeInstanceOf(Y.Array)
-      if (graph.type === 'page') continue
+      if (graph.type === 'page') {
+        expect(graph).not.toHaveProperty('matrix')
+        continue
+      }
 
+      DocFixture.expectPlainObject(plain.getY(['graphs', graph.id, 'matrix']))
       DocFixture.expectNodeContainers(plain, graph)
     }
   }

@@ -174,7 +174,7 @@ export class NodeAction extends Service {
     const paintOrder: number[] = []
     let child: S.Graph = node
 
-    while (child.parentId) {
+    while (child.type === 'node' && child.parentId) {
       const parent = this.docFinder.findParent(child.parentId)
       ancestors.push(parent)
       paintOrder.push(parent.childIds.indexOf(child.id))
