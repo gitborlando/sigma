@@ -51,18 +51,26 @@ export class Session extends Service {
   private canvasReady = false
   private coverDirty = false
 
-  async setupFile(id: string, doc?: S.Doc, { localOnly = false } = {}) {
+  openLocalDoc(id: string, doc: S.Doc) {
     if (id === this.sessionId) return
 
-    await this.yDoc.setup(id, doc, { persist: !localOnly })
-    if (!localOnly) {
-      await this.ySync.setup(id)
-      this.yAware.init({
-        clientId: this.yDoc.yDoc.clientID,
-        awareness: this.ySync.awareness,
-      })
-    }
+    this.yDoc.create(doc)
+    return this.finishOpen(id, true)
+  }
 
+  async openCloudFile(id: string) {
+    if (id === this.sessionId) return
+
+    await this.yDoc.open(id)
+    await this.ySync.setup(id)
+    this.yAware.init({
+      clientId: this.yDoc.yDoc.clientID,
+      awareness: this.ySync.awareness,
+    })
+    return this.finishOpen(id, false)
+  }
+
+  private finishOpen(id: string, localOnly: boolean) {
     this.effect(this.yDoc.register(this.layerNodeTree.onYDocPatch))
     this.select.selectPage(this.yDoc.doc.meta.pageIds[0])
     this.undo.setup()

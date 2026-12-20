@@ -10,6 +10,7 @@
     "build:web": "pnpm --filter @sigma/web build",
     "typecheck": "pnpm -r --if-present typecheck",
     "typecheck:web": "pnpm --filter @sigma/web typecheck",
+    "test:web": "pnpm --filter @sigma/web test",
     "edgeone": "pnpm --filter @sigma/web edgeone",
     "re-i": "find . -path ./.git -prune -o -name node_modules -type d -prune -exec rm -rf '{}' + && pnpm i"
   },

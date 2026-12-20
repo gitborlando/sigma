@@ -11,6 +11,7 @@
   },
   "include": [
     "src",
+    "tests",
     "../../types",
     "auto-import.ts",
     "auto-imports.d.ts",

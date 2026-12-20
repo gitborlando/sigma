@@ -3,7 +3,7 @@ import equal from 'fast-deep-equal'
 import { action, makeObservable, runInAction } from 'mobx'
 import { Select, type SelectState } from 'src/editor/select'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
-import { Y_STATE_LOCAL_ORIGIN } from 'src/shared/constant'
+import { DOC_MAP_KEY, Y_STATE_LOCAL_ORIGIN } from 'src/shared/constant'
 import * as Y from 'yjs'
 
 const UNTRACKED_ORIGIN = Symbol('untracked')
@@ -45,7 +45,7 @@ export class Undo extends Service {
   @action setup() {
     this.yUndo?.clear()
     this.yUndo?.destroy()
-    this.yUndo = new Y.UndoManager(this.yDoc.yDoc.getMap('doc'), {
+    this.yUndo = new Y.UndoManager(this.yDoc.yDoc.getMap(DOC_MAP_KEY), {
       trackedOrigins: new Set([null, Y_STATE_LOCAL_ORIGIN]),
       captureTimeout: Infinity,
     })

@@ -1,8 +1,9 @@
 import { Service } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
 import { getSet, ThisAsAny } from '@gitborlando/utils'
-import { YPlain, type YPlainChange, type YPlainPatch } from '@gitborlando/y-plain'
+import type { YPlain, YPlainChange, YPlainPatch } from '@gitborlando/y-plain'
 import { createAtom, runInAction, type IAtom } from 'mobx'
+import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
 import { GRAPHS, Y_STATE_LOCAL_ORIGIN } from 'src/shared/constant'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import * as Y from 'yjs'
@@ -72,26 +73,32 @@ export class YDoc extends Service {
     return this.plain.delete
   }
 
-  async setup(id: string, doc?: S.Doc, { persist = true } = {}) {
-    this.yDoc = new Y.Doc()
+  create(doc: S.Doc) {
+    const { yDoc, plain } = YDocCodec.create(doc)
+    this.bind(yDoc, plain)
+  }
+
+  async open(
+    id: string,
+    { persist = true, seed }: { persist?: boolean; seed?: S.Doc } = {},
+  ) {
+    const yDoc = new Y.Doc()
 
     if (persist) {
-      this.persistence = new IndexeddbPersistence(id, this.yDoc)
+      this.persistence = new IndexeddbPersistence(id, yDoc)
       await this.persistence.whenSynced
     }
 
-    this.plain = autoBind(
-      new YPlain(this.yDoc.getMap<unknown>('doc'), doc, {
-        mutableContainers: [[GRAPHS]],
-        shouldUseYType: (path) =>
-          path.length <= 2 ||
-          (path.length === 3 && path[0] === GRAPHS && path[2] === 'childIds'),
-      }),
-    )
+    this.bind(yDoc, YDocCodec.open(yDoc, seed))
+  }
+
+  private bind(yDoc: Y.Doc, plain: YPlain<S.Doc>) {
+    this.yDoc = yDoc
+    this.plain = autoBind(plain)
 
     this.effect(() => {
       this.beforeDestroy$.dispatch()
-      this.yDoc.destroy()
+      yDoc.destroy()
     })
     this.effect(this.plain.observe())
     this.effect(this.plain.subscribe(this.distribute))

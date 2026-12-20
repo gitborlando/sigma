@@ -3,7 +3,7 @@ import { Signal } from '@gitborlando/signal'
 import { AuthAPI, FileAPI, RealtimeAPI } from '@sigma/api'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YRealtime } from 'src/editor/y-adapter/y-realtime'
-import { Y_CLOUD_ORIGIN, Y_REALTIME_ORIGIN } from 'src/shared/constant'
+import { DOC_MAP_KEY, Y_CLOUD_ORIGIN, Y_REALTIME_ORIGIN } from 'src/shared/constant'
 import * as Y from 'yjs'
 
 const SAVE_INTERVAL = 10_000
@@ -65,7 +65,7 @@ class FileSync {
       this.setStatus(this.dirty ? 'pending' : 'synced')
     } catch (error) {
       console.error('Failed to load cloud file', error)
-      this.dirty = this.document.getMap('doc').size > 0
+      this.dirty = this.document.getMap(DOC_MAP_KEY).size > 0
       this.setStatus('error')
     } finally {
       this.initializing = false
@@ -80,7 +80,7 @@ class FileSync {
       this.revision === undefined
     )
       return
-    if (!this.document.getMap('doc').size) return
+    if (!this.document.getMap(DOC_MAP_KEY).size) return
     const snapshot = Y.encodeStateAsUpdate(this.document)
     const generation = this.generation
     this.running = this.fileAPI
@@ -144,7 +144,7 @@ class FileSync {
         this.setStatus('synced')
         return
       }
-      if (!this.document.getMap('doc').size || this.revision === undefined)
+      if (!this.document.getMap(DOC_MAP_KEY).size || this.revision === undefined)
         throw new Error('File content is unavailable')
       this.setStatus('syncing')
       const generation = this.generation

@@ -35,12 +35,12 @@ export const EditorComp: FC<{ demo?: EditorDemo }> = ({ demo }) => {
       const session = editor.resolve('session')
       if (template) {
         const doc = template.create(editor.resolve('docCreator'))
-        await session.setupFile(`template:${template.id}`, doc, { localOnly: true })
+        session.openLocalDoc(`template:${template.id}`, doc)
       } else if (demo) {
         const doc = demo.create(editor.resolve('docCreator'))
-        await session.setupFile(`demo:${demo.id}`, doc, { localOnly: true })
+        session.openLocalDoc(`demo:${demo.id}`, doc)
       } else if (fileId) {
-        await session.setupFile(fileId)
+        await session.openCloudFile(fileId)
       }
       if (!disposed) setEditor(editor)
     })
