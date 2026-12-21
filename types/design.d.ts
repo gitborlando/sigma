@@ -16,16 +16,11 @@ namespace S {
 
   type Graph = Page | Node
 
-  type ParentLike = { childIds: string[] }
+  type NodeBelong = { parentId: string; index: string }
 
   type Parent = Page | Frame | Group
 
-  type Page = {
-    type: 'page'
-    id: string
-    name: string
-    background?: string
-  } & ParentLike
+  type Page = { type: 'page'; id: string; name: string; background?: string }
 
   type Node = Frame | Group | Rect | Ellipse | Line | Path | Text
 
@@ -45,7 +40,7 @@ namespace S {
   type NodeMeta = {
     id: string
     name: string
-    parentId: string
+    belong: NodeBelong
     type: 'node'
     lock: boolean
     visible: boolean
@@ -64,10 +59,13 @@ namespace S {
 
   type NodeLike = NodeMeta & NodeEffect
 
-  type Frame = NodeLike &
-    ParentLike & { variant: 'frame'; radius: number; strokeSide: StrokeSide }
+  type Frame = NodeLike & {
+    variant: 'frame'
+    radius: number
+    strokeSide: StrokeSide
+  }
 
-  type Group = NodeLike & ParentLike & { variant: 'group' }
+  type Group = NodeLike & { variant: 'group' }
 
   type VectorLike = { points: Point[] }
 

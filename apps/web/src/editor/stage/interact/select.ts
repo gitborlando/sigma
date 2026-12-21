@@ -20,6 +20,7 @@ import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageTransformer } from 'src/editor/stage/transformer'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
+import { DocIndex } from 'src/editor/doc/doc-index'
 import { Service, inject } from '@gitborlando/di-service'
 import { Undo } from 'src/editor/action/undo'
 
@@ -43,6 +44,7 @@ export class StageSelect extends Service {
     private readonly selectAction = inject(SelectAction),
     private readonly undo = inject(Undo),
     private readonly yDoc = inject(YDoc),
+    private readonly docIndex = inject(DocIndex),
     private readonly stageViewport = inject(StageViewport),
     private readonly stageTextEditor = inject(StageTextEditor),
     private readonly stagePen = inject(StagePen),
@@ -79,7 +81,7 @@ export class StageSelect extends Service {
     if (!this.select.selection[this.hoverId] && selectIds.length === 1) {
       const ancestor = this.docHelper.findAncestor(
         this.hoverId,
-        (node) => node.parentId === firstOne(selectIds),
+        (node) => node.belong.parentId === firstOne(selectIds),
       )
       this.selectAction.onStageSelect(ancestor.id)
     }
@@ -127,6 +129,7 @@ export class StageSelect extends Service {
 
     const traverser = createGraphTraverse<{ matrix: IMatrix }>({
       getDoc: () => this.yDoc.doc,
+      getChildIds: this.docIndex.childIds,
       enter: (ctx) => {
         const { graph, depth, childIds, forwardCtx } = ctx
         const elem = this.renderTree.findElem(graph.id)
@@ -166,7 +169,7 @@ export class StageSelect extends Service {
         this.marquee = marquee
         AABB.updateFromRect(marqueeAABB, marquee)
         marqueeSelection = {}
-        traverser(this.select.getSelectedPage().childIds)
+        traverser(this.docIndex.childIds(this.select.getSelectedPage().id))
         this.selectAction.replaceSelection(
           hotkeys.shift
             ? { ...this.lastSelection, ...marqueeSelection }

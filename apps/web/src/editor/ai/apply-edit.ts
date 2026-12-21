@@ -9,6 +9,8 @@ import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { normalizeAiEdit } from 'src/editor/ai/normalize-edit'
 import { readAiPageMarker } from 'src/editor/ai/read-page'
 import type { AiFill, AiTarget } from 'src/editor/ai/schema'
+import { DocIndex } from 'src/editor/doc/doc-index'
+import { OrderKey } from 'src/editor/doc/order-key'
 
 type Changes = Extract<
   import('./schema').AiEditResult['operations'][number],
@@ -22,6 +24,7 @@ export class AiEdit extends Service {
     private readonly mutator = inject(DocMutator),
     private readonly select = inject(Select),
     private readonly undo = inject(Undo),
+    private readonly docIndex = inject(DocIndex),
   ) {
     super()
   }
@@ -50,7 +53,7 @@ export class AiEdit extends Service {
       type: 'page',
       parentId: '',
       depth: 0,
-      children: [...page.childIds],
+      children: [...this.docIndex.childIds(page.id)],
     })
     if (target === 'current') {
       const collect = (id: string, parentId: string, depth: number) => {
@@ -58,20 +61,20 @@ export class AiEdit extends Service {
         if (
           !node ||
           node.type !== 'node' ||
-          node.parentId !== parentId ||
+          node.belong.parentId !== parentId ||
           virtual.has(id)
         )
           throw new Error(t('Invalid page structure'))
-        const children = 'childIds' in node ? [...node.childIds] : []
+        const children = [...this.docIndex.childIds(node.id)]
         virtual.set(id, {
           type: node.variant,
-          parentId: node.parentId,
+          parentId: node.belong.parentId,
           depth,
           children,
         })
         children.forEach((child) => collect(child, id, depth + 1))
       }
-      page.childIds.forEach((id) => collect(id, page.id, 1))
+      this.docIndex.childIds(page.id).forEach((id) => collect(id, page.id, 1))
     }
     const ids = new Map<string, string>()
     const deleted: string[] = []
@@ -171,28 +174,13 @@ export class AiEdit extends Service {
       !survivingCreates.length
     )
       return result.summary || t('AI edit')
-    const parents = new Map<string, S.Parent>()
-    const parentFor = (id: string) => {
-      const existing = parents.get(id)
-      if (existing) return existing
-      const source = id === page.id ? page : (doc.graphs[id] as S.Parent)
-      if (!source || !('childIds' in source)) return undefined
-      const parent = { ...source, childIds: [...source.childIds] }
-      parents.set(id, parent)
-      return parent
-    }
     this.yDoc.transact(() => {
       if (target === 'new') {
         this.yDoc.set<S.Page>(['graphs', page.id], page)
         this.yDoc.insert<S.Meta>(['meta', 'pageIds'], page.id)
       }
       for (const id of existingDeleted) {
-        const node = doc.graphs[id] as S.Node
-        const parent = parentFor(node.parentId)
-        if (parent && !deletedIds.has(parent.id)) {
-          this.mutator.deleteChild(parent, node)
-          parent.childIds.splice(parent.childIds.indexOf(id), 1)
-        } else this.yDoc.delete<S.Node>(['graphs', id])
+        this.yDoc.delete<S.Node>(['graphs', id])
       }
       for (const [id, node] of existingChanged) {
         const original = doc.graphs[id] as S.Node
@@ -216,13 +204,39 @@ export class AiEdit extends Service {
             this.yDoc.set(['graphs', id, key], Reflect.get(node, key))
         }
       }
+      const createsByParent = new Map<string, S.Node[]>()
       for (const { node, parentId } of survivingCreates) {
         const final = changed.get(node.id) || node
-        this.mutator.addNodes([final])
-        const parent = parentFor(parentId)!
-        this.mutator.insertChildAt(parent, final)
-        parent.childIds.push(final.id)
-        if ('childIds' in final) parents.set(final.id, { ...final, childIds: [] })
+        const group = createsByParent.get(parentId) ?? []
+        group.push(final)
+        createsByParent.set(parentId, group)
+      }
+      for (const [parentId, nodes] of createsByParent) {
+        const existing = this.docIndex
+          .entries(parentId)
+          .filter(({ id }) => !deletedIds.has(id))
+        const plan = OrderKey.planInsert(
+          existing,
+          existing.length,
+          nodes.map(({ id }) => id),
+        )
+        const nodesById = new Map(nodes.map((node) => [node.id, node]))
+        for (const entry of plan) {
+          const node = nodesById.get(entry.id)
+          if (node) {
+            this.yDoc.set<S.Node>(['graphs', entry.id], {
+              ...node,
+              belong: { parentId, index: entry.index },
+            })
+            continue
+          }
+          const graph = doc.graphs[entry.id]
+          if (graph?.type === 'node')
+            this.yDoc.set<S.Node>(['graphs', entry.id, 'belong'], {
+              parentId: graph.belong.parentId,
+              index: entry.index,
+            })
+        }
       }
     })
     if (target === 'new') this.select.selectPage(page.id)

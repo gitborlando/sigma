@@ -1,6 +1,7 @@
 import Color from 'color'
 import { MRect } from 'src/editor/geometry'
 import type { AiFill, AiPageSnapshot, AiSnapshotNode } from './schema'
+import { GraphIndex } from 'src/editor/doc/graph-index'
 
 const toHex = (value: string) => {
   try {
@@ -44,13 +45,14 @@ export const readAiPage = (doc: S.Doc, pageId: string): AiPageSnapshot => {
   const page = doc.graphs[pageId]
   if (!page || page.type !== 'page') throw new Error(t('No current page'))
   const nodes: AiSnapshotNode[] = []
+  const graphIndex = GraphIndex.fromGraphs(doc.graphs)
   const visited = new Set<string>()
   const visit = (id: string, parentId: string) => {
     const node = doc.graphs[id]
     if (
       !node ||
       node.type !== 'node' ||
-      node.parentId !== parentId ||
+      node.belong.parentId !== parentId ||
       visited.has(id)
     )
       throw new Error(t('Invalid page structure'))
@@ -64,7 +66,7 @@ export const readAiPage = (doc: S.Doc, pageId: string): AiPageSnapshot => {
       id: node.id,
       type: supported ? (node.variant as AiSnapshotNode['type']) : 'unsupported',
       name: node.name,
-      parentId: node.parentId,
+      parentId: node.belong.parentId,
     }
     nodes.push(item)
     if (supported) {
@@ -110,11 +112,11 @@ export const readAiPage = (doc: S.Doc, pageId: string): AiPageSnapshot => {
           align: node.style.align,
           lineHeight: node.style.lineHeight,
         }
-      if (node.variant === 'frame') item.childIds = [...node.childIds]
+      if (node.variant === 'frame') item.childIds = [...graphIndex.childIds(node.id)]
     }
-    if ('childIds' in node) node.childIds.forEach((child) => visit(child, id))
+    graphIndex.childIds(node.id).forEach((child) => visit(child, id))
   }
-  page.childIds.forEach((id) => visit(id, pageId))
+  graphIndex.childIds(pageId).forEach((id) => visit(id, pageId))
   return { pageId, pageName: page.name, nodes }
 }
 
@@ -123,23 +125,24 @@ export const readAiPageMarker = (doc: S.Doc, pageId: string) => {
   const page = doc.graphs[pageId]
   if (!page || page.type !== 'page') throw new Error(t('No current page'))
   const nodes: unknown[] = []
+  const graphIndex = GraphIndex.fromGraphs(doc.graphs)
   const visited = new Set<string>()
   const visit = (id: string, parentId: string) => {
     const node = doc.graphs[id]
     if (
       !node ||
       node.type !== 'node' ||
-      node.parentId !== parentId ||
+      node.belong.parentId !== parentId ||
       visited.has(id)
     )
       throw new Error(t('Invalid page structure'))
     visited.add(id)
-    const children = 'childIds' in node ? node.childIds : undefined
+    const children = graphIndex.childIds(node.id)
     const base = {
       id: node.id,
       type: node.variant,
       name: node.name,
-      parentId: node.parentId,
+      parentId: node.belong.parentId,
       children,
     }
     if (
@@ -166,6 +169,7 @@ export const readAiPageMarker = (doc: S.Doc, pageId: string) => {
     } else nodes.push(base)
     children?.forEach((child) => visit(child, id))
   }
-  page.childIds.forEach((id) => visit(id, pageId))
-  return JSON.stringify({ pageId, name: page.name, childIds: page.childIds, nodes })
+  const childIds = graphIndex.childIds(pageId)
+  childIds.forEach((id) => visit(id, pageId))
+  return JSON.stringify({ pageId, name: page.name, childIds, nodes })
 }

@@ -6,6 +6,7 @@ import { DocHelper } from 'src/editor/doc/helper'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
 import { Select } from 'src/editor/select'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
+import { DocIndex } from 'src/editor/doc/doc-index'
 import { GRAPHS } from 'src/shared/constant'
 
 export class PageAction extends Service {
@@ -13,6 +14,7 @@ export class PageAction extends Service {
     private readonly docFinder = inject(DocFinder),
     private readonly docCreator = inject(DocCreator),
     private readonly yDoc = inject(YDoc),
+    private readonly docIndex = inject(DocIndex),
     private readonly undo = inject(Undo),
     private readonly select = inject(Select),
   ) {
@@ -40,10 +42,11 @@ export class PageAction extends Service {
     this.yDoc.transact(() => {
       createGraphTraverse({
         getDoc: () => doc,
+        getChildIds: this.docIndex.childIds,
         leave: ({ graph }) => {
           this.yDoc.delete([GRAPHS, graph.id])
         },
-      })(currentPage.childIds)
+      })(this.docIndex.childIds(currentPage.id))
       this.yDoc.delete<S.Page>([GRAPHS, page.id])
       this.yDoc.delete<S.Meta>(['meta', 'pageIds', pageIndex])
     })
@@ -58,12 +61,13 @@ export class PageAction extends Service {
       const node = this.docFinder.findNode(id)
       nodes[node.id] = node
       if (DocHelper.isParent(node)) {
-        node.childIds
+        this.docIndex
+          .childIds(node.id)
           .map((id) => this.docFinder.findNode(id))
           .forEach((node) => (nodes[node.id] = node))
       }
     }
-    curPage.childIds.forEach(findNodes)
+    this.docIndex.childIds(curPage.id).forEach(findNodes)
 
     console.log({ meta: this.yDoc.doc.meta, page: curPage, ...nodes })
   }

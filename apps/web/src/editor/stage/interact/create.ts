@@ -85,8 +85,7 @@ export class StageCreate extends Service {
     this.node = this.createNode(dragData)
 
     this.yDoc.transact(() => {
-      this.docMutator.addNodes([this.node])
-      this.docMutator.insertChildAt(this.parent, this.node)
+      this.docMutator.insertNodes(this.parent.id, [this.node])
     })
 
     this.selectAction.onCreateSelect(this.node.id)

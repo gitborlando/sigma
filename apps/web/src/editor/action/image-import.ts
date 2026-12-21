@@ -142,19 +142,22 @@ export class ImageImport extends Service {
     const inverse =
       dropFrame && this.docHelper.getWorldRenderMatrix(dropFrame).invert()
 
+    const roots: S.Node[] = []
+    const allChildren: S.Node[] = []
+    graphics.forEach(({ root: node, children }, index) => {
+      const offset = index * 24
+      const matrix = Matrix.identity().translate(
+        center.x + offset - node.width / 2,
+        center.y + offset - node.height / 2,
+      )
+      if (inverse) matrix.prepend(inverse)
+      node.matrix = matrix.plain()
+      roots.push(node)
+      allChildren.push(...children)
+    })
     this.yDoc.transact(() => {
-      graphics.forEach(({ root: node, children }, index) => {
-        const offset = index * 24
-        const matrix = Matrix.identity().translate(
-          center.x + offset - node.width / 2,
-          center.y + offset - node.height / 2,
-        )
-        if (inverse) matrix.prepend(inverse)
-        node.matrix = matrix.plain()
-        node.parentId = parent.id
-        this.docMutator.addNodes([node, ...children])
-        this.docMutator.insertChildAt(parent, node)
-      })
+      this.docMutator.insertNodes(parent.id, roots)
+      this.docMutator.addNodes(allChildren)
     })
     this.select.replaceSelection(
       Object.fromEntries(graphics.map(({ root }) => [root.id, true])),

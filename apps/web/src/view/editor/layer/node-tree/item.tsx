@@ -15,6 +15,7 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
   ({ nodeInfo }) => {
     const {
       docFinder,
+      docIndex,
       command,
       layerNodeTree,
       stageEvent,
@@ -70,7 +71,10 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
             onDoubleClick={stopPropagation()}
             onMouseDown={stopPropagation()}
             style={{
-              visibility: isParent && node.childIds.length ? 'visible' : 'hidden',
+              visibility:
+                isParent && docIndex.observedChildCount(node.id)
+                  ? 'visible'
+                  : 'hidden',
               transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
               transition: 'transform 0.2s',
             }}

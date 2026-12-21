@@ -1,5 +1,5 @@
 import { Service, inject } from '@gitborlando/di-service'
-import { firstOne, iife, objKeys } from '@gitborlando/utils'
+import { firstOne, objKeys } from '@gitborlando/utils'
 import { Undo } from 'src/editor/action/undo'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocFinder } from 'src/editor/doc/finder'
@@ -14,6 +14,7 @@ import { Select, type Selection } from 'src/editor/select'
 import { StageEvent } from 'src/editor/stage/event'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { GRAPHS } from 'src/shared/constant'
+import { DocIndex } from 'src/editor/doc/doc-index'
 
 type SelectedBranch = { node: S.Node; ancestors: S.Parent[]; paintOrder: number[] }
 
@@ -31,6 +32,7 @@ export class NodeAction extends Service {
     private readonly renderTree = inject(RenderTree),
     private readonly elemDrawer = inject(ElemDrawer),
     private readonly stageEvent = inject(StageEvent),
+    private readonly docIndex = inject(DocIndex),
   ) {
     super()
     autoBind(makeObservable(this))
@@ -50,7 +52,9 @@ export class NodeAction extends Service {
   }
 
   selectAllNodes() {
-    const selectIds = this.select.getSelectedPage().childIds.map((id) => [id, true])
+    const selectIds = this.docIndex
+      .childIds(this.select.getSelectedPage().id)
+      .map((id) => [id, true])
     const selection = Object.fromEntries(selectIds)
     this.select.replaceSelection(selection)
 
@@ -60,9 +64,10 @@ export class NodeAction extends Service {
   deleteSelectedNodes() {
     const traverse = createGraphTraverse({
       getDoc: () => this.yDoc.doc,
+      getChildIds: this.docIndex.childIds,
       leave: ({ graph, parent }) => {
         if (!parent || !DocHelper.isNode(graph)) return
-        this.docMutator.deleteChild(parent, graph)
+        this.docMutator.deleteNodeIds([graph.id])
       },
     })
 
@@ -97,17 +102,28 @@ export class NodeAction extends Service {
 
   reHierarchySelectedNode(type: 'up' | 'down' | 'top' | 'bottom') {
     this.yDoc.transact(() => {
-      this.select.getSelectedNodes().forEach((node) => {
-        const parent = this.docFinder.findParent(node.parentId)
-        let index = parent.childIds.indexOf(node.id)
-        index = iife(() => {
-          if (type === 'up') return index - 1
-          if (type === 'down') return index + 1
-          if (type === 'top') return 0
-          return parent.childIds.length - 1
-        })
-        this.docMutator.reHierarchy(parent, node, index)
-      })
+      const groups = new Map<string, S.Node[]>()
+      for (const node of this.select.getSelectedNodes()) {
+        const parentId = node.belong.parentId
+        const group = groups.get(parentId) ?? []
+        group.push(node)
+        groups.set(parentId, group)
+      }
+      for (const [parentId, nodes] of groups) {
+        const siblingIds = this.docIndex.childIds(parentId)
+        const selectedIds = new Set(nodes.map(({ id }) => id))
+        const movingIds = siblingIds.filter((id) => selectedIds.has(id))
+        const movingIndexes = movingIds.map((id) => siblingIds.indexOf(id))
+        const remainingLength = siblingIds.length - movingIds.length
+        const firstIndex = Math.min(...movingIndexes)
+        const lastIndex = Math.max(...movingIndexes)
+        let slot = remainingLength
+        if (type === 'top') slot = 0
+        if (type === 'up') slot = Math.max(0, firstIndex - 1)
+        if (type === 'down')
+          slot = Math.min(remainingLength, lastIndex - movingIds.length + 2)
+        this.docMutator.reorderNodes(parentId, movingIds, slot)
+      }
     })
 
     this.undo.track('all', t('reorder nodes'))
@@ -125,8 +141,7 @@ export class NodeAction extends Service {
     )
 
     this.yDoc.transact(() => {
-      this.docMutator.addNodes([frame])
-      this.docMutator.insertChildAt(parent, frame, index)
+      this.docMutator.insertNodes(parent.id, [frame], index)
       this.reparentNodes(selected, frame, frameWorldMatrix, 0)
     })
     this.select.replaceSelection({ [frame.id]: true })
@@ -146,9 +161,13 @@ export class NodeAction extends Service {
         Matrix.getLocal(frameWorldMatrix, parentWorldMatrix),
       ).plain(),
     })
-    const index = selected.every((node) => node.parentId === parent.id)
-      ? Math.min(...selected.map((node) => parent.childIds.indexOf(node.id)))
-      : parent.childIds.length
+    const index = selected.every((node) => node.belong.parentId === parent.id)
+      ? Math.min(
+          ...selected.map((node) =>
+            this.docIndex.childIds(parent.id).indexOf(node.id),
+          ),
+        )
+      : this.docIndex.childCount(parent.id)
     return { frame, frameWorldMatrix, index }
   }
 
@@ -174,10 +193,10 @@ export class NodeAction extends Service {
     const paintOrder: number[] = []
     let child: S.Graph = node
 
-    while (child.type === 'node' && child.parentId) {
-      const parent = this.docFinder.findParent(child.parentId)
+    while (child.type === 'node' && child.belong.parentId) {
+      const parent = this.docFinder.findParent(child.belong.parentId)
       ancestors.push(parent)
-      paintOrder.push(parent.childIds.indexOf(child.id))
+      paintOrder.push(this.docIndex.childIds(parent.id).indexOf(child.id))
       child = parent
     }
     return { node, ancestors, paintOrder: paintOrder.reverse() }
@@ -214,12 +233,17 @@ export class NodeAction extends Service {
       this.select.getSelectedPage()
     const nodes = this.getTopSelectedBranches()
       .map(({ node }) => node)
-      .filter((node) => node.parentId !== parent.id)
+      .filter((node) => node.belong.parentId !== parent.id)
     if (!nodes.length) return false
 
     const parentWorldMatrix = this.getParentWorldMatrix(parent)
     this.yDoc.transact(() => {
-      this.reparentNodes(nodes, parent, parentWorldMatrix, parent.childIds.length)
+      this.reparentNodes(
+        nodes,
+        parent,
+        parentWorldMatrix,
+        this.docIndex.childCount(parent.id),
+      )
     })
     return true
   }
@@ -230,14 +254,13 @@ export class NodeAction extends Service {
     parentWorldMatrix: S.Node['matrix'],
     index: number,
   ) {
-    nodes.forEach((node, offset) => {
+    nodes.forEach((node) => {
       const nodeWorldMatrix = this.docHelper.getRootMatrix(node)
       const localMatrix = Matrix.getLocal(nodeWorldMatrix, parentWorldMatrix)
 
-      this.docMutator.removeChild(node.parentId, node.id)
-      this.docMutator.insertChildAt(parent, node, index + offset)
       this.docMutator.setMatrix(node, localMatrix.plain())
     })
+    this.docMutator.reparentNodes(parent.id, nodes, index)
   }
 
   private findDropFrame(elem: Elem, sceneXY: IXY): S.Frame | undefined {
@@ -269,11 +292,13 @@ export class NodeAction extends Service {
     let datumId = ''
 
     if (selectIds.length === 1) {
-      datumId = this.docFinder.findNode(firstOne(selectIds)!).parentId
+      datumId = this.docFinder.findNode(firstOne(selectIds)!).belong.parentId
     }
     if (selectIds.length > 1) {
       const parentIds = new Set<string>()
-      selectIds.forEach((id) => parentIds.add(this.docFinder.findNode(id).parentId))
+      selectIds.forEach((id) =>
+        parentIds.add(this.docFinder.findNode(id).belong.parentId),
+      )
       if (parentIds.size === 1) datumId = firstOne(parentIds)!
       if (parentIds.size > 1) datumId = ''
     }

@@ -71,7 +71,6 @@ export class Session extends Service {
   }
 
   private finishOpen(id: string, localOnly: boolean) {
-    this.effect(this.yDoc.register(this.layerNodeTree.onYDocPatch))
     this.select.selectPage(this.yDoc.doc.meta.pageIds[0])
     this.undo.setup()
 

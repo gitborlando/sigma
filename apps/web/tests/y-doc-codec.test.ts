@@ -17,7 +17,7 @@ class DocFixture {
       ...DocFixture.geometry,
       id,
       name: id,
-      parentId: 'frame',
+      belong: { parentId: 'frame', index: id },
       type: 'node',
       lock: false,
       visible: true,
@@ -51,18 +51,11 @@ class DocFixture {
         userId: 'user',
       },
       graphs: {
-        page: {
-          type: 'page',
-          id: 'page',
-          name: '页面',
-          childIds: ['frame'],
-          background: '#ffffff',
-        },
+        page: { type: 'page', id: 'page', name: '页面', background: '#ffffff' },
         frame: {
           ...DocFixture.node('frame'),
           variant: 'frame',
-          parentId: 'page',
-          childIds: ['rect', 'text', 'path'],
+          belong: { parentId: 'page', index: 'a' },
           radius: 12,
           strokeSide: { type: 'all' },
         },
@@ -116,14 +109,14 @@ class DocFixture {
 
     for (const graph of Object.values(plain.state.graphs)) {
       expect(plain.getY(['graphs', graph.id])).toBeInstanceOf(Y.Map)
-      if ('childIds' in graph)
-        expect(plain.getY(['graphs', graph.id, 'childIds'])).toBeInstanceOf(Y.Array)
+      expect(graph).not.toHaveProperty('childIds')
       if (graph.type === 'page') {
         expect(graph).not.toHaveProperty('matrix')
         continue
       }
 
       DocFixture.expectPlainObject(plain.getY(['graphs', graph.id, 'matrix']))
+      DocFixture.expectPlainObject(plain.getY(['graphs', graph.id, 'belong']))
       DocFixture.expectNodeContainers(plain, graph)
     }
   }

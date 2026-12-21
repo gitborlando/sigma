@@ -5,9 +5,7 @@ import * as Y from 'yjs'
 export class YDocCodec {
   private static readonly options: YPlainOptions = {
     mutableContainers: [[GRAPHS]],
-    shouldUseYType: (path) =>
-      path.length <= 2 ||
-      (path.length === 3 && path[0] === GRAPHS && path[2] === 'childIds'),
+    shouldUseYType: (path) => path.length <= 2,
   }
 
   static create(doc: S.Doc) {

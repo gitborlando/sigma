@@ -5,9 +5,13 @@ import { getNodeRenderMatrix } from 'src/editor/geometry/matrix'
 import { mergeOverrideArray } from 'src/shared/export'
 import { DocFinder } from 'src/editor/doc/finder'
 import { DocGuards } from 'src/editor/doc/guards'
+import { DocIndex } from 'src/editor/doc/doc-index'
 
 export class DocHelper extends Service {
-  constructor(private readonly finder = inject(DocFinder)) {
+  constructor(
+    private readonly finder = inject(DocFinder),
+    private readonly docIndex = inject(DocIndex),
+  ) {
     super()
   }
 
@@ -18,7 +22,7 @@ export class DocHelper extends Service {
   static clone<T extends S.Graph>(item: T, option?: Partial<T>): T {
     const newItem = clone(item)
     newItem.id = item.type === 'page' ? `page_${miniId(8)}` : miniId(8)
-    if ('childIds' in newItem) newItem.childIds = []
+    if (newItem.type === 'node') newItem.belong = { parentId: '', index: '' }
     return mergeOverrideArray(newItem, option || {}) as T
   }
 
@@ -38,21 +42,21 @@ export class DocHelper extends Service {
     const node = this.finder.findGraph(id)
     return (
       DocHelper.isNode(node, 'frame') &&
-      !!node.parentId &&
-      this.isPageById(node.parentId)
+      !!node.belong.parentId &&
+      this.isPageById(node.belong.parentId)
     )
   }
 
   getChildren(parent: S.Parent) {
-    return parent.childIds.map((id) => this.finder.findNode(id))
+    return this.docIndex.childIds(parent.id).map((id) => this.finder.findNode(id))
   }
 
   findAncestor(id: ID | S.Node, utilFunc?: (node: S.Node) => boolean) {
     let node = typeof id === 'string' ? this.finder.findNode(id) : id
-    utilFunc ||= (node: S.Node) => this.isPageById(node.parentId)
-    while (node.parentId) {
+    utilFunc ||= (node: S.Node) => this.isPageById(node.belong.parentId)
+    while (node.belong.parentId) {
       if (utilFunc(node)) return node
-      node = this.finder.findNode(node.parentId)
+      node = this.finder.findNode(node.belong.parentId)
     }
     return node
   }
@@ -60,8 +64,8 @@ export class DocHelper extends Service {
   getAncestorMatrix(node: S.Node) {
     let found: S.Graph = node
     const matrix = Matrix.identity()
-    while (found.type === 'node' && found.parentId) {
-      found = this.finder.findParent(found.parentId)
+    while (found.type === 'node' && found.belong.parentId) {
+      found = this.finder.findParent(found.belong.parentId)
       if (found.type === 'node') matrix.prepend(getNodeRenderMatrix(found))
     }
     return matrix

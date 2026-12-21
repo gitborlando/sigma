@@ -1,10 +1,12 @@
 import { type AnyObject } from '@gitborlando/utils'
 import { DocGuards } from 'src/editor/doc/guards'
+import { GraphIndex } from 'src/editor/doc/graph-index'
 
 export type GraphTraverseOptions<ExtendCtx extends AnyObject = {}> = {
   getDoc: () => S.Doc
   enter?: (ctx: GraphTraverseContext<ExtendCtx>) => boolean | void
   leave?: (ctx: GraphTraverseContext<ExtendCtx>) => void
+  getChildIds?: (parentId: string) => readonly string[]
 }
 
 export type GraphTraverseContext<ExtendCtx extends AnyObject = {}> = {
@@ -15,7 +17,7 @@ export type GraphTraverseContext<ExtendCtx extends AnyObject = {}> = {
   ancestors: S.Parent[]
   stopped: boolean
   stopPropagation: () => void
-  childIds?: string[]
+  childIds?: readonly string[]
   parent?: S.Parent
   forwardCtx?: GraphTraverseContext<ExtendCtx>
 } & ExtendCtx
@@ -27,9 +29,10 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
 
   const traverse = (
     parent: S.Parent | undefined,
-    childIds: string[],
+    childIds: readonly string[],
     depth: number,
     forwardCtx?: GraphTraverseContext<ExtendCtx>,
+    getChildIds?: (parentId: string) => readonly string[],
   ) => {
     let stopped = false
     const stopPropagation = () => (stopped = true)
@@ -41,13 +44,15 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
       const graph = doc.graphs[id]
       if (!graph) return
 
-      const childIds = 'childIds' in graph ? graph.childIds : undefined
+      const graphChildren = DocGuards.isParent(graph)
+        ? getChildIds?.(graph.id)
+        : undefined
       let ctxParent = parent
-      if (!ctxParent && graph.type === 'node' && graph.parentId) {
-        const candidate = doc.graphs[graph.parentId]
-        if (!candidate) throw new Error(`Item not found: ${graph.parentId}`)
+      if (!ctxParent && graph.type === 'node' && graph.belong.parentId) {
+        const candidate = doc.graphs[graph.belong.parentId]
+        if (!candidate) throw new Error(`Item not found: ${graph.belong.parentId}`)
         if (!DocGuards.isParent(candidate))
-          throw new Error(`Parent not found: ${graph.parentId}`)
+          throw new Error(`Parent not found: ${graph.belong.parentId}`)
         ctxParent = candidate
       }
       const ancestors = forwardCtx ? [...forwardCtx.ancestors] : []
@@ -59,7 +64,7 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
         graph,
         index,
         depth,
-        childIds,
+        childIds: graphChildren,
         forwardCtx,
         parent: ctxParent,
         ancestors,
@@ -69,13 +74,20 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
 
       let isContinue = enter?.(ctx) ?? true
 
-      if (isContinue && childIds && DocGuards.isParent(graph)) {
-        traverse(graph, childIds, depth + 1, ctx)
+      if (isContinue && graphChildren && DocGuards.isParent(graph)) {
+        traverse(graph, graphChildren ?? [], depth + 1, ctx, getChildIds)
       }
 
       leave?.(ctx)
     })
   }
 
-  return (ids: string[]) => traverse(undefined, ids, 0)
+  return (ids: readonly string[]) => {
+    const fallbackIndex = options.getChildIds
+      ? undefined
+      : GraphIndex.fromGraphs(options.getDoc().graphs)
+    const getChildIds =
+      options.getChildIds ?? fallbackIndex!.childIds.bind(fallbackIndex)
+    traverse(undefined, ids, 0, undefined, getChildIds)
+  }
 }

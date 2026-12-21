@@ -215,8 +215,7 @@ export class StagePen extends Service {
     if (points.length >= 2 && parent && DocHelper.isParent(parent)) {
       const node = this.makePath(points, parent)
       this.yDoc.transact(() => {
-        this.docMutator.addNodes([node])
-        this.docMutator.insertChildAt(parent, node)
+        this.docMutator.insertNodes(parent.id, [node])
         if (selectNode) this.select.replaceSelection({ [node.id]: true })
       })
       this.undo.track('all', t('create path'))

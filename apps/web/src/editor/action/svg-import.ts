@@ -21,6 +21,7 @@ import {
 } from 'src/editor/action/svg-paint'
 import { parseSvgPath, svgNumbers } from 'src/editor/action/svg-path-parser'
 import { DocCreator } from 'src/editor/doc/creator'
+import { OrderKey } from 'src/editor/doc/order-key'
 import { Matrix } from 'src/editor/geometry'
 import { normalizeVectorPath } from 'src/editor/geometry/path'
 
@@ -79,11 +80,11 @@ export class SvgImport extends Service {
       height: bounds.height * scale,
       fills: [],
     })
-    for (const child of children) {
+    const childIndexes = OrderKey.manyBetween(null, null, children.length)
+    children.forEach((child, index) => {
       child.matrix = Matrix.of(child.matrix).prepend(shift).plain()
-      child.parentId = root.id
-      root.childIds.push(child.id)
-    }
+      child.belong = { parentId: root.id, index: childIndexes[index] }
+    })
     return { root, children, svg: true }
   }
 

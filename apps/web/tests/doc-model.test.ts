@@ -4,6 +4,7 @@ import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
 import { XY } from '@gitborlando/geo'
 import * as Y from 'yjs'
 import { describe, expect, it, vi } from 'vitest'
+import { GraphIndex } from 'src/editor/doc/graph-index'
 
 vi.mock('src/view/i18n/config', () => ({ t: (key: string) => key }))
 vi.stubGlobal('XY', XY)
@@ -26,11 +27,12 @@ describe('document model', () => {
 
     expect(roundTrip).toEqual(doc)
     expect(roundTrip).not.toHaveProperty('points')
-    for (const key of ['width', 'height', 'matrix', 'aspectRatio', 'parentId'])
+    for (const key of ['width', 'height', 'matrix', 'aspectRatio', 'belong'])
       expect(roundTrip.graphs[page.id]).not.toHaveProperty(key)
+    const childIds = GraphIndex.fromGraphs(doc.graphs).childIds(page.id)
     expect(roundTrip.graphs).toMatchObject({
-      [page.childIds[2]]: { points: expect.any(Array) },
-      [page.childIds[3]]: { points: expect.any(Array) },
+      [childIds[2]]: { points: expect.any(Array) },
+      [childIds[3]]: { points: expect.any(Array) },
     })
     const yDoc = new Y.Doc()
     Y.applyUpdate(yDoc, YDocCodec.encode(doc))

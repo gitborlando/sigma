@@ -5,17 +5,25 @@ import { DocCreator } from 'src/editor/doc/creator'
 import type { designTemplates } from 'src/editor/doc/templates'
 import { Elem } from 'src/editor/render/elem/elem'
 import { TextBreaker } from 'src/editor/render/text-break/text-breaker'
+import { GraphIndex } from 'src/editor/doc/graph-index'
+import { DocGuards } from 'src/editor/doc/guards'
 
-function previewBranch(doc: S.Doc, id: ID, context: Elem['context']): Elem[] {
+function previewBranch(
+  doc: S.Doc,
+  graphIndex: GraphIndex,
+  id: ID,
+  context: Elem['context'],
+): Elem[] {
   const node = doc.graphs[id]
   if (node?.type !== 'node' || !node.visible) return []
 
   const branch = new Elem(context, id)
   branch.node = node
   branch.clip = node.variant === 'frame'
-  if ('childIds' in node) {
-    node.childIds
-      .flatMap((childId) => previewBranch(doc, childId, context))
+  if (DocGuards.isParent(node)) {
+    graphIndex
+      .childIds(node.id)
+      .flatMap((childId) => previewBranch(doc, graphIndex, childId, context))
       .forEach((child) => branch.addChild(child))
   }
   return [branch]
@@ -26,7 +34,10 @@ export function renderDocPreviewSvg(doc: S.Doc) {
   if (page?.type !== 'page') return ''
 
   const context = { collectDirty: () => {} }
-  const roots = page.childIds.flatMap((id) => previewBranch(doc, id, context))
+  const graphIndex = GraphIndex.fromGraphs(doc.graphs)
+  const roots = graphIndex
+    .childIds(page.id)
+    .flatMap((id) => previewBranch(doc, graphIndex, id, context))
   const scene = new Elem(context)
   roots.forEach((root) => scene.addChild(root))
   const bounds = roots.length

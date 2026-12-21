@@ -2,21 +2,19 @@ import { stopPropagation } from '@gitborlando/utils/browser'
 import { Matrix, MRect } from 'src/editor/geometry'
 import { Text } from 'src/view/component/primitive/text'
 import { getUprightLabelMatrix } from 'src/view/editor/stage/label-matrix'
-import { useDoc, useSelectPage } from 'src/view/hooks/use-doc'
+import { useSelectPage } from 'src/view/hooks/use-doc'
 import { useSelection } from 'src/view/hooks/use-selection'
 import { useEditorServices } from 'src/view/hooks/use-services'
-import { useShallow } from 'src/view/hooks/use-shallow'
 
 export const StageFrameLabelComp = observer(() => {
   const page = useSelectPage()
-  const frames = useDoc(
-    useShallow((doc) =>
-      (page?.childIds ?? []).flatMap((id) => {
-        const graph = doc.graphs[id]
-        return graph?.type === 'node' && graph.variant === 'frame' ? [graph] : []
-      }),
-    ),
-  )
+  const { docIndex, yDoc } = useEditorServices()
+  const frames = (page ? docIndex.observedChildIds(page.id) : [])
+    .map((id) => yDoc.observedGraph(id))
+    .filter(
+      (graph): graph is S.Frame =>
+        graph?.type === 'node' && graph.variant === 'frame',
+    )
 
   return (
     <>

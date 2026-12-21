@@ -7,6 +7,7 @@ import { createLine } from 'src/editor/geometry/point'
 import { COLOR, themeColor } from 'src/shared/color'
 import { mergeOverrideArray } from 'src/shared/export'
 import { t } from 'src/view/i18n/config'
+import { OrderKey } from 'src/editor/doc/order-key'
 
 export class DocCreator extends Service {
   constructor() {
@@ -36,7 +37,6 @@ export class DocCreator extends Service {
     return {
       type: 'page',
       id: `page_${miniId(8)}`,
-      childIds: [],
       name: this.createNodeName('page'),
     }
   }
@@ -58,7 +58,6 @@ export class DocCreator extends Service {
     return {
       variant: 'frame',
       radius: 0,
-      childIds: [],
       ...nodeBase,
       fills: [this.fillColor(COLOR.white)],
       strokeSide: { type: 'all' },
@@ -68,7 +67,7 @@ export class DocCreator extends Service {
 
   group(option?: Partial<S.Group>): S.Group {
     const nodeBase = this.createNodeBase()
-    return { variant: 'group', childIds: [], ...nodeBase, ...option }
+    return { variant: 'group', ...nodeBase, ...option }
   }
 
   rect(option?: Partial<S.Rect>): S.Rect {
@@ -215,7 +214,7 @@ export class DocCreator extends Service {
       name: '',
       lock: false,
       visible: true,
-      parentId: '',
+      belong: { parentId: '', index: '' },
       ...MRect.identity(100, 100).plain(),
     }
   }
@@ -246,8 +245,24 @@ export class DocCreator extends Service {
   }
 
   addChild(doc: S.Doc, parent: S.Parent, child: S.Node) {
+    const keys = getSet(this.lastKeys, doc, () => this.initializeLastKeys(doc))
+    const lastKey = keys.get(parent.id)
+    const index = OrderKey.between(lastKey, null)
+    keys.set(parent.id, index)
     doc.graphs[child.id] = child
-    parent.childIds.push(child.id)
-    child.parentId = parent.id
+    child.belong = { parentId: parent.id, index }
+  }
+
+  private readonly lastKeys = new WeakMap<S.Doc, Map<string, string>>()
+
+  private initializeLastKeys(doc: S.Doc) {
+    const keys = new Map<string, string>()
+    for (const graph of Object.values(doc.graphs)) {
+      if (graph.type !== 'node') continue
+      const lastKey = keys.get(graph.belong.parentId)
+      if (!lastKey || graph.belong.index > lastKey)
+        keys.set(graph.belong.parentId, graph.belong.index)
+    }
+    return keys
   }
 }

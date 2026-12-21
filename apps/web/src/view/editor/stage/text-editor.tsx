@@ -10,11 +10,11 @@ export const StageTextEditorComp = observer(() => {
   if (!node || node.type !== 'node' || node.variant !== 'text') return null
 
   // Observe ancestor patches as well as the edited text's own geometry.
-  let ancestorId = node.parentId
+  let ancestorId = node.belong.parentId
   while (ancestorId) {
     const ancestor = yDoc.observedGraph(ancestorId)
     if (ancestor?.type !== 'node') break
-    ancestorId = ancestor.parentId
+    ancestorId = ancestor.belong.parentId
   }
 
   const matrix = Matrix.of(stageViewport.sceneMatrix).append(

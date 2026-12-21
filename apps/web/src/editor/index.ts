@@ -15,6 +15,7 @@ import { DocFinder } from 'src/editor/doc/finder'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocMutator } from 'src/editor/doc/mutator'
+import { DocIndex } from 'src/editor/doc/doc-index'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
@@ -72,6 +73,7 @@ const editorServices = {
   docHelper: DocHelper,
   docCreator: DocCreator,
   docMutator: DocMutator,
+  docIndex: DocIndex,
 
   /** stage */
   stageCreate: StageCreate,
