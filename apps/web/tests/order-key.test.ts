@@ -60,6 +60,10 @@ describe('OrderKey', () => {
     expect(OrderKey.planInsert(siblings, 1, [])).toEqual([])
   })
 
+  it.each([-1, 1.5, NaN, Infinity])('rejects an invalid key count %s', (count) => {
+    expect(() => OrderKey.manyBetween(null, null, count)).toThrow(/count/)
+  })
+
   it('rekeys two equal entries and a single insertion between neighbors', () => {
     const crowded = [
       siblings[0],
@@ -112,6 +116,52 @@ describe('OrderKey', () => {
     )
     expectPlan(OrderKey.planReorder(siblings, ['third'], 1), ['third'], 'a0', 'a1')
   })
+
+  it.each([
+    {
+      siblings: [
+        { id: 'before', index: 'a0' },
+        { id: 'occupied-a', index: 'a1' },
+        { id: 'occupied-b', index: 'a1' },
+        { id: 'moving', index: 'a2' },
+        { id: 'after', index: 'a3' },
+      ],
+      movingIds: ['moving'],
+      slot: 2,
+      expectedIds: ['occupied-a', 'moving', 'occupied-b'],
+    },
+    {
+      siblings: [
+        { id: 'before', index: 'a0' },
+        { id: 'occupied-a', index: 'a1' },
+        { id: 'occupied-b', index: 'a1' },
+        { id: 'moving-a', index: 'a2' },
+        { id: 'moving-b', index: 'a3' },
+        { id: 'after', index: 'a4' },
+      ],
+      movingIds: ['moving-a', 'moving-b'],
+      slot: 2,
+      expectedIds: ['occupied-a', 'moving-a', 'moving-b', 'occupied-b'],
+    },
+  ])(
+    'rekeys moves into a same-key collision run',
+    ({ siblings, movingIds, slot, expectedIds }) => {
+      const plan = OrderKey.planReorder(siblings, movingIds, slot)
+      expect(plan.map(({ id }) => id)).toEqual(expectedIds)
+
+      const rewritten = new Map(siblings.map((entry) => [entry.id, entry]))
+      for (const entry of plan) rewritten.set(entry.id, entry)
+      const ordered = [...rewritten.values()].sort(OrderKey.compareEntries)
+      expect(ordered.map(({ id }) => id)).toEqual([
+        'before',
+        ...expectedIds,
+        'after',
+      ])
+      for (let position = 1; position < ordered.length; position++) {
+        expect(ordered[position - 1].index < ordered[position].index).toBe(true)
+      }
+    },
+  )
 
   it.each([-1, 4, 0.5, NaN, Infinity])(
     'rejects an invalid insertion slot %s',

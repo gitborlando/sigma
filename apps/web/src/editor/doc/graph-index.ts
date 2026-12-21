@@ -6,6 +6,16 @@ export type NodeBelong = { readonly parentId: string; readonly index: string }
 export type IndexedGraph = { id: string; type: string; belong?: unknown }
 export type StructureChange = {
   reset: boolean
+  addedIds: ReadonlySet<string>
+  removedIds: ReadonlySet<string>
+  movedIds: ReadonlySet<string>
+  reorderedNodeIds: ReadonlySet<string>
+  affectedParentIds: ReadonlySet<string>
+  previousParents: ReadonlyMap<string, string>
+}
+
+type MutableStructureChange = {
+  reset: boolean
   addedIds: Set<string>
   removedIds: Set<string>
   movedIds: Set<string>
@@ -81,7 +91,10 @@ export class GraphIndex {
       const [root, nodeId, field] = keys
       if (root !== GRAPHS) continue
       if (keys.length === 1) return this.rebuild(graphs)
-      if (typeof nodeId === 'string' && (keys.length === 2 || field === 'belong')) {
+      if (
+        typeof nodeId === 'string' &&
+        (keys.length === 2 || field === 'belong' || field === 'type')
+      ) {
         candidates.add(nodeId)
       }
     }
@@ -95,7 +108,7 @@ export class GraphIndex {
     return change
   }
 
-  private createChange(reset: boolean): StructureChange {
+  private createChange(reset: boolean): MutableStructureChange {
     return {
       reset,
       addedIds: new Set(),
@@ -128,7 +141,7 @@ export class GraphIndex {
   private reconcile(
     nodeId: string,
     next: NodeBelong | undefined,
-    change: StructureChange,
+    change: MutableStructureChange,
     buckets: ParentBuckets,
   ) {
     const previous = this.belongByNode.get(nodeId)
@@ -148,7 +161,7 @@ export class GraphIndex {
   }
 
   private recordChange(
-    change: StructureChange,
+    change: MutableStructureChange,
     nodeId: string,
     previous: NodeBelong | undefined,
     next: NodeBelong | undefined,

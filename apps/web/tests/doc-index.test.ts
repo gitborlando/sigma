@@ -1,4 +1,5 @@
 import type { YPlainPatch } from '@gitborlando/y-plain'
+import { ServiceContainer } from '@gitborlando/di-service'
 import { autorun } from 'mobx'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { GraphIndex, type StructureChange } from 'src/editor/doc/graph-index'
@@ -21,6 +22,7 @@ const replace = (...keys: YPlainPatch['keys']): YPlainPatch => ({
 
 const rootPatch = replace(GRAPHS)
 const namePatch = replace(GRAPHS, 'node', 'name')
+const typePatch = replace(GRAPHS, 'node', 'type')
 
 const emptyChange = {
   reset: false,
@@ -263,6 +265,24 @@ describe('GraphIndex', () => {
     expect(index.childIds('B')).toEqual([])
   })
 
+  it('reconciles indexes when a graph type changes', () => {
+    const graphs = { node: node('node', 'A') }
+    const index = GraphIndex.fromGraphs(graphs)
+    graphs.node.type = 'page'
+    expect(index.applyPatches(graphs, [typePatch])).toMatchObject({
+      removedIds: new Set(['node']),
+      affectedParentIds: new Set(['A']),
+    })
+    expect(index.childIds('A')).toEqual([])
+
+    graphs.node.type = 'node'
+    expect(index.applyPatches(graphs, [typePatch])).toMatchObject({
+      addedIds: new Set(['node']),
+      affectedParentIds: new Set(['A']),
+    })
+    expect(index.childIds('A')).toEqual(['node'])
+  })
+
   it('ignores add/delete and A→B→A, but reconciles A→B→C directly', () => {
     const index = GraphIndex.fromGraphs({
       roundTrip: node('roundTrip', 'A'),
@@ -375,6 +395,32 @@ describe('GraphIndex', () => {
 })
 
 describe('DocIndex', () => {
+  it('keeps methods bound when called after destructuring', () => {
+    const index = new DocIndex()
+    index.rebuild({ node: node('node', 'A') })
+    const { observedChildIds, applyPatches, childIds } = index
+
+    expect(observedChildIds('A')).toEqual(['node'])
+    applyPatches({ node: node('node', 'B') }, [rootPatch])
+    expect(childIds('B')).toEqual(['node'])
+  })
+
+  it('clears subscriptions and atoms when its service container is disposed', () => {
+    const container = new ServiceContainer({ index: DocIndex })
+    const index = container.resolve('index')
+    const onChange = vi.fn()
+    const unhook = index.structureChange$.hook(onChange)
+    const disposeAutorun = autorun(() => index.observedChildIds('A'))
+
+    expect(index['parentAtomMap'].size).toBe(1)
+    container.dispose()
+    expect(index['parentAtomMap'].size).toBe(0)
+    index.rebuild({ node: node('node', 'A') })
+    expect(onChange).not.toHaveBeenCalled()
+    disposeAutorun()
+    unhook()
+  })
+
   it('observes children by parent and ignores ordinary changes', () => {
     const index = new DocIndex()
     const graphs = { node: node('node', 'A') }
@@ -443,7 +489,7 @@ describe('DocIndex', () => {
     disposers.forEach((dispose) => dispose())
   })
 
-  it('notifies MobX before the signal and both read the finalized index', () => {
+  it('direct applyPatches notifies MobX before the signal, both reading the finalized index', () => {
     const index = new DocIndex()
     index.rebuild({ node: node('node', 'A') })
     const notifications: Array<[string, readonly string[], string | undefined]> = []

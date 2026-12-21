@@ -25,6 +25,9 @@ export class OrderKey {
     after: string | null | undefined,
     count: number,
   ) {
+    if (!Number.isSafeInteger(count) || count < 0) {
+      throw new Error(`Invalid key count: ${count}`)
+    }
     return generateNKeysBetween(before ?? null, after ?? null, count)
   }
 

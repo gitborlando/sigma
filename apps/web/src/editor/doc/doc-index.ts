@@ -1,6 +1,7 @@
 import { Service } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
 import { getSet } from '@gitborlando/utils'
+import autoBind from 'auto-bind'
 import type { YPlainPatch } from '@gitborlando/y-plain'
 import { createAtom, runInAction, type IAtom } from 'mobx'
 import {
@@ -13,6 +14,15 @@ export class DocIndex extends Service {
   private readonly graphIndex = new GraphIndex()
   private readonly parentAtomMap = new Map<string, IAtom>()
   readonly structureChange$ = Signal.create<StructureChange>()
+
+  constructor() {
+    super()
+    autoBind(this)
+    this.effect(() => {
+      this.structureChange$.removeAll()
+      this.parentAtomMap.clear()
+    })
+  }
 
   observedChildIds(parentId: string) {
     this.observeParent(parentId)
