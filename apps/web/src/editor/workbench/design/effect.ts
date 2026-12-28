@@ -24,12 +24,13 @@ export abstract class DesignEffect<Key extends DesignEffectKey> extends Service 
   }
 
   protected onSetupValue() {
-    const nodes = this.select.observedSelectedNodes
+    const ids = this.select.selectIds
     this.value = undefined
-    if (nodes.length === 0) return
+    if (!ids.length) return
 
-    const firstValue = nodes[0][this.property]
-    if (this.allNodesSame(nodes, firstValue)) {
+    const values = ids.map((id) => this.yDoc.observedGraphField(id, this.property))
+    const firstValue = values[0]
+    if (values.every((value) => equal(value, firstValue))) {
       this.value = clone(firstValue)
     }
   }
@@ -51,9 +52,5 @@ export abstract class DesignEffect<Key extends DesignEffectKey> extends Service 
         this.yDoc.set(path, nextValue)
       })
     })
-  }
-
-  private allNodesSame(nodes: S.Node[], firstValue: DesignEffectValue<Key>) {
-    return nodes.every((node) => equal(node[this.property], firstValue))
   }
 }

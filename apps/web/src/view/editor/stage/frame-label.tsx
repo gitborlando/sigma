@@ -2,31 +2,31 @@ import { stopPropagation } from '@gitborlando/utils/browser'
 import { Matrix, MRect } from 'src/editor/geometry'
 import { Text } from 'src/view/component/primitive/text'
 import { getUprightLabelMatrix } from 'src/view/editor/stage/label-matrix'
-import { useSelectPage } from 'src/view/hooks/use-doc'
 import { useSelection } from 'src/view/hooks/use-selection'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const StageFrameLabelComp = observer(() => {
-  const page = useSelectPage()
-  const { docIndex, yDoc } = useEditorServices()
-  const frames = (page ? docIndex.observedChildIds(page.id) : [])
-    .map((id) => yDoc.observedGraph(id))
-    .filter(
-      (graph): graph is S.Frame =>
-        graph?.type === 'node' && graph.variant === 'frame',
-    )
+  const { docIndex, select, yDoc } = useEditorServices()
+  const pageId = select.selectPageId
+  if (!pageId) return null
+
+  const frameIds = docIndex.observedChildIds(pageId).filter((id) => {
+    const graph = yDoc.doc.graphs[id]
+    return graph?.type === 'node' && graph.variant === 'frame'
+  })
 
   return (
     <>
-      {frames.map((frame) => (
-        <FrameLabel key={frame.id} frame={frame} />
+      {frameIds.map((id) => (
+        <FrameLabel key={id} id={id} />
       ))}
     </>
   )
 })
 
-const FrameLabel = observer(({ frame }: { frame: S.Frame }) => {
+const FrameLabel = observer(({ id }: { id: ID }) => {
   const {
+    yDoc,
     docHelper,
     stageViewport,
     stageEvent,
@@ -34,7 +34,10 @@ const FrameLabel = observer(({ frame }: { frame: S.Frame }) => {
     stageInteract,
     stageTransformer,
   } = useEditorServices()
-  const selected = useSelection()[frame.id]
+  const selected = useSelection()[id]
+  const frame = yDoc.observedGraph(id)
+  if (frame?.type !== 'node' || frame.variant !== 'frame') return null
+
   const { sceneAABB, sceneMatrix, zoom } = stageViewport
   const { width, height } = frame
   const worldMatrix = docHelper.getRootMatrix(frame)

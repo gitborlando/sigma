@@ -35,6 +35,7 @@ export class RenderTree extends Service {
   }
 
   pageFirstRender() {
+    this.yDoc.observeGraphsReset()
     this.suppressDirty = true
     this.dirtyElems.clear()
     try {

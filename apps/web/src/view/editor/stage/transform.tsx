@@ -1,12 +1,12 @@
 import { twoDecimal } from '@gitborlando/geo'
 import { isLeftMouse, stopPropagation } from '@gitborlando/utils/browser'
 import hotkeys from 'hotkeys-js'
+import { comparer, computed } from 'mobx'
 import type { MouseEvent } from 'react'
 import { Matrix, type MRect } from 'src/editor/geometry'
 import type { TRBL } from 'src/editor/utils'
 import { Text } from 'src/view/component/primitive/text'
 import { getUprightLabelMatrix } from 'src/view/editor/stage/label-matrix'
-import { useSelectNodes } from 'src/view/hooks/use-doc'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 const sides: TRBL[] = ['top', 'right', 'bottom', 'left']
@@ -23,8 +23,29 @@ const cornerSigns = [
   [-1, 1],
 ]
 
+const useSelectionAncestors = () => {
+  const { docIndex, select, yDoc } = useEditorServices()
+  const ancestors = useMemo(() => {
+    const collectAncestors = () => {
+      const parents = new Map<ID, S.Graph>()
+      for (const node of select.observedSelectedNodes) {
+        let parentId = docIndex.parentOf(node.id)
+        while (parentId && !parents.has(parentId)) {
+          if (yDoc.doc.graphs[parentId]?.type !== 'node') break
+          parents.set(parentId, yDoc.observedGraph(parentId))
+          parentId = docIndex.parentOf(parentId)
+        }
+      }
+      return [...parents.values()]
+    }
+    return computed(collectAncestors, { equals: comparer.shallow })
+  }, [docIndex, select, yDoc])
+  return ancestors.get()
+}
+
 export const StageTransformComp = observer(() => {
   const {
+    select,
     stageEvent,
     stageInteract,
     stagePen,
@@ -32,14 +53,15 @@ export const StageTransformComp = observer(() => {
     stageTransformer,
     stageViewport,
   } = useEditorServices()
-  const selectNodes = useSelectNodes()
+  const selectNodes = select.observedSelectedNodes
+  const ancestors = useSelectionAncestors()
   const { isSelectOneLine, isMoving, isResizing, isRotating, mrect } =
     stageTransformer
   const { sceneMatrix, zoom } = stageViewport
 
   useLayoutEffect(() => {
-    stageTransformer.setup(selectNodes.filter(Boolean))
-  }, [stageTransformer, selectNodes])
+    stageTransformer.setup(selectNodes)
+  }, [stageTransformer, selectNodes, ancestors])
 
   if (
     !selectNodes.length ||

@@ -1,14 +1,13 @@
 import { Dragger } from '@gitborlando/toolkit/browser'
 import { ScrollArea } from 'src/view/component/control/scroll-area'
-import { useDoc } from 'src/view/hooks/use-doc'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { LayerPageListHeaderComp } from 'src/view/editor/layer/page-list/header'
 import { LayerPageListItemComp } from 'src/view/editor/layer/page-list/item'
 
 export const LayerPageListComp: FC<{}> = observer(({}) => {
-  const { docFinder, layerPageList } = useEditorServices()
+  const { yDoc, layerPageList } = useEditorServices()
   const { panelHeight, isCollapsed } = layerPageList
-  const meta = useDoc((doc) => doc.meta)
+  const pageIds = yDoc.observedMeta('pageIds')
   const [dragger] = useState(() => new Dragger())
 
   return (
@@ -21,16 +20,9 @@ export const LayerPageListComp: FC<{}> = observer(({}) => {
             className={cls('content')}
             style={{ height: panelHeight - 37 }}>
             <ScrollArea>
-              {meta.pageIds.map((id) => {
-                const page = docFinder.findPage(id)
-                return (
-                  <LayerPageListItemComp
-                    key={page.id}
-                    name={page.name}
-                    id={page.id}
-                  />
-                )
-              })}
+              {pageIds.map((id) => (
+                <LayerPageListItemComp key={id} id={id} />
+              ))}
             </ScrollArea>
           </G>
           <G

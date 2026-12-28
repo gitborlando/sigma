@@ -20,7 +20,6 @@ import { EditorHeaderDevSnapshotComp } from 'src/view/editor/header/dev-snapshot
 import { EditorHeaderHistoryComp } from 'src/view/editor/header/history'
 import { EditorHeaderSettingComp } from 'src/view/editor/header/setting'
 import { EditorHeaderZoomComp } from 'src/view/editor/header/zoom'
-import { useDoc } from 'src/view/hooks/use-doc'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { AiPanel } from 'src/view/editor/ai/panel'
 import { CommandPaletteButton } from 'src/view/editor/command-palette'
@@ -103,7 +102,7 @@ const SyncStatusComp: FC<{}> = observer(() => {
 const DocNameComp: FC<{}> = observer(({}) => {
   const [canEdit, setCanEdit] = useState(false)
   const { yDoc, undo } = useEditorServices()
-  const docName = useDoc((doc) => doc.meta.name)
+  const docName = yDoc.observedMeta('name')
 
   const handleRename = (name: string) => {
     undo.untrack(() => yDoc.set<S.Meta>(['meta', 'name'], name))

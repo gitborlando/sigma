@@ -1,7 +1,7 @@
 import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
 import equal from 'fast-deep-equal'
-import { intercept, makeObservable, runInAction, untracked } from 'mobx'
+import { comparer, intercept, makeObservable, runInAction, untracked } from 'mobx'
 import { DocFinder } from 'src/editor/doc/finder'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 
@@ -29,12 +29,12 @@ export class Select extends Service {
     )
   }
 
-  @computed get selectIds() {
+  @computed({ equals: comparer.shallow }) get selectIds() {
     const graphs = this.yDoc.observedGraphs()
     return Object.keys(this.selection).filter((id) => graphs[id]?.type === 'node')
   }
 
-  get observedSelectedNodes() {
+  @computed({ equals: comparer.shallow }) get observedSelectedNodes() {
     return this.selectIds.map((id) => this.yDoc.observedGraph(id) as S.Node)
   }
 
@@ -44,7 +44,6 @@ export class Select extends Service {
   }
 
   getSelectedPage() {
-    this.yDoc.observeGraphsReset()
     return this.docFinder.findPage(untracked(() => this.selectPageId))
   }
 

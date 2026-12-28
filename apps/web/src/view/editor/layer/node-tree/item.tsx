@@ -6,7 +6,6 @@ import { EditableText } from 'src/view/component/control/editable-text'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { Icon } from 'src/view/component/primitive/svg-icon'
 import { useContextMenu } from 'src/view/features/context-menu'
-import { useDoc } from 'src/view/hooks/use-doc'
 import { useSelection } from 'src/view/hooks/use-selection'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { LayerNodeTreePathIcon } from 'src/view/editor/layer/node-tree/path-icon'
@@ -14,7 +13,7 @@ import { LayerNodeTreePathIcon } from 'src/view/editor/layer/node-tree/path-icon
 export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observer(
   ({ nodeInfo }) => {
     const {
-      docFinder,
+      yDoc,
       docIndex,
       command,
       layerNodeTree,
@@ -25,13 +24,15 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
     } = useEditorServices()
     const { id, indent, ancestorIds } = nodeInfo
     const { toggleNodeExpanded, getNodeExpanded } = layerNodeTree
-    const node = useDoc(() => docFinder.findNode(id) as S.Node)
     const contextMenu = useContextMenu()
+    const selection = useSelection()
+    const node = yDoc.doc.graphs[id] as S.Node | undefined
+    if (!node) return null
 
+    const name = yDoc.observedGraphField(id, 'name')
     const isParent = DocGuards.isParent(node)
     const expanded = !!getNodeExpanded(id)
 
-    const selection = useSelection()
     const selected = selection[id]
     const subSelected = ancestorIds.some((ancestor) => selection[ancestor])
 
@@ -84,7 +85,7 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
         <LayerNodeIcon node={node} />
         <EditableText
           editing={nodeAction.renamingNodeId === id}
-          value={node.name || '未命名'}
+          value={name || '未命名'}
           onCommit={(name) => nodeAction.renameNode(id, name)}
           onCancel={() => (nodeAction.renamingNodeId = '')}
           onDoubleClick={() => (nodeAction.renamingNodeId = id)}
@@ -94,14 +95,19 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
   },
 )
 
-const LayerNodeIcon = ({ node }: { node: S.Node }) => {
-  if (node.variant === 'path') return <LayerNodeTreePathIcon node={node} />
+const LayerNodeIcon = observer(({ node }: { node: S.Node }) => {
+  const { yDoc } = useEditorServices()
+  if (node.variant === 'path') {
+    const points = yDoc.observedGraphField<S.Path, 'points'>(node.id, 'points')
+    if (!points) return null
+    return <LayerNodeTreePathIcon node={{ ...node, points }} />
+  }
   return (
     <Icon
       src={Assets.editor.node[node.variant as keyof typeof Assets.editor.node]}
     />
   )
-}
+})
 
 const cls = classes(css`
   @layer local-components {

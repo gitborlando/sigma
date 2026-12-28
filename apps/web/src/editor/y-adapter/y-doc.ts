@@ -1,6 +1,5 @@
 import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
-import { getSet } from '@gitborlando/utils'
 import type { YPlain, YPlainChange, YPlainPatch } from '@gitborlando/y-plain'
 import { createAtom, runInAction, type IAtom } from 'mobx'
 import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
@@ -26,7 +25,9 @@ export class YDoc extends Service {
 
   private downstream = new Set<YDocDownstream>()
 
+  private metaFieldAtomMap = new Map<keyof S.Meta, IAtom>()
   private graphAtomMap = new Map<ID, IAtom>()
+  private graphFieldAtomMap = new Map<ID, Map<string, IAtom>>()
   private graphsAtom = createAtom('YDoc.graphs')
   private graphsResetAtom = createAtom('YDoc.graphsReset')
 
@@ -35,14 +36,49 @@ export class YDoc extends Service {
     autoBind(this)
   }
 
+  private observeKey<Key extends string>(
+    atoms: Map<Key, IAtom>,
+    key: Key,
+    name: string,
+    onEmpty?: () => void,
+  ) {
+    const existing = atoms.get(key)
+    if (existing) return existing.reportObserved()
+
+    const atom = createAtom(name, undefined, () => {
+      if (atoms.get(key) !== atom) return
+      atoms.delete(key)
+      if (!atoms.size) onEmpty?.()
+    })
+    if (!atom.reportObserved()) return false
+    atoms.set(key, atom)
+    return true
+  }
+
+  observedMeta<Key extends keyof S.Meta>(key: Key): S.Meta[Key] {
+    this.observeKey(this.metaFieldAtomMap, key, `YDoc.meta.${key}`)
+    return this.doc.meta[key]
+  }
+
   observedGraph(id: ID) {
-    getSet(this.graphAtomMap, id, () => {
-      const atom = createAtom(`YDoc.graphs.${id}`, undefined, () => {
-        if (this.graphAtomMap.get(id) === atom) this.graphAtomMap.delete(id)
-      })
-      return atom
-    }).reportObserved()
+    this.observeKey(this.graphAtomMap, id, `YDoc.graphs.${id}`)
     return this.doc.graphs[id]
+  }
+
+  observedGraphField<T extends S.Graph = S.Node, Key extends keyof T = keyof T>(
+    id: ID,
+    field: Key,
+  ): T[Key] | undefined {
+    const existing = this.graphFieldAtomMap.get(id)
+    const fields = existing ?? new Map<string, IAtom>()
+    const key = String(field)
+    const observed = this.observeKey(fields, key, `YDoc.graphs.${id}.${key}`, () => {
+      if (this.graphFieldAtomMap.get(id) === fields)
+        this.graphFieldAtomMap.delete(id)
+    })
+    if (!existing && observed) this.graphFieldAtomMap.set(id, fields)
+
+    return (this.doc.graphs[id] as T | undefined)?.[field]
   }
 
   observedGraphs() {
@@ -100,6 +136,9 @@ export class YDoc extends Service {
 
     this.effect(() => {
       this.beforeDestroy$.dispatch()
+      this.graphAtomMap.clear()
+      this.graphFieldAtomMap.clear()
+      this.metaFieldAtomMap.clear()
       yDoc.destroy()
     })
     this.effect(this.plain.observe())
@@ -142,30 +181,48 @@ export class YDoc extends Service {
 
       this.downstream.forEach((handle) => handle(patches))
       patches.forEach((patch) => {
-        // Whole-document restores rebuild the page through graphsResetAtom.
         if (patch.keys[0] === GRAPHS && patch.keys.length === 1) return
         this.flushPatch$.dispatch(patch)
       })
 
-      runInAction(() => {
-        for (const { keys, type } of patches) {
-          const [root, id] = keys
-          if (root !== GRAPHS) continue
-          if (keys.length === 1) {
-            this.graphAtomMap.forEach((atom) => atom.reportChanged())
-            this.graphsAtom.reportChanged()
-            this.graphsResetAtom.reportChanged()
-            continue
-          }
-          if (typeof id !== 'string') continue
-          this.graphAtomMap.get(id)?.reportChanged()
-
-          if (keys.length !== 2 || type === 'replace') continue
-
-          if (type === 'remove') this.graphAtomMap.delete(id)
-          this.graphsAtom.reportChanged()
-        }
-      })
+      const changed = new Set<IAtom>()
+      for (const patch of patches) this.collectChangedAtoms(patch, changed)
+      runInAction(() => changed.forEach((atom) => atom.reportChanged()))
     })
+  }
+
+  private collectChangedAtoms({ keys, type }: YDocPatch, changed: Set<IAtom>) {
+    const [root, id, field] = keys
+    const add = (atom?: IAtom) => {
+      if (atom) changed.add(atom)
+    }
+    if (root === 'meta') {
+      if (keys.length === 1) this.metaFieldAtomMap.forEach(add)
+      else add(this.metaFieldAtomMap.get(id as keyof S.Meta))
+      return
+    }
+    if (root !== GRAPHS) return
+    if (keys.length === 1) {
+      this.graphAtomMap.forEach(add)
+      this.graphFieldAtomMap.forEach((fields) => fields.forEach(add))
+      changed.add(this.graphsAtom)
+      changed.add(this.graphsResetAtom)
+      return
+    }
+    if (typeof id !== 'string') return
+
+    add(this.graphAtomMap.get(id))
+    const fields = this.graphFieldAtomMap.get(id)
+    if (keys.length >= 3) {
+      add(fields?.get(String(field)))
+      return
+    }
+
+    fields?.forEach(add)
+    if (type === 'remove') {
+      this.graphAtomMap.delete(id)
+      this.graphFieldAtomMap.delete(id)
+    }
+    if (type !== 'replace') changed.add(this.graphsAtom)
   }
 }

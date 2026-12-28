@@ -1,6 +1,5 @@
 import { Service } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
-import { getSet } from '@gitborlando/utils'
 import autoBind from 'auto-bind'
 import type { YPlainPatch } from '@gitborlando/y-plain'
 import { createAtom, runInAction, type IAtom } from 'mobx'
@@ -70,13 +69,17 @@ export class DocIndex extends Service {
   }
 
   private observeParent(parentId: string) {
-    getSet(this.parentAtomMap, parentId, () => {
-      const atom = createAtom(`DocIndex.children.${parentId}`, undefined, () => {
-        if (this.parentAtomMap.get(parentId) === atom)
-          this.parentAtomMap.delete(parentId)
-      })
-      return atom
-    }).reportObserved()
+    const existing = this.parentAtomMap.get(parentId)
+    if (existing) {
+      existing.reportObserved()
+      return
+    }
+
+    const atom = createAtom(`DocIndex.children.${parentId}`, undefined, () => {
+      if (this.parentAtomMap.get(parentId) === atom)
+        this.parentAtomMap.delete(parentId)
+    })
+    if (atom.reportObserved()) this.parentAtomMap.set(parentId, atom)
   }
 
   private notify(change: StructureChange) {

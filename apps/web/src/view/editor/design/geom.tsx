@@ -8,25 +8,23 @@ import { MIXED_VALUE } from 'src/shared/constant'
 import { Btn } from 'src/view/component/primitive/btn'
 import { InputNum, type InputNumProps } from 'src/view/component/control/input-num'
 import { Icon } from 'src/view/component/primitive/svg-icon'
-import { useSelectNodes } from 'src/view/hooks/use-doc'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 const useSetGeomValue = () => {
-  const { designGeom, undo } = useEditorServices()
-  const nodes = useSelectNodes()
+  const { designGeom, select, undo } = useEditorServices()
 
   return (geomKey: DesignGeomKey, value: DesignGeomFieldValue) => {
-    designGeom.setGeom(nodes, { [geomKey]: value })
+    designGeom.setGeom(select.getSelectedNodes(), { [geomKey]: value })
     undo.track('state', `${t('modify geometry property')}: ${geomKey}`)
   }
 }
 
 export const DesignGeomComp: FC<{}> = observer(({}) => {
-  const { designGeom, stageViewport } = useEditorServices()
+  const { designGeom, select, stageViewport } = useEditorServices()
   const { currentFields, currentGeom, setupGeom } = designGeom
   const currentKeys = new Set(currentFields.map(({ key }) => key))
   const { zoom } = stageViewport
-  const nodes = useSelectNodes()
+  const nodes = select.observedSelectedNodes
   const setGeomValue = useSetGeomValue()
 
   useLayoutEffect(() => setupGeom(nodes), [nodes, setupGeom])
@@ -96,13 +94,12 @@ export const DesignGeomComp: FC<{}> = observer(({}) => {
 })
 
 const FlipComp: FC<{}> = observer(({}) => {
-  const { designGeom, stageTransformer, undo } = useEditorServices()
+  const { designGeom, select, stageTransformer, undo } = useEditorServices()
   const { currentGeom, setupSlideGeom } = designGeom
-  const nodes = useSelectNodes()
   const setGeomValue = useSetGeomValue()
 
   const handleFlip = (mask: 1 | 2) => {
-    if (nodes.length > 1) {
+    if (select.getSelectedNodes().length > 1) {
       stageTransformer.flip(mask === 1 ? 'x' : 'y')
       undo.track('state', `${t('modify geometry property')}: flip`)
       return
@@ -114,7 +111,7 @@ const FlipComp: FC<{}> = observer(({}) => {
   }
 
   const handleRotate90 = () => {
-    setupSlideGeom(nodes, 'rotation')?.(90)
+    setupSlideGeom(select.getSelectedNodes(), 'rotation')?.(90)
     undo.track('state', `${t('modify geometry property')}: rotation`)
   }
 
@@ -216,9 +213,8 @@ const GeomItem: FC<{
         ? input
         : `${twoDecimal(Number(value))}`) as InputNumProps['formatter'],
   }) => {
-    const { designGeom } = useEditorServices()
+    const { designGeom, select } = useEditorServices()
     const { setupSlideGeom } = designGeom
-    const nodes = useSelectNodes()
     const setGeomValue = useSetGeomValue()
     const slideSessionRef = useRef<ReturnType<typeof setupSlideGeom>>()
 
@@ -235,9 +231,12 @@ const GeomItem: FC<{
         parser={parser}
         specialValue={{ value: MIXED_VALUE, label: t('mixed') }}
         slideRate={slideRate}
-        beforeSlide={() =>
-          (slideSessionRef.current = setupSlideGeom(nodes, geomKey))
-        }
+        beforeSlide={() => {
+          slideSessionRef.current = setupSlideGeom(
+            select.getSelectedNodes(),
+            geomKey,
+          )
+        }}
         onSlide={(delta) => slideSessionRef.current?.(delta)}
         onCommit={handleEnd}
       />
