@@ -1,14 +1,13 @@
 import { Dialog } from '@ark-ui/react/dialog'
 import { Portal } from '@ark-ui/react/portal'
 import { X } from 'lucide-react'
-import { Try } from 'src/shared/export'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { useGlobalServices } from 'src/view/hooks/use-services'
-import { useHomeState } from 'src/view/states/home'
 import { SplitLoginDialogComp } from './split-dialog'
 
-export const LoginDialogComp: FC<{}> = observer(({}) => {
-  const homeState = useHomeState()
+type LoginDialogProps = { open: boolean; onOpenChange: (open: boolean) => void }
+
+export const LoginDialogComp = ({ open, onOpenChange }: LoginDialogProps) => {
   const { authAPI } = useGlobalServices()
   const [mode, setMode] = useState<'options' | 'wechat'>('options')
   const [loading, setLoading] = useState(false)
@@ -21,12 +20,12 @@ export const LoginDialogComp: FC<{}> = observer(({}) => {
   }
 
   useEffect(() => {
-    if (!homeState.loginDialogOpened) reset()
-  }, [homeState.loginDialogOpened])
+    if (!open) reset()
+  }, [open])
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) reset()
-    homeState.loginDialogOpened = nextOpen
+    onOpenChange(nextOpen)
   }
 
   const handleGoogleLogin = async () => {
@@ -35,11 +34,13 @@ export const LoginDialogComp: FC<{}> = observer(({}) => {
     setLoading(true)
     setError(null)
 
-    await Try(
-      () => authAPI.signInWithOAuth({ provider: 'google' }),
-      () => setError(t('google login failed')),
-      () => setLoading(false),
-    )
+    try {
+      await authAPI.signInWithOAuth({ provider: 'google' })
+    } catch {
+      setError(t('google login failed'))
+    } finally {
+      setLoading(false)
+    }
   }
 
   const contentProps = {
@@ -56,7 +57,7 @@ export const LoginDialogComp: FC<{}> = observer(({}) => {
 
   return (
     <Dialog.Root
-      open={homeState.loginDialogOpened}
+      open={open}
       onOpenChange={({ open: nextOpen }) => handleOpenChange(nextOpen)}
       lazyMount
       unmountOnExit>
@@ -77,7 +78,7 @@ export const LoginDialogComp: FC<{}> = observer(({}) => {
       </Portal>
     </Dialog.Root>
   )
-})
+}
 const cls = classes(css`
   &-backdrop {
     position: fixed;

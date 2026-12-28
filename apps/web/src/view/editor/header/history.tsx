@@ -42,9 +42,9 @@ export const EditorHeaderHistoryComp: FC<{}> = observer(({}) => {
           isDEV && (
             <ListItem
               label='Log undo/redo info'
-              checked={setting.dev.logUndoRedoInfo}
+              checked={setting.values.dev.logUndoRedoInfo}
               onChecked={(value) => {
-                setting.dev.logUndoRedoInfo = value
+                setting.values.dev.logUndoRedoInfo = value
               }}
             />
           )
@@ -93,7 +93,6 @@ const HistoryItemComp: FC<{ info: UndoInfo; active: boolean }> = observer(
             onClick={copyDescription}
           />
         }
-        onClick={() => console.log('undoInfo', info)}
       />
     )
   },
@@ -105,8 +104,7 @@ const cls = classes(css`
     height: 36px;
     padding-inline: 12px 8px;
     border-bottom: 1px solid var(--gray-border);
-    ${styles.textLabel}
-    cursor: pointer;
+    font-size: var(--font-size-sm);
     &[data-active='true'] {
       background-color: var(--color-bg-half);
       color: var(--color);

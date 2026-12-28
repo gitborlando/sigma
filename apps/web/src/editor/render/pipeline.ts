@@ -36,11 +36,7 @@ export class RenderPipeline extends Service {
 
   private topCanvasRequest?: number
 
-  private fullRenderElemsMinHeap: TinyQueue<{
-    elem: Elem
-    selfIndex: number
-    layerIndex: number
-  }> = new TinyQueue()
+  private fullRenderElemsMinHeap = new TinyQueue<Elem>()
   @observable private hasPendingSlices = false
 
   private elemLatestPaintRectMap?: Map<Elem, AABB>
@@ -64,7 +60,7 @@ export class RenderPipeline extends Service {
   }
 
   get isSliceRendering() {
-    return this.setting.needSliceRender && this.hasPendingSlices
+    return this.setting.values.needSliceRender && this.hasPendingSlices
   }
 
   onCanvasInited() {
@@ -149,10 +145,11 @@ export class RenderPipeline extends Service {
     if (type !== 'nextFullRender') this.renderTasks.length = 0
 
     this.renderTasks.push(() => {
-      if (type === 'firstFullRender' || this.setting.fullRender) {
+      if (type === 'firstFullRender' || this.setting.values.fullRender) {
         this.renderSurface.clearSurface()
       }
-      const isPartialRender = type === 'partialRender' && !this.setting.fullRender
+      const isPartialRender =
+        type === 'partialRender' && !this.setting.values.fullRender
       isPartialRender ? this.partialRender() : this.fullRender()
     })
 
@@ -181,22 +178,16 @@ export class RenderPipeline extends Service {
 
   private calcFullRenderElemsMinHeap() {
     this.fullRenderElemsMinHeap = new TinyQueue(undefined, (a, b) => {
-      if (a.layerIndex !== b.layerIndex) return a.layerIndex - b.layerIndex
-
-      const aDistance = XY.center(AABB.rect(a.elem.aabb)).minus(
-        this.renderPriorityXY,
-      )
-      const bDistance = XY.center(AABB.rect(b.elem.aabb)).minus(
-        this.renderPriorityXY,
-      )
+      const aDistance = XY.center(AABB.rect(a.aabb)).minus(this.renderPriorityXY)
+      const bDistance = XY.center(AABB.rect(b.aabb)).minus(this.renderPriorityXY)
       const aLane = max(abs(aDistance.x), abs(aDistance.y))
       const bLane = max(abs(bDistance.x), abs(bDistance.y))
       return aLane - bLane
     })
 
-    this.renderTree.sceneRoot.children.forEach((elem, selfIndex) => {
+    this.renderTree.sceneRoot.children.forEach((elem) => {
       if (!this.isElemVisible(elem)) return
-      this.fullRenderElemsMinHeap.push({ elem, selfIndex, layerIndex: 0 })
+      this.fullRenderElemsMinHeap.push(elem)
     })
     this.setPendingSlices()
   }
@@ -209,7 +200,7 @@ export class RenderPipeline extends Service {
     if (!visible && (elem.clip || !elem.children.length)) return
 
     let drawSelf = visible
-    if (this.setting.ignoreUnVisible && elem.optimize) {
+    if (this.setting.values.ignoreUnVisible && elem.optimize) {
       const visualSize = this.renderSurface.getVisualSize(elem.aabb)
       if (visualSize.x < 2 && visualSize.y < 2) drawSelf = false
     }
@@ -239,7 +230,7 @@ export class RenderPipeline extends Service {
   private fullRender() {
     this.renderSurface.transformCanvas()
 
-    if (!this.setting.needSliceRender) {
+    if (!this.setting.values.needSliceRender) {
       this.renderTree.sceneRoot.children.forEach((elem) => this.drawElem(elem))
       while (this.fullRenderElemsMinHeap.length) this.fullRenderElemsMinHeap.pop()
       this.setPendingSlices()
@@ -250,7 +241,7 @@ export class RenderPipeline extends Service {
 
     const startTime = performance.now()
     while (performance.now() - startTime <= 15) {
-      const elem = this.fullRenderElemsMinHeap.pop()?.elem
+      const elem = this.fullRenderElemsMinHeap.pop()
       if (elem) this.drawElem(elem)
     }
 
@@ -369,7 +360,7 @@ export class RenderPipeline extends Service {
 
   private DEV_showDirtyRect() {
     return this.renderTopCanvas$.hook((ctx) => {
-      if (!this.setting.showDirtyRect) return
+      if (!this.setting.values.showDirtyRect) return
       if (!this.DEV_dirtyArea) return
 
       ctx.save()

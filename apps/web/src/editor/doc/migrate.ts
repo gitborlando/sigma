@@ -26,8 +26,4 @@ export function migrateDoc(doc: any) {
   return newDoc
 }
 
-export function getLatestVersion() {
-  return migrationList.length
-}
-
 export const migrationList = [] as Migration[]

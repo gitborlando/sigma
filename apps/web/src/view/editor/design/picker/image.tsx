@@ -9,7 +9,6 @@ export const PickerImageComp: FC<{ fill: S.FillImage; index: number }> = observe
     const uploadImage = async () => {
       const res = await handleUpload()
       if (res) {
-        console.log('res: ', res)
         designFill.setFill<S.FillImage>(index, (fill) => {
           fill.url = res.path
         })
@@ -48,7 +47,7 @@ const cls = classes(css`
     height: 184px;
     overflow: hidden;
     border: 1px solid var(--gray-border);
-    ${styles.borderRadius}
+    border-radius: var(--radius-md);
   }
   &-mask {
     position: absolute;
@@ -60,7 +59,7 @@ const cls = classes(css`
       border-radius: 5px;
       border: 1px solid white;
       color: white;
-      ${styles.textLabel}
+      font-size: var(--font-size-sm);
       cursor: pointer;
     }
   }

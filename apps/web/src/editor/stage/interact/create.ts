@@ -8,6 +8,7 @@ import { SelectAction } from 'src/editor/action/select'
 import { Undo } from 'src/editor/action/undo'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocFinder } from 'src/editor/doc/finder'
+import { DocGuards } from 'src/editor/doc/guards'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { createLine, Matrix, MRect } from 'src/editor/geometry'
@@ -137,15 +138,15 @@ export class StageCreate extends Service {
   }
 
   private calcNodeMRect(rect: IRect) {
-    const snapRect = snapGridRoundRect(rect, this.setting.snapToGrid)
+    const snapRect = snapGridRoundRect(rect, this.setting.values.snapToGrid)
     const matrix = this.prependParentMatrix(Matrix.identity().shift(snapRect))
 
     return MRect.fromRect(snapRect, matrix)
   }
 
   private calcLineMRect(current: IXY, start: IXY) {
-    current = snapGridRoundXY(current, this.setting.snapToGrid)
-    start = snapGridRoundXY(start, this.setting.snapToGrid)
+    current = snapGridRoundXY(current, this.setting.values.snapToGrid)
+    start = snapGridRoundXY(start, this.setting.values.snapToGrid)
 
     const width = XY.distance(current, start)
     const rotation = Angle.sweep(XY.vector(current, start))
@@ -157,7 +158,7 @@ export class StageCreate extends Service {
   }
 
   private prependParentMatrix(matrix: Matrix) {
-    if (DocHelper.isPage(this.parent)) return matrix.plain()
+    if (DocGuards.isPage(this.parent)) return matrix.plain()
     const parentWorldMatrix = this.docHelper.getWorldRenderMatrix(this.parent)
     return Matrix.getLocal(matrix, parentWorldMatrix).plain()
   }
@@ -172,14 +173,14 @@ export class StageCreate extends Service {
   }
 
   private createNodePoints(node: S.Node, mrect: MRect) {
-    if (DocHelper.isNode(node, 'line')) {
+    if (DocGuards.isNode(node, 'line')) {
       return createLine(XY.$(0, 0), mrect.width)
     }
   }
 
   private findParent() {
     const frame = this.stageEvent.hitSceneElems.find((elem) =>
-      DocHelper.isNode(elem.node, 'frame'),
+      DocGuards.isNode(elem.node, 'frame'),
     )
     if (frame) return this.docFinder.findParent(frame.id)
     return this.select.getSelectedPage()

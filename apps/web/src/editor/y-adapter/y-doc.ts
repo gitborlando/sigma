@@ -1,6 +1,6 @@
 import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
-import { getSet, ThisAsAny } from '@gitborlando/utils'
+import { getSet } from '@gitborlando/utils'
 import type { YPlain, YPlainChange, YPlainPatch } from '@gitborlando/y-plain'
 import { createAtom, runInAction, type IAtom } from 'mobx'
 import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
@@ -139,7 +139,6 @@ export class YDoc extends Service {
       this.settler$.dispatch()
       if (!patches.length) return
       this.docIndex.applyPatches(this.doc.graphs ?? {}, patches)
-      isDEV && (ThisAsAny.doc = this.doc)
 
       this.downstream.forEach((handle) => handle(patches))
       patches.forEach((patch) => {

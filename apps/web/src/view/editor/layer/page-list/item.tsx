@@ -44,7 +44,7 @@ const cls = classes(css`
   height: 32px;
   cursor: pointer;
   border: 1px solid transparent;
-  ${styles.textLabel}
+  font-size: var(--font-size-sm);
   padding-inline: 12px;
   &:hover {
     border: 1px solid var(--color);

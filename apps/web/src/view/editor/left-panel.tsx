@@ -15,5 +15,5 @@ export const LeftPanelComp: FC<{}> = observer(({}) => {
 })
 
 const cls = classes(css`
-  ${styles.borderRight}
+  border-right: var(--border-width) solid var(--border-color);
 `)

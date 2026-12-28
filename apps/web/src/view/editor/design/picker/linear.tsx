@@ -1,6 +1,6 @@
+import { Dragger } from '@gitborlando/toolkit/browser'
 import { max, min } from 'src/editor/geometry'
 import { makeLinearGradientCss, rgbaFromObject } from 'src/shared/color'
-import { Drag } from 'src/shared/drag'
 import { ColorPicker } from 'src/view/editor/design/picker/color-picker'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
@@ -42,16 +42,18 @@ const StopsBar: FC<{
 }> = ({ fill, index, stopIndex, setStopIndex }) => {
   const { fillPicker, undo } = useEditorServices()
   const stopBarRef = useRef<HTMLDivElement>(null)
+  const [dragger] = useState(() => new Dragger())
 
   const handleMove = (e: React.MouseEvent, stopIndex: number) => {
     setStopIndex(stopIndex)
-    Drag.onMove(({ delta }) => {
-      const deltaOffset = delta.x / stopBarRef.current!.clientWidth
-      fillPicker.setFill<S.FillLinear>((draft) => {
-        const oldOffset = draft.stops[stopIndex].offset
-        draft.stops[stopIndex].offset = min(max(oldOffset + deltaOffset, 0), 1)
+    dragger
+      .onMove(({ delta }) => {
+        const deltaOffset = delta.x / stopBarRef.current!.clientWidth
+        fillPicker.setFill<S.FillLinear>((draft) => {
+          const oldOffset = draft.stops[stopIndex].offset
+          draft.stops[stopIndex].offset = min(max(oldOffset + deltaOffset, 0), 1)
+        })
       })
-    })
       .onDestroy(({ moved }) => {
         if (!moved) return
         undo.track('state', t('move gradient point'))

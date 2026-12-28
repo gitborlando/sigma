@@ -1,5 +1,5 @@
 import { getSet, match } from '@gitborlando/utils'
-import { useClean, withPrepare } from '@gitborlando/utils/react'
+import { withPrepare } from '@gitborlando/utils/react'
 import Color from 'color'
 import { DocCreator } from 'src/editor/doc/creator'
 import { IRGBA } from 'src/shared/color'
@@ -15,7 +15,6 @@ const createFillCache = (docCreator: DocCreator, type: S.Fill['type']): S.Fill =
   if (type === 'linear') return docCreator.fillLinear()
   return docCreator.fillImage('')
 }
-const fillCache = new Map<S.Fill['type'], S.Fill>()
 
 export const DesignPickerComp = observer(
   withPrepare<{ fill: S.Fill }>(
@@ -27,19 +26,16 @@ export const DesignPickerComp = observer(
     observer(({ fill }) => {
       const { fillPicker, docCreator, undo } = useEditorServices()
       const { fillIndex, fillType, pickerPos, changeFill } = fillPicker
+      const fillCache = useRef(new Map<S.Fill['type'], S.Fill>())
 
       useEffect(() => {
-        fillCache.set(fill.type, fill)
+        fillCache.current.set(fill.type, fill)
       }, [fill])
-
-      useClean(() => {
-        fillCache.clear()
-      })
 
       const handleChangeFill = (value: S.Fill['type']) => {
         fillPicker.fillType = value
         changeFill(
-          getSet(fillCache, value, () => createFillCache(docCreator, value)),
+          getSet(fillCache.current, value, () => createFillCache(docCreator, value)),
         )
         undo.track('state', t('change fill type'))
       }

@@ -1,7 +1,7 @@
 import { type IRect } from '@gitborlando/geo'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { clone, firstOne } from '@gitborlando/utils'
-import { isLeftMouse, listen } from '@gitborlando/utils/browser'
+import { isLeftMouse } from '@gitborlando/utils/browser'
 import equal from 'fast-deep-equal'
 import hotkeys from 'hotkeys-js'
 import { SelectAction } from 'src/editor/action/select'
@@ -32,7 +32,6 @@ export class StageSelect extends Service {
   }
 
   private lastSelection = <Selection>{}
-  private isPointerDown = false
 
   constructor(
     private readonly docHelper = inject(DocHelper),
@@ -57,8 +56,6 @@ export class StageSelect extends Service {
     return Disposer.combine(
       this.renderTree.sceneRoot.addEvent('mousedown', this.onMouseDown),
       this.renderSurface.addEvent('dblclick', this.onDoubleClick),
-      listen('pointerdown', () => (this.isPointerDown = true)),
-      listen('pointerup', () => (this.isPointerDown = false)),
     )
   }
 

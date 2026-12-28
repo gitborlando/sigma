@@ -1,10 +1,10 @@
+import { Dragger } from '@gitborlando/toolkit/browser'
 import Color from 'color'
 import equal from 'fast-deep-equal'
 import { PipetteIcon } from 'lucide-react'
 import { createContext, Dispatch, RefObject, SetStateAction } from 'react'
 import { max, min } from 'src/editor/geometry'
 import { IRGBA } from 'src/shared/color'
-import { Drag } from 'src/shared/drag'
 import { Btn } from 'src/view/component/primitive/btn'
 import { Lucide } from 'src/view/component/primitive/lucide'
 
@@ -64,6 +64,7 @@ const SquareComp: FC<{}> = observer(({}) => {
   const [x, setX] = useState(saturation / 100)
   const [y, setY] = useState(1 - value / 100)
   const [lastXY] = useState(() => XY.$(0, 0))
+  const [dragger] = useState(() => new Dragger())
   const ref = useRef<HTMLDivElement>(null)
 
   const backgroundGradient = useMemo(() => {
@@ -88,9 +89,10 @@ const SquareComp: FC<{}> = observer(({}) => {
 
   const handleMove = (e: React.MouseEvent) => {
     onPointerDown(...XY.client(e).tuple())
-    Drag.onMove(({ current }) => {
-      onPointerDown(current.x, current.y)
-    })
+    dragger
+      .onMove(({ current }) => {
+        onPointerDown(current.x, current.y)
+      })
       .onDestroy(({ current, moved }) => {
         if (equal(lastXY, current) && !moved) return
         lastXY.x = current.x
@@ -129,6 +131,7 @@ function useSlider(
 ) {
   const [x, setX] = useState(init)
   const lastValue = useRef(init)
+  const [dragger] = useState(() => new Dragger())
 
   useEffect(() => setX(init), [init])
 
@@ -141,9 +144,10 @@ function useSlider(
 
   const handleMove = (e: React.MouseEvent) => {
     handleSetX(e.clientX)
-    Drag.onMove(({ current }) => {
-      handleSetX(current.x)
-    })
+    dragger
+      .onMove(({ current }) => {
+        handleSetX(current.x)
+      })
       .onDestroy(({ current }) => {
         if (lastValue.current === current.x) return
         lastValue.current = current.x

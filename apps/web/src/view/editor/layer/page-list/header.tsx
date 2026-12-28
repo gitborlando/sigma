@@ -36,7 +36,7 @@ const cls = classes(css`
   padding-inline: 12px 6px;
   height: 32px;
   &-title {
-    ${styles.textLabel}
+    font-size: var(--font-size-sm);
     color: gray;
   }
 `)

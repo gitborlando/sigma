@@ -1,6 +1,6 @@
 import { stopPropagation } from '@gitborlando/utils/browser'
 import { ChevronRight } from 'lucide-react'
-import { DocHelper } from 'src/editor/doc/helper'
+import { DocGuards } from 'src/editor/doc/guards'
 import { LayerNodeTreeInfo } from 'src/editor/workbench/layer/node-tree'
 import { EditableText } from 'src/view/component/control/editable-text'
 import { Lucide } from 'src/view/component/primitive/lucide'
@@ -28,7 +28,7 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
     const node = useDoc(() => docFinder.findNode(id) as S.Node)
     const contextMenu = useContextMenu()
 
-    const isParent = DocHelper.isParent(node)
+    const isParent = DocGuards.isParent(node)
     const expanded = !!getNodeExpanded(id)
 
     const selection = useSelection()

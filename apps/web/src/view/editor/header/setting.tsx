@@ -9,7 +9,6 @@ import { getLanguage, setLanguage } from 'src/view/i18n/config'
 
 export const EditorHeaderSettingComp: FC<{}> = observer(({}) => {
   const [showSetting, setShowSetting] = useState(false)
-  const [settingType, setSettingType] = useState<'common' | 'dev'>('common')
   return (
     <>
       <Btn
@@ -24,16 +23,8 @@ export const EditorHeaderSettingComp: FC<{}> = observer(({}) => {
         center
         title={t('settings')}
         onShow={setShowSetting}>
-        {/* <SwitchBar
-          options={[
-            { label: t('general settings'), value: 'common' },
-            { label: t('dev settings'), value: 'dev' },
-          ]}
-          value={settingType}
-          onChange={(value) => setSettingType(value as 'common' | 'dev')}
-        /> */}
         <G className={settingCls()} gap={8}>
-          {settingType === 'common' && <CommonSettingComp />}
+          <CommonSettingComp />
         </G>
       </EditorPanel>
     </>
@@ -42,7 +33,6 @@ export const EditorHeaderSettingComp: FC<{}> = observer(({}) => {
 
 export const CommonSettingComp: FC<{}> = observer(({}) => {
   const { setting } = useEditorServices()
-  const settings = setting
   const {
     autosave,
     showFPS,
@@ -51,7 +41,7 @@ export const CommonSettingComp: FC<{}> = observer(({}) => {
     needSliceRender,
     showDirtyRect,
     fullRender,
-  } = settings
+  } = setting.values
 
   return (
     <G gap={8}>
@@ -68,37 +58,37 @@ export const CommonSettingComp: FC<{}> = observer(({}) => {
       <BooleanSettingComp
         label={t('auto save')}
         value={autosave}
-        onChange={(value) => (settings.autosave = value)}
+        onChange={(value) => (setting.values.autosave = value)}
       />
       <BooleanSettingComp
         label={t('dev mode')}
         value={devMode}
-        onChange={(value) => (settings.devMode = value)}
+        onChange={(value) => (setting.values.devMode = value)}
       />
       <BooleanSettingComp
         label={t('full render')}
         value={fullRender}
-        onChange={(value) => (settings.fullRender = value)}
+        onChange={(value) => (setting.values.fullRender = value)}
       />
       <BooleanSettingComp
         label={t('show dirty rect')}
         value={showDirtyRect}
-        onChange={(value) => (settings.showDirtyRect = value)}
+        onChange={(value) => (setting.values.showDirtyRect = value)}
       />
       <BooleanSettingComp
         label={t('skip render unrecognizable node')}
         value={ignoreUnVisible}
-        onChange={(value) => (settings.ignoreUnVisible = value)}
+        onChange={(value) => (setting.values.ignoreUnVisible = value)}
       />
       <BooleanSettingComp
         label={t('slice render optimization when zoom')}
         value={needSliceRender}
-        onChange={(value) => (settings.needSliceRender = value)}
+        onChange={(value) => (setting.values.needSliceRender = value)}
       />
       <BooleanSettingComp
         label={t('show FPS')}
         value={showFPS}
-        onChange={(value) => (settings.showFPS = value)}
+        onChange={(value) => (setting.values.showFPS = value)}
       />
     </G>
   )

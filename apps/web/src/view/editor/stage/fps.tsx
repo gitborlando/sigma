@@ -3,7 +3,7 @@ import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const FPSComp: FC<{}> = observer(({}) => {
   const { setting } = useEditorServices()
-  const { showFPS } = setting
+  const { showFPS } = setting.values
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -34,7 +34,8 @@ export const FPSComp: FC<{}> = observer(({}) => {
 })
 
 const cls = classes(css`
-  ${styles.fitContent}
+  width: fit-content;
+  height: fit-content;
   position: absolute;
   top: 20px;
   right: 10px;

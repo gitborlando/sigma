@@ -34,12 +34,14 @@ const cls = classes(css`
   padding-inline: 12px 6px;
   padding-top: 6px;
   height: fit-content;
-  ${styles.borderBottom}
+  border-bottom: var(--border-width) solid var(--border-color);
   &-header {
     height: 28px;
     margin-bottom: 6px;
     &-title {
-      ${styles.textHead}
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-heading);
+      line-height: var(--line-height-head);
       color: #2e2e2e;
     }
     &-slot {

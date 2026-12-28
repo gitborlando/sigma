@@ -229,7 +229,7 @@ export class ElemDrawer extends Service {
     const { lineHeight } = style
 
     this.splitTexts.forEach(({ text, start, width }, i) => {
-      if (this.exportScale === undefined && this.setting.ignoreUnVisible) {
+      if (this.exportScale === undefined && this.setting.values.ignoreUnVisible) {
         const visualWidth = width * this.stageViewport.zoom
         const visualHeight = lineHeight * this.stageViewport.zoom
         if (visualWidth / text.length < 2.5 || visualHeight < 2.5) {

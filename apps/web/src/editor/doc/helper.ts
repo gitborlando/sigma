@@ -15,10 +15,6 @@ export class DocHelper extends Service {
     super()
   }
 
-  static isPage = DocGuards.isPage.bind(DocGuards)
-  static isNode = DocGuards.isNode.bind(DocGuards) as typeof DocGuards.isNode
-  static isParent = DocGuards.isParent.bind(DocGuards) as typeof DocGuards.isParent
-
   static clone<T extends S.Graph>(item: T, option?: Partial<T>): T {
     const newItem = clone(item)
     newItem.id = item.type === 'page' ? `page_${miniId(8)}` : miniId(8)
@@ -35,13 +31,13 @@ export class DocHelper extends Service {
 
   isPageById(id: ID): boolean {
     const item = this.finder.findGraph(id)
-    return DocHelper.isPage(item)
+    return DocGuards.isPage(item)
   }
 
   isRootFrame(id: ID): boolean {
     const node = this.finder.findGraph(id)
     return (
-      DocHelper.isNode(node, 'frame') &&
+      DocGuards.isNode(node, 'frame') &&
       !!node.belong.parentId &&
       this.isPageById(node.belong.parentId)
     )

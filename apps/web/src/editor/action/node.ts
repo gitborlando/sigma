@@ -3,6 +3,7 @@ import { firstOne, objKeys } from '@gitborlando/utils'
 import { Undo } from 'src/editor/action/undo'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocFinder } from 'src/editor/doc/finder'
+import { DocGuards } from 'src/editor/doc/guards'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
@@ -66,7 +67,7 @@ export class NodeAction extends Service {
       getDoc: () => this.yDoc.doc,
       getChildIds: this.docIndex.childIds,
       leave: ({ graph, parent }) => {
-        if (!parent || !DocHelper.isNode(graph)) return
+        if (!parent || !DocGuards.isNode(graph)) return
         this.docMutator.deleteNodeIds([graph.id])
       },
     })
@@ -306,7 +307,7 @@ export class NodeAction extends Service {
     if (!datumId) return XY.$(0, 0)
 
     const graph = this.docFinder.findGraph(datumId)
-    if (!DocHelper.isPage(graph)) {
+    if (!DocGuards.isPage(graph)) {
       const aabb = this.renderTree.findElem(graph.id).aabb
       return XY.$(aabb.minX, aabb.minY)
     } else {

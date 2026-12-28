@@ -5,6 +5,7 @@ import { Matrix } from 'src/editor/geometry'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { Undo } from 'src/editor/action/undo'
+import { DocGuards } from 'src/editor/doc/guards'
 import { DocHelper } from 'src/editor/doc/helper'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 
@@ -58,7 +59,7 @@ export class DesignAlign extends Service {
     } else if (selectedNodes.length > 1) {
       this.toAlignNodes = [...selectedNodes]
       this.canAlign = true
-    } else if (selectedNodes.length === 1 && DocHelper.isParent(selectedNodes[0])) {
+    } else if (selectedNodes.length === 1 && DocGuards.isParent(selectedNodes[0])) {
       this.toAlignNodes = this.docHelper.getChildren(selectedNodes[0])
       this.canAlign = true
     } else this.canAlign = false

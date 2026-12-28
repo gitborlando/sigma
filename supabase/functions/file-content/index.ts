@@ -7,8 +7,7 @@ const MAX_CONTENT_BYTES = 10 * 1024 * 1024
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-  'Access-Control-Expose-Headers': 'x-file-revision',
+  'Access-Control-Allow-Methods': 'PUT, OPTIONS',
 }
 
 const readContent = async (request: Request) => {
@@ -53,26 +52,6 @@ Deno.serve(async (request) => {
   }
   const owner = data.user.id
   try {
-    if (request.method === 'GET') {
-      const [file] =
-        await sql`select content, revision from public.files where id = ${id} and owner = ${owner}`
-      if (!file || !file.content)
-        return new Response(null, { status: 404, headers: cors })
-      return new Response(file.content, {
-        headers: {
-          ...cors,
-          'Content-Type': 'application/octet-stream',
-          'X-File-Revision': String(file.revision),
-        },
-      })
-    }
-    if (request.method === 'POST') {
-      const content = await readContent(request)
-      if (!content) return new Response(null, { status: 413, headers: cors })
-      if (!content.length) return new Response(null, { status: 400, headers: cors })
-      await sql`insert into public.files (id, owner, content, revision) values (${id}, ${owner}, ${content}, 1)`
-      return new Response(null, { status: 201, headers: cors })
-    }
     if (request.method === 'PUT') {
       const rawRevision = params.get('revision')
       const revision = Number(rawRevision)

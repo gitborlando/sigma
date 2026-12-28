@@ -1,4 +1,4 @@
-import { Drag } from 'src/shared/drag'
+import { Dragger } from '@gitborlando/toolkit/browser'
 import { ScrollArea } from 'src/view/component/control/scroll-area'
 import { useDoc } from 'src/view/hooks/use-doc'
 import { useEditorServices } from 'src/view/hooks/use-services'
@@ -9,6 +9,7 @@ export const LayerPageListComp: FC<{}> = observer(({}) => {
   const { docFinder, layerPageList } = useEditorServices()
   const { panelHeight, isCollapsed } = layerPageList
   const meta = useDoc((doc) => doc.meta)
+  const [dragger] = useState(() => new Dragger())
 
   return (
     <G vertical className={cls()}>
@@ -36,11 +37,13 @@ export const LayerPageListComp: FC<{}> = observer(({}) => {
             className={cls('resize')}
             onMouseDown={() => {
               let lastHeight = panelHeight
-              Drag.onMove(({ shift }) => {
-                let newHeight = lastHeight + shift.y
-                if (newHeight <= 69 || newHeight >= 800) return
-                layerPageList.panelHeight = newHeight
-              }).start()
+              dragger
+                .onMove(({ shift }) => {
+                  let newHeight = lastHeight + shift.y
+                  if (newHeight <= 69 || newHeight >= 800) return
+                  layerPageList.panelHeight = newHeight
+                })
+                .start()
             }}></G>
         </>
       )}
@@ -51,7 +54,7 @@ export const LayerPageListComp: FC<{}> = observer(({}) => {
 const cls = classes(css`
   width: 240px;
   height: 100%;
-  ${styles.borderBottom}
+  border-bottom: var(--border-width) solid var(--border-color);
   &-content {
     overflow: hidden;
     align-content: start;

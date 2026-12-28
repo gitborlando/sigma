@@ -1,7 +1,7 @@
 import { Service } from '@gitborlando/di-service'
 import { jsonFy, jsonParse } from '@gitborlando/utils'
+import { isPlainObject } from 'es-toolkit'
 import { makeObservable } from 'mobx'
-import { mergeOverrideArray } from 'src/shared/export'
 
 const initSetting = () => ({
   autosave: true,
@@ -15,63 +15,36 @@ const initSetting = () => ({
   dev: { logUndoRedoInfo: false },
 })
 
-export interface Setting extends ReturnType<typeof initSetting> {}
-
 export class Setting extends Service {
-  @observable private settings = initSetting()
+  @observable values = initSetting()
 
   constructor() {
     super()
     autoBind(makeObservable(this))
     this.loadSetting()
     this.effect(this.autoSaveSetting())
-
-    return new Proxy(this, {
-      get: (target, key, receiver) => {
-        if (Reflect.has(target, key)) return Reflect.get(target, key, receiver)
-        if (Reflect.has(target.settings, key))
-          return Reflect.get(target.settings, key)
-      },
-      set: (target, key, value, receiver) => {
-        if (Reflect.has(target, key)) {
-          return Reflect.set(target, key, value, receiver)
-        }
-        if (Reflect.has(target.settings, key)) {
-          return Reflect.set(target.settings, key, value)
-        }
-        return Reflect.set(target, key, value, receiver)
-      },
-      has: (target, key) =>
-        Reflect.has(target, key) || Reflect.has(target.settings, key),
-      ownKeys: (target) => [
-        ...new Set([
-          ...Reflect.ownKeys(target),
-          ...Reflect.ownKeys(target.settings),
-        ]),
-      ],
-      getOwnPropertyDescriptor: (target, key) => {
-        const descriptor = Reflect.getOwnPropertyDescriptor(target, key)
-        if (descriptor) return descriptor
-        if (!Reflect.has(target.settings, key)) return
-
-        return {
-          configurable: true,
-          enumerable: true,
-          get: () => Reflect.get(target.settings, key),
-          set: (value) => Reflect.set(target.settings, key, value),
-        }
-      },
-    })
   }
 
   private loadSetting() {
-    const savedSetting = jsonParse(localStorage.getItem('editor.setting') || '{}')
-    this.settings = mergeOverrideArray(initSetting(), savedSetting)
+    const applySaved = (values: Record<string, unknown>, saved: unknown) => {
+      if (!isPlainObject(saved)) return
+
+      for (const [key, current] of Object.entries(values)) {
+        const stored = saved[key]
+        if (isPlainObject(current)) applySaved(current, stored)
+        else if (typeof stored === typeof current) values[key] = stored
+      }
+    }
+
+    applySaved(
+      this.values,
+      jsonParse(localStorage.getItem('editor.setting') || '{}'),
+    )
   }
 
   private autoSaveSetting() {
     return reaction(
-      () => jsonFy(this.settings),
+      () => jsonFy(this.values),
       (json) => localStorage.setItem('editor.setting', json || '{}'),
     )
   }

@@ -4,6 +4,7 @@ import { Disposer } from '@gitborlando/toolkit/disposer'
 import { listen } from '@gitborlando/utils/browser'
 import { Undo } from 'src/editor/action/undo'
 import { DocCreator } from 'src/editor/doc/creator'
+import { DocGuards } from 'src/editor/doc/guards'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { Matrix } from 'src/editor/geometry'
@@ -212,7 +213,7 @@ export class StagePen extends Service {
     this.resetDraft()
     this.drawing = false
 
-    if (points.length >= 2 && parent && DocHelper.isParent(parent)) {
+    if (points.length >= 2 && parent && DocGuards.isParent(parent)) {
       const node = this.makePath(points, parent)
       this.yDoc.transact(() => {
         this.docMutator.insertNodes(parent.id, [node])

@@ -1,6 +1,5 @@
 import Color from 'color'
 
-export type IRGB = { r: number; g: number; b: number }
 export type IRGBA = { r: number; g: number; b: number; a: number }
 
 export const COLOR = {
@@ -12,7 +11,7 @@ export const COLOR = {
   pinkRed: hslRgb(280, 100, 50),
 }
 
-export function rgb(r: number | string, g: number | string, b: number | string) {
+function rgb(r: number | string, g: number | string, b: number | string) {
   return `rgb(${r},${g},${b})`
 }
 
@@ -25,10 +24,10 @@ export function rgbaFromObject(object: IRGBA) {
 }
 
 export function rgbToRgba(rgbString: string, alpha: number) {
-  return rgbString.replace(/rgb/, 'rgba').replace(/\)/, `,${alpha})`)
+  return Color(rgbString).alpha(alpha).rgb().string()
 }
 
-export function hslRgb(h: number, s: number, l: number) {
+function hslRgb(h: number, s: number, l: number) {
   return Color.hsl(h, s, l).rgb().string()
 }
 

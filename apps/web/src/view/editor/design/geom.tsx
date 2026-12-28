@@ -248,7 +248,7 @@ const GeomItem: FC<{
 const designGeomCls = classes(css`
   padding: 12px;
   height: fit-content;
-  ${styles.borderBottom}
+  border-bottom: var(--border-width) solid var(--border-color);
 
   &-size {
     grid-column: 1 / -1;
@@ -271,7 +271,7 @@ const designGeomCls = classes(css`
 
 const flipCls = classes(css`
   overflow: hidden;
-  ${styles.borderRadius}
+  border-radius: var(--radius-md);
 
   &-button {
     width: 100%;
@@ -287,7 +287,7 @@ const arcGeomCls = classes(css`
   grid-column: 1 / -1;
   overflow: hidden;
   background: var(--gray-bg);
-  ${styles.borderRadius}
+  border-radius: var(--radius-md);
   &:focus-within {
     background: white;
     outline: 1px solid var(--color);

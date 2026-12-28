@@ -59,14 +59,13 @@ const ZoomingOptionsComp: FC<{}> = observer(({}) => {
 
 const OtherOptionsComp: FC<{}> = observer(({}) => {
   const { setting } = useEditorServices()
-  const settings = setting
 
   return (
     <ListItem
       label={t('snap to grid')}
-      checked={settings.snapToGrid}
+      checked={setting.values.snapToGrid}
       onChecked={(value) => {
-        settings.snapToGrid = value
+        setting.values.snapToGrid = value
       }}
     />
   )
@@ -77,12 +76,14 @@ const zoomCls = classes(css`
   height: 32px;
   padding: 8px;
   cursor: pointer;
-  ${styles.bgHoverGray}
-  ${styles.borderRadius}
-  ${styles.textCommon}
+  &:hover {
+    background-color: var(--bg-subtle);
+  }
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-md);
 `)
 
 const inputZoomCls = css`
   width: 100%;
-  ${styles.borderRadiusSM}
+  border-radius: var(--radius-sm);
 `

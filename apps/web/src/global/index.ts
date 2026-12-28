@@ -9,13 +9,11 @@ import { TemplatePreview } from 'src/editor/doc/template-preview'
 import { FileAction } from 'src/global/file'
 import { ThumbnailStore } from 'src/global/resource/thumbnail-store'
 import { ImageMgr } from 'src/global/resource/image-mgr'
-import { ObjectMgr } from 'src/global/resource/object-mgr'
 import { Uploader } from 'src/global/resource/uploader'
 
 const toolServices = {
   docCreator: DocCreator,
   uploader: Uploader,
-  objectMgr: ObjectMgr,
   imageMgr: ImageMgr,
   fileAction: FileAction,
   thumbnailStore: ThumbnailStore,

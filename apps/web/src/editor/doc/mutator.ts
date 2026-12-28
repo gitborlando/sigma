@@ -1,6 +1,7 @@
 import { Service, inject } from '@gitborlando/di-service'
 import { makeObservable } from 'mobx'
 import { DocCreator } from 'src/editor/doc/creator'
+import { DocGuards } from 'src/editor/doc/guards'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { OrderKey, type OrderedEntry } from 'src/editor/doc/order-key'
@@ -106,7 +107,7 @@ export class DocMutator extends Service {
       getChildIds: this.docIndex.childIds,
       enter: (context) => {
         const { graph, parent, forwardCtx, depth } = context
-        if (!DocHelper.isNode(graph)) return false
+        if (!DocGuards.isNode(graph)) return false
         const clone = DocHelper.clone(graph, {
           name: this.docCreator.createNodeName(graph.type),
         })

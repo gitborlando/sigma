@@ -39,11 +39,7 @@ import editorNodeLine from './editor/node/line.svg'
 import editorNodeRect from './editor/node/rect.svg'
 import editorNodeText from './editor/node/text.svg'
 import editorSkeleton from './editor/skeleton.svg'
-import favIconSigmaLoading2 from './fav-icon/sigma-loading-2.svg'
-import favIconSigmaLoading from './fav-icon/sigma-loading.svg'
 import favIconSigmaLogoText2 from './fav-icon/sigma-logo-text-2.svg'
-import favIconSigmaLogoText from './fav-icon/sigma-logo-text.svg'
-import favIconSigmaLogo from './fav-icon/sigma-logo.jpg'
 import homeLoginGoogle from './home/login/google.svg'
 import homeLoginGuest from './home/login/guest.svg'
 import homeLoginMockQr from './home/login/mock-qr.svg'
@@ -101,13 +97,7 @@ export const Assets = {
     },
     skeleton: editorSkeleton,
   },
-  favIcon: {
-    sigmaLoading2: favIconSigmaLoading2,
-    sigmaLoading: favIconSigmaLoading,
-    sigmaLogoText2: favIconSigmaLogoText2,
-    sigmaLogoText: favIconSigmaLogoText,
-    sigmaLogo: favIconSigmaLogo,
-  },
+  favIcon: { sigmaLogoText2: favIconSigmaLogoText2 },
   home: {
     login: {
       google: homeLoginGoogle,

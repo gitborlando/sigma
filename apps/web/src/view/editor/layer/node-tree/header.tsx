@@ -11,15 +11,9 @@ export const LayerNodeTreeHeaderComp: FC<{}> = observer(({}) => {
   }
 
   return (
-    <G horizontal='1fr auto' center className={cls()}>
-      <input
-        type='text'
-        placeholder={t('search layer')}
-        className={cls('search-input')}
-      />
+    <G ji='end' ai='center' className={cls()}>
       <Btn
         onClick={handleToggleExpand}
-        className={cls('expand-button')}
         icon={
           <Lucide
             icon={ChevronsUp}
@@ -34,25 +28,9 @@ export const LayerNodeTreeHeaderComp: FC<{}> = observer(({}) => {
 })
 
 const cls = classes(css`
-  width: 100%;
-  height: 32px;
-  min-height: 32px;
-  padding-inline: 12px 6px;
-  padding-block: 0;
-  gap: 8px;
-  &-expand-button {
-    flex-shrink: 0;
-    transition: transform 0.2s;
-  }
-  &-search-input {
-    flex: 1;
-    min-width: 0;
-    border: none;
-    outline: none;
-    background: transparent;
-    ${styles.textLabel}
-    &::placeholder {
-      font-size: 12px;
-    }
+  @layer local-components {
+    height: var(--size-md);
+    min-height: var(--size-md);
+    padding-inline: var(--space-sm);
   }
 `)

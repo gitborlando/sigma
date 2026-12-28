@@ -1,7 +1,6 @@
 import { Service, inject } from '@gitborlando/di-service'
 import { DocGuards } from 'src/editor/doc/guards'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
-import { debugId } from 'src/shared/dev'
 
 export class DocFinder extends Service {
   constructor(private readonly yDoc = inject(YDoc)) {
@@ -46,7 +45,6 @@ export class DocFinder extends Service {
     if (!id) throw new Error(`findParent invalid id: ${id}`)
 
     const parent = this.findGraph(id)
-    debugId === '11' && console.log('parent: ', parent)
     if (DocGuards.isParent(parent)) return parent
 
     throw new Error(`Parent not found: ${id}`)

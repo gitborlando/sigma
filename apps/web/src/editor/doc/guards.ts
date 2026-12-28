@@ -16,7 +16,7 @@ export class DocGuards {
   ): item is Extract<S.Node, { variant: typeof variant }>
   static isNode(item: AnyObject, variant?: S.Node['variant']): item is S.Node {
     if (!this.isGraph(item))
-      throw new Error(`DocHelper.isNode error: invalid item ${item}`)
+      throw new Error(`DocGuards.isNode error: invalid item ${item}`)
     if (!variant) return item.type === 'node'
     return 'variant' in item && item.variant === variant
   }

@@ -20,7 +20,6 @@ export const autoImportConfig = autoImportPlugin({
       'src/shared/common': ['isDEV'],
       'src/view/assets/assets': ['Assets'],
       'src/view/component/primitive/grid': ['Grid', 'G'],
-      'src/view/styles/styles': ['styles'],
       'src/view/styles/classes': ['classes'],
       'src/view/i18n/config': ['t'],
     },

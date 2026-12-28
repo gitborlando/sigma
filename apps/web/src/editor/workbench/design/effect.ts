@@ -2,7 +2,6 @@ import { Service, inject } from '@gitborlando/di-service'
 import { clone } from '@gitborlando/utils'
 import equal from 'fast-deep-equal'
 import { makeObservable } from 'mobx'
-import { NodeAction } from 'src/editor/action/node'
 import { Select } from 'src/editor/select'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { GRAPHS } from 'src/shared/constant'
@@ -12,13 +11,11 @@ type DesignEffectValue<Key extends DesignEffectKey> = S.Node[Key]
 
 export abstract class DesignEffect<Key extends DesignEffectKey> extends Service {
   @observable.ref protected value: DesignEffectValue<Key> | undefined
-  @observable protected isMixed = false
 
   constructor(
     private readonly property: Key,
     private readonly getInitialValue: () => DesignEffectValue<Key>,
     protected readonly yDoc = inject(YDoc),
-    protected readonly nodeAction = inject(NodeAction),
     protected readonly select = inject(Select),
   ) {
     super()
@@ -29,7 +26,6 @@ export abstract class DesignEffect<Key extends DesignEffectKey> extends Service 
   protected onSetupValue() {
     const nodes = this.select.observedSelectedNodes
     this.value = undefined
-    this.isMixed = false
     if (nodes.length === 0) return
 
     const firstValue = nodes[0][this.property]

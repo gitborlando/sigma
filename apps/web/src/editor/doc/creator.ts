@@ -1,7 +1,6 @@
 import { Service } from '@gitborlando/di-service'
 import { XY } from '@gitborlando/geo'
 import { getSet, miniId } from '@gitborlando/utils'
-import { getLatestVersion } from 'src/editor/doc/migrate'
 import { MRect } from 'src/editor/geometry'
 import { createLine } from 'src/editor/geometry/point'
 import { COLOR, themeColor } from 'src/shared/color'
@@ -27,7 +26,7 @@ export class DocCreator extends Service {
       type: 'design',
       id: miniId(16),
       name: t('untitled'),
-      version: getLatestVersion(),
+      version: 0,
       pageIds: [],
       userId: '',
     }

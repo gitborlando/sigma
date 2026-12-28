@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "edgeone": "edgeone pages dev",
-    "re-i": "rm -rf node_modules && pnpm i",
     "dev": "pnpm --filter @gitborlando/vite-plugin-nested-assets build && vite",
     "build": "pnpm --filter @gitborlando/vite-plugin-nested-assets build && vite build",
     "preview": "vite preview",

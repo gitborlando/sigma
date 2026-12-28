@@ -54,12 +54,12 @@ description: 从空目录初始化采用 Sigma 工程约定的 TypeScript 项目
 
 ### 包管理与质量工具
 
-- 全部使用 pnpm；默认初始化 Git 并配置 hooks。根 `package.json` 固定 `packageManager` 为实际使用版本，并提供 `re-i`：清理项目 `node_modules` 后安装。避免跨平台 shell 不兼容，清理命令按目标平台实现。
+- 全部使用 pnpm；默认初始化 Git 并配置 hooks。根 `package.json` 固定 `packageManager` 为实际使用版本。修复依赖时直接使用 `pnpm install --force`。
 - 禁止手动编辑或单独更新 `pnpm-lock.yaml`。依赖变化由 pnpm install 维护锁文件。
 - 根 `package.json` 用 `prettier` 字段配置：`printWidth: 85`、`endOfLine: "lf"`、`useTabs: false`、`tabWidth: 2`、`semi: false`、`objectWrap: "collapse"`、`singleQuote: true`、`bracketSameLine: true`（与旧 `jsxBracketSameLine: true` 等效）、`jsxSingleQuote: true`。添加 `.prettierignore` 排除依赖、构建产物、生成代码及锁文件。
 - 配置 `simple-git-hooks`，pre-commit 执行 `pnpm exec pretty-quick --staged`；安装后运行项目的 prepare 脚本。
 
-根配置关键锚点（补齐实际包名、pnpm 版本和清理命令）：
+根配置关键锚点（补齐实际包名和 pnpm 版本）：
 
 ```json
 {
@@ -67,9 +67,7 @@ description: 从空目录初始化采用 Sigma 工程约定的 TypeScript 项目
   "packageManager": "pnpm@9.12.2",
   "type": "module",
   "scripts": {
-    "i": "pnpm i",
     "prepare": "simple-git-hooks",
-    "re-i": "清理 node_modules 后执行 pnpm i",
     "typecheck": "pnpm -r --if-present typecheck"
   },
   "simple-git-hooks": { "pre-commit": "pnpm exec pretty-quick --staged" },
@@ -410,7 +408,7 @@ const services = getServicesProxy(container)
 ## 标准执行流水线
 
 1. 确认目标为空目录与用户对写入/命令执行的授权；默认允许写入、初始化 Git、安装依赖及运行 `pnpm install`、`pnpm typecheck`、`pnpm build`。按询问流程收集其余选择并复述，等待确认。
-2. 建 Monorepo 根目录结构与 `pnpm-workspace.yaml`（`apps/*`、`packages/*`、`adapters/*`）、`types/`、`package.json`、`.gitignore`、Prettier 与 Git hooks；初始化 Git，配置 `re-i`。依赖版本选兼容版本。
+2. 建 Monorepo 根目录结构与 `pnpm-workspace.yaml`（`apps/*`、`packages/*`、`adapters/*`）、`types/`、`package.json`、`.gitignore`、Prettier 与 Git hooks；初始化 Git。依赖版本选兼容版本。
 3. 建 `tsconfig.base.json`、应用 tsconfig、`src/*`/`types/*` 路径别名；Vite alias 同步。默认启用 MobX + @needle-di/core；仅按 MobX legacy 装饰器用法决定装饰器配置。
 4. 建 React 入口、路由和最小页面；创建 `app.css`、`tokens.css`、`classes.ts`、`Grid/G`、`Btn` 与组件 README。
 5. 按依赖选择动态拼接 `auto-import.ts`：加入基础 React/Router/Emotion/classes/Grid/isDEV 项，以及默认 MobX、嵌套资源的导入；Yjs、i18n、几何按选择追加。组件目录始终显式 import。
@@ -422,7 +420,7 @@ const services = getServicesProxy(container)
 ## 验收清单
 
 - [ ] 已确认目标目录和项目用途；默认 Monorepo、React Router v7、Git、MobX + @needle-di/core 与嵌套资源插件已启用，其余选项完成询问、复述并获确认。
-- [ ] pnpm、`re-i`、lockfile 规则、Prettier、`.prettierignore`、Git hook 齐备。
+- [ ] pnpm、lockfile 规则、Prettier、`.prettierignore`、Git hook 齐备。
 - [ ] tsconfig 继承关系、别名与 Vite alias 一致；装饰器配置与 DI 档位匹配。
 - [ ] 工具库必装，自动导入只涵盖已选依赖；组件目录均显式 import。
 - [ ] `app.css` 引入 `tokens.css`；`classes()`、`Grid/G`、`Btn` 和组件 README 存在。

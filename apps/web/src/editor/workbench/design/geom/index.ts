@@ -4,7 +4,6 @@ import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { MIXED_VALUE } from 'src/shared/constant'
-import { createSlideSession } from 'src/shared/slide-session'
 import {
   createDesignGeomInfo,
   designGeomFieldMap,
@@ -65,25 +64,22 @@ export class DesignGeom extends Service {
 
     const context = this.createFieldContext()
 
-    return createSlideSession({
-      setup: () => {
-        const origin = new Map<ID, number>()
+    const origin = new Map<ID, number>()
+    selectNodes.forEach((node) => {
+      if (!field.supports(node)) return
+      origin.set(node.id, field.read(node, context))
+    })
+
+    let totalDelta = 0
+    return (delta: number) => {
+      totalDelta += delta
+      this.yDoc.transact(() => {
         selectNodes.forEach((node) => {
           if (!field.supports(node)) return
-          origin.set(node.id, field.read(node, context))
+          field.apply(node, origin.get(node.id)! + totalDelta, context)
         })
-        return origin
-      },
-      apply: (snapshot, delta) => {
-        this.yDoc.transact(() => {
-          selectNodes.forEach((node) => {
-            if (!field.supports(node)) return
-            const startValue = snapshot.get(node.id)!
-            field.apply(node, startValue + delta, context)
-          })
-        })
-      },
-    })
+      })
+    }
   }
 
   @action

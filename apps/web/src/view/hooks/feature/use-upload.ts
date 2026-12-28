@@ -2,7 +2,7 @@ import { nanoid } from 'nanoid'
 import { useGlobalServices } from 'src/view/hooks/use-services'
 
 export function useUpload() {
-  const { uploader, objectMgr, storageAPI } = useGlobalServices()
+  const { uploader, storageAPI } = useGlobalServices()
 
   const handleUploadObject = async () => {
     await uploader.open({ accept: 'image/*', multiple: false })
@@ -10,8 +10,6 @@ export function useUpload() {
     if (!file) return
 
     const fileId = nanoid(16)
-    objectMgr.addObject('file', fileId, file)
-
     return await storageAPI.upload(fileId, file)
   }
 

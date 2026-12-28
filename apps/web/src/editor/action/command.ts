@@ -145,7 +145,7 @@ export class Command extends Service {
       },
     ]
 
-    if (this.setting.devMode) {
+    if (this.setting.values.devMode) {
       commands.push({
         name: t('print doc of one page'),
         callback: ({ id }: IDPayload) => {
@@ -188,7 +188,7 @@ export class Command extends Service {
       ...this.selectedEditGroup,
     ]
 
-    if (this.setting.devMode) {
+    if (this.setting.values.devMode) {
       commands.push(
         {
           name: t('print doc of one page'),
@@ -300,7 +300,8 @@ export class Command extends Service {
       {
         name: '切换吸附网格',
         keywords: 'toggle snap grid',
-        callback: () => (this.setting.snapToGrid = !this.setting.snapToGrid),
+        callback: () =>
+          (this.setting.values.snapToGrid = !this.setting.values.snapToGrid),
       },
     ]
   }

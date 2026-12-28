@@ -194,24 +194,27 @@ const VisibleComp: FC<{ fill: S.Fill; index: number; target: DesignFillTarget }>
 const cls = classes(css`
   width: 185px;
   height: 30px;
-  ${styles.borderRadius}
-  ${styles.bgGray}
+  border-radius: var(--radius-md);
+  background-color: var(--bg-subtle);
   padding: 8px;
   justify-content: space-between;
   color: #2e2e2e;
-  ${styles.focus}
+  &:has(input:focus) {
+    background-color: var(--bg-surface);
+    outline: var(--border-width) solid var(--color);
+  }
   &-shower {
     width: 18px;
     height: 18px;
     overflow: hidden;
-    ${styles.borderRadiusSM}
-    ${styles.shadow}
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md);
     cursor: pointer;
   }
   &-hex {
     width: 64px;
     height: 24px;
-    ${styles.textLabel}
+    font-size: var(--font-size-sm);
     display: grid;
     justify-items: center;
     align-items: center;
@@ -223,7 +226,7 @@ const cls = classes(css`
   &-alpha {
     width: 36px;
     height: 24px;
-    ${styles.textLabel}
+    font-size: var(--font-size-sm);
     padding-inline: 0;
     gap: 0;
   }

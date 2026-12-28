@@ -7,6 +7,7 @@ import hotkeys from 'hotkeys-js'
 import { makeObservable } from 'mobx'
 import { NodeAction } from 'src/editor/action/node'
 import { Undo } from 'src/editor/action/undo'
+import { DocGuards } from 'src/editor/doc/guards'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { HitTest, IMRect, Matrix, MRect } from 'src/editor/geometry'
@@ -73,7 +74,7 @@ export class StageTransformer extends Service {
   }
   @computed get isSelectOneLine() {
     if (this.select.observedSelectedNodes.length !== 1) return false
-    return DocHelper.isNode(this.select.observedSelectedNodes[0], 'line')
+    return DocGuards.isNode(this.select.observedSelectedNodes[0], 'line')
   }
 
   private action: TransformerAction = 'move'
@@ -218,7 +219,7 @@ export class StageTransformer extends Service {
     let snapDelta = this.stageGuides.snapMove(aabb, disableSnap)
     const smartSnap =
       this.stageGuides.alignLines.length || this.stageGuides.spacingGuides.length
-    if (!disableSnap && !smartSnap && this.setting.snapToGrid) {
+    if (!disableSnap && !smartSnap && this.setting.values.snapToGrid) {
       const origin = XY.$(aabb.minX, aabb.minY)
       snapDelta = XY.of(snapGridRoundXY(origin, true)).minus(origin)
     }
@@ -351,7 +352,7 @@ export class StageTransformer extends Service {
 
         const movedPoint = snapGridRoundXY(
           XY.of(movingPoint).plus(shift),
-          this.setting.snapToGrid,
+          this.setting.values.snapToGrid,
         )
         const lineStart = isMoveStartHandler ? movedPoint : fixedPoint
         const lineEnd = isMoveStartHandler ? fixedPoint : movedPoint

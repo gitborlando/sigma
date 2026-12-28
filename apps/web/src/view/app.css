@@ -1,6 +1,5 @@
 @layer floor, theme, base, components, local-components, utilities;
 
-@import './styles/misc.css';
 @import './styles/tokens.css';
 
 @layer floor {
