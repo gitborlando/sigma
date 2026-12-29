@@ -3,28 +3,16 @@ import { observer } from 'mobx-react-lite'
 import { Assets } from 'src/view/assets/assets'
 import { G } from 'src/view/component/primitive/grid'
 import { classes } from 'src/view/styles/classes'
-import { AuthSchema } from '@sigma/api'
-import { useQuery } from '@tanstack/react-query'
 import { Github, LucideLanguages } from 'lucide-react'
-import { type FC, Fragment, useState } from 'react'
 import { Btn } from 'src/view/component/primitive/btn'
 import { Lucide } from 'src/view/component/primitive/lucide'
-import { Menu, MenuItem } from 'src/view/component/control/menu'
 import { Icon } from 'src/view/component/primitive/svg-icon'
 import { useGlobalServices } from 'src/view/hooks/use-services'
 import { getLanguage, setLanguage, t } from 'src/shared/i18n'
-import { invalidateAuthState } from 'src/view/pages/home'
-import { LoginDialogComp } from 'src/view/pages/home/login-dialog'
 import { invalidateQuery, QUERY_KEY } from 'src/view/query'
 
-export const HomeHeaderComp: FC<{}> = observer(({}) => {
-  const [loginDialogOpened, setLoginDialogOpened] = useState(false)
-  const { authAPI, fileAction } = useGlobalServices()
-
-  const { data: user } = useQuery({
-    queryKey: [QUERY_KEY.getUser],
-    queryFn: authAPI.getUser,
-  })
+export const HomeHeaderComp = observer(() => {
+  const { fileAction } = useGlobalServices()
 
   const handleLanguageChange = () => {
     setLanguage(getLanguage() === 'zh' ? 'en' : 'zh')
@@ -46,58 +34,16 @@ export const HomeHeaderComp: FC<{}> = observer(({}) => {
         />
       </G>
       <G className={cls('right')} horizontal center gap={16}>
-        <G horizontal center gap={8}>
-          <Btn
-            variant='solid'
-            onClick={async () => {
-              await fileAction.newFile(false)
-              invalidateQuery([QUERY_KEY.listFiles])
-            }}>
-            {t('new file')}
-          </Btn>
-        </G>
-        <AuthComp user={user} onOpenLogin={() => setLoginDialogOpened(true)} />
-      </G>
-      <LoginDialogComp
-        open={loginDialogOpened}
-        onOpenChange={setLoginDialogOpened}
-      />
-    </G>
-  )
-})
-
-type AuthProps = { user: AuthSchema['user'] | Nil; onOpenLogin: () => void }
-
-const AuthComp: FC<AuthProps> = observer(({ user, onOpenLogin }) => {
-  const { authAPI } = useGlobalServices()
-
-  let menus: MenuItem[][] = [
-    [
-      {
-        name: '退出登陆',
-        callback: async () => {
-          await authAPI.signOut()
-          invalidateAuthState()
-        },
-      },
-    ],
-  ]
-
-  return (
-    <Fragment>
-      {!user && (
-        <Btn variant='outline' onClick={onOpenLogin}>
-          {t('login')}
+        <Btn
+          variant='solid'
+          onClick={async () => {
+            await fileAction.newFile(false)
+            invalidateQuery([QUERY_KEY.listFiles])
+          }}>
+          {t('new file')}
         </Btn>
-      )}
-      {user ? (
-        <Menu menus={menus}>
-          <img src={user?.avatar} className={cls('avatar')} />
-        </Menu>
-      ) : (
-        <img src={Assets.home.login.guest} className={cls('avatar')} />
-      )}
-    </Fragment>
+      </G>
+    </G>
   )
 })
 
@@ -126,12 +72,6 @@ const cls = classes(css`
     }
     &-right {
       justify-content: flex-end;
-    }
-    &-avatar {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      cursor: pointer;
     }
   }
 `)

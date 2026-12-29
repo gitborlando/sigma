@@ -29,7 +29,6 @@ import { EditorHeaderHistoryComp } from 'src/view/editor/header/history'
 import { EditorHeaderSettingComp } from 'src/view/editor/header/setting'
 import { EditorHeaderZoomComp } from 'src/view/editor/header/zoom'
 import { useEditorServices } from 'src/view/hooks/use-services'
-import { AiPanel } from 'src/view/editor/ai/panel'
 import { CommandPaletteButton } from 'src/view/editor/command-palette'
 import { Collaborators } from 'src/view/editor/header/collaborators'
 
@@ -69,7 +68,6 @@ export const EditorHeaderComp: FC<{}> = observer(({}) => {
       <G center horizontal gap='var(--space-md)' jc='flex-end'>
         <CommandPaletteButton />
         <Collaborators />
-        <AiPanel />
         {import.meta.env.DEV && <EditorHeaderDevSnapshotComp />}
         <EditorHeaderHistoryComp />
         <EditorHeaderSettingComp />

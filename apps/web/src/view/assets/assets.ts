@@ -39,10 +39,6 @@ import editorNodeRect from './editor/node/rect.svg'
 import editorNodeText from './editor/node/text.svg'
 import editorSkeleton from './editor/skeleton.svg'
 import favIconSigmaLogoText2 from './fav-icon/sigma-logo-text-2.svg'
-import homeLoginGoogle from './home/login/google.svg'
-import homeLoginGuest from './home/login/guest.svg'
-import homeLoginMockQr from './home/login/mock-qr.svg'
-import homeLoginWechat from './home/login/wechat.svg'
 
 export const Assets = {
   editor: {
@@ -96,12 +92,4 @@ export const Assets = {
     skeleton: editorSkeleton,
   },
   favIcon: { sigmaLogoText2: favIconSigmaLogoText2 },
-  home: {
-    login: {
-      google: homeLoginGoogle,
-      guest: homeLoginGuest,
-      mockQr: homeLoginMockQr,
-      wechat: homeLoginWechat,
-    },
-  },
 } as const

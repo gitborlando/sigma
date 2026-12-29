@@ -1,7 +1,4 @@
-import { AiController } from 'src/editor/ai/controller'
-import { AiPreview } from 'src/editor/ai/preview'
 import { ServiceContainer, ServiceInstances } from '@gitborlando/di-service'
-import { AiEdit } from 'src/editor/ai/apply-edit'
 import { Command } from 'src/editor/action/command'
 import { DocExporter } from 'src/editor/action/exporter'
 import { ImageImport } from 'src/editor/action/image-import'
@@ -47,9 +44,6 @@ import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YSync } from 'src/editor/y-adapter/y-sync'
 
 const editorServices = {
-  aiController: AiController,
-  aiEdit: AiEdit,
-  aiPreview: AiPreview,
   /** action */
   undo: Undo,
   command: Command,
