@@ -20,7 +20,7 @@ export const HomeHeaderComp = observer(() => {
 
   return (
     <G className={cls()} horizontal='auto 1fr' center gap={16}>
-      <G horizontal center gap={8}>
+      <G horizontal fit center gap={8}>
         <Icon src={Assets.favIcon.sigmaLogoText2} className={cls('title-icon')} />
         <a
           href='https://github.com/gitborlando/sigma'
@@ -33,7 +33,7 @@ export const HomeHeaderComp = observer(() => {
           onClick={handleLanguageChange}
         />
       </G>
-      <G className={cls('right')} horizontal center gap={16}>
+      <G className={cls('right')} horizontal fit center gap={16}>
         <Btn
           variant='solid'
           onClick={async () => {
@@ -71,7 +71,7 @@ const cls = classes(css`
       }
     }
     &-right {
-      justify-content: flex-end;
+      justify-self: end;
     }
   }
 `)

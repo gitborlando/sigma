@@ -8,7 +8,7 @@ import { classes } from 'src/view/styles/classes'
 
 export const LayerPanelComp: FC<{}> = observer(({}) => {
   return (
-    <G vertical='auto 1fr' center className={cls()}>
+    <G vertical='auto 1fr' className={cls()}>
       <LayerPageListComp />
       <LayerNodeTreeComp />
     </G>

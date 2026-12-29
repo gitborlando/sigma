@@ -1,7 +1,8 @@
+import 'src/view/app.css'
+
+import 'src/shared/i18n'
 import { observer } from 'mobx-react-lite'
 import { G } from 'src/view/component/primitive/grid'
-import 'src/view/app.css'
-import 'src/shared/i18n'
 
 import { preventDefault } from '@gitborlando/utils/browser'
 import { QueryClientContext } from '@tanstack/react-query'

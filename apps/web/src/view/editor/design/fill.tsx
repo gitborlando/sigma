@@ -157,15 +157,17 @@ const AlphaInputComp: FC<{ fill: S.Fill; index: number; channel: PaintChannel }>
 
     return (
       <InputNum<never>
-        value={fill.alpha * 100}
+        value={Math.round(fill.alpha * 100)}
         onCommit={(value) =>
           styleAction.setFillAlpha(channel, index, (value ?? 0) / 100)
         }
         className={cls('alpha')}
         min={0}
         max={100}
-        formatter={(value) => `${value}%`}
-        parser={(value) => Number(value?.replace('%', ''))}
+        formatter={(value, { userTyping, input }) =>
+          userTyping ? input : `${Math.round(Number(value ?? 0))}%`
+        }
+        parser={(value) => Number(value?.replace(/%/g, ''))}
         autoSelect
         variant='plain'
       />

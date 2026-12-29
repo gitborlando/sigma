@@ -10,10 +10,7 @@ export const LeftPanelComp: FC<{}> = observer(({}) => {
   const { stageViewport } = useEditorServices()
 
   return (
-    <G
-      horizontal='auto'
-      style={{ width: stageViewport.bound.left }}
-      className={cls()}>
+    <G style={{ width: stageViewport.bound.left }} className={cls()}>
       <LayerPanelComp />
     </G>
   )
