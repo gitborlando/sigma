@@ -1,11 +1,12 @@
+import autoBind from 'auto-bind'
 import { Service } from '@gitborlando/di-service'
-import { XY } from '@gitborlando/geo'
+import { type IXY, XY } from '@gitborlando/geo'
 import { getSet, miniId } from '@gitborlando/utils'
 import { MRect } from 'src/editor/geometry'
 import { createLine } from 'src/editor/geometry/point'
 import { COLOR, themeColor } from 'src/shared/color'
 import { mergeOverrideArray } from 'src/shared/export'
-import { t } from 'src/view/i18n/config'
+import { t } from 'src/shared/i18n'
 import { OrderKey } from 'src/editor/doc/order-key'
 
 export class DocCreator extends Service {

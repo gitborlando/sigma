@@ -1,3 +1,6 @@
+import { observer } from 'mobx-react-lite'
+import { useEffect } from 'react'
+import { t } from 'src/shared/i18n'
 import type { FileSchema } from '@sigma/api'
 import { useQuery } from '@tanstack/react-query'
 import dayjs from 'dayjs'

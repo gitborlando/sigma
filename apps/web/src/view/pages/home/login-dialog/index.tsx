@@ -1,9 +1,13 @@
+import { css } from '@emotion/css'
+import { useEffect, useState } from 'react'
+import { t } from 'src/shared/i18n'
+import { classes } from 'src/view/styles/classes'
 import { Dialog } from '@ark-ui/react/dialog'
 import { Portal } from '@ark-ui/react/portal'
 import { X } from 'lucide-react'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { useGlobalServices } from 'src/view/hooks/use-services'
-import { SplitLoginDialogComp } from './split-dialog'
+import { SplitLoginDialogComp } from 'src/view/pages/home/login-dialog/split-dialog'
 
 type LoginDialogProps = { open: boolean; onOpenChange: (open: boolean) => void }
 

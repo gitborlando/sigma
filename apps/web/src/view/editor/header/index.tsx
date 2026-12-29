@@ -1,3 +1,11 @@
+import { css } from '@emotion/css'
+import { action } from 'mobx'
+import { observer } from 'mobx-react-lite'
+import { type FC, useState } from 'react'
+import { t } from 'src/shared/i18n'
+import { Assets } from 'src/view/assets/assets'
+import { G } from 'src/view/component/primitive/grid'
+import { classes } from 'src/view/styles/classes'
 import { match } from '@gitborlando/utils'
 import {
   ArrowUp,
@@ -62,7 +70,7 @@ export const EditorHeaderComp: FC<{}> = observer(({}) => {
         <CommandPaletteButton />
         <Collaborators />
         <AiPanel />
-        {isDEV && <EditorHeaderDevSnapshotComp />}
+        {import.meta.env.DEV && <EditorHeaderDevSnapshotComp />}
         <EditorHeaderHistoryComp />
         <EditorHeaderSettingComp />
         <EditorHeaderZoomComp />

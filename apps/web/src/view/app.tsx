@@ -1,5 +1,8 @@
-import './app.css'
-import './i18n/config'
+import { observer } from 'mobx-react-lite'
+import { useEffect, useMemo } from 'react'
+import { G } from 'src/view/component/primitive/grid'
+import 'src/view/app.css'
+import 'src/shared/i18n'
 
 import { preventDefault } from '@gitborlando/utils/browser'
 import { QueryClientContext } from '@tanstack/react-query'
@@ -8,7 +11,7 @@ import { UploaderComp } from 'src/view/editor/common/uploader'
 import { ContextMenuComp, ContextMenuContext } from 'src/view/features/context-menu'
 import { ContextMenuState } from 'src/view/features/context-menu/state'
 import router from 'src/view/router'
-import { queryClient } from './query'
+import { queryClient } from 'src/view/query'
 
 export const App = observer(() => {
   const contextMenu = useMemo(() => new ContextMenuState(), [])

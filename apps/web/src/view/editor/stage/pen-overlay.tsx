@@ -1,3 +1,8 @@
+import { css } from '@emotion/css'
+import { type IXY } from '@gitborlando/geo'
+import { observer } from 'mobx-react-lite'
+import { type FC } from 'react'
+import { classes } from 'src/view/styles/classes'
 import type { StagePen } from 'src/editor/stage/interact/pen'
 import { penAnchorHandles } from 'src/editor/stage/interact/pen-points'
 import { mapVectorPoint, vectorPathToSvgD } from 'src/editor/geometry/path'

@@ -1,6 +1,7 @@
+import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import equal from 'fast-deep-equal'
-import { action, makeObservable, runInAction } from 'mobx'
+import { action, computed, makeObservable, observable, runInAction } from 'mobx'
 import { Select, type SelectState } from 'src/editor/select'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { DOC_MAP_KEY, Y_STATE_LOCAL_ORIGIN } from 'src/shared/constant'

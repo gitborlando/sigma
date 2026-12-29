@@ -1,3 +1,4 @@
+import { observer } from 'mobx-react-lite'
 import { AiHtmlPreview } from 'src/view/editor/ai/html-preview'
 import { PreviewShape } from 'src/view/editor/ai/preview-shape'
 import { useEditorServices } from 'src/view/hooks/use-services'

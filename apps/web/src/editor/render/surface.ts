@@ -1,4 +1,6 @@
-import { AABB } from '@gitborlando/geo'
+import autoBind from 'auto-bind'
+import { reaction } from 'mobx'
+import { AABB, XY } from '@gitborlando/geo'
 import { Matrix } from 'src/editor/geometry'
 import { IMatrix } from 'src/editor/geometry/matrix'
 import { StageViewport } from 'src/editor/stage/viewport'

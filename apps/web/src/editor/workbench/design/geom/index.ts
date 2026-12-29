@@ -1,3 +1,5 @@
+import autoBind from 'auto-bind'
+import { action, makeObservable, observable } from 'mobx'
 import { Service, inject } from '@gitborlando/di-service'
 import { objKeys } from '@gitborlando/utils'
 import { DocHelper } from 'src/editor/doc/helper'

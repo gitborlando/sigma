@@ -70,7 +70,7 @@ component/
    不硬编码设计值，不再新增 `${styles.*}` 样式包装；缺失 Token 先补唯一源。
 3. 状态使用 `data-*` 驱动样式，例如 `data-active`、`data-size`；
    Ark UI 自带的 `data-state`、`data-disabled` 等保持原契约。
-4. 组件目录内显式 import 所有依赖（包括 React、类型、样式工具）；不依赖 auto-import。
+4. 组件目录内显式 import 所有依赖（包括 React、类型、样式工具）。
 5. 组件内部禁止 `observer`、Service、`t()`、`localStorage`；
    翻译、持久化、业务状态由调用方注入，基础组件只接收 Props。
 6. 一律 `forwardRef`，ref 指向实际交互/根节点，透传原生属性并合并 `className`；

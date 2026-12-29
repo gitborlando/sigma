@@ -1,3 +1,4 @@
+import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
 import type { YPlain, YPlainChange, YPlainPatch } from '@gitborlando/y-plain'

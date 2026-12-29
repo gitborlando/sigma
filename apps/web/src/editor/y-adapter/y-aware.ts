@@ -1,9 +1,20 @@
+import { type IXY, XY } from '@gitborlando/geo'
+import autoBind from 'auto-bind'
+import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { listen } from '@gitborlando/utils/browser'
 import { AuthAPI, type AuthSchema } from '@sigma/api'
 import { throttle } from 'es-toolkit'
-import { comparer } from 'mobx'
+import {
+  comparer,
+  computed,
+  makeObservable,
+  observable,
+  reaction,
+  runInAction,
+  toJS,
+} from 'mobx'
 import { Matrix } from 'src/editor/geometry'
 import { Select } from 'src/editor/select'
 import { StageViewport } from 'src/editor/stage/viewport'

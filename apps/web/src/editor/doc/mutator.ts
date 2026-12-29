@@ -1,3 +1,5 @@
+import { type IXY } from '@gitborlando/geo'
+import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import { makeObservable } from 'mobx'
 import { DocCreator } from 'src/editor/doc/creator'

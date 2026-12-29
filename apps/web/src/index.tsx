@@ -7,7 +7,7 @@ import { Global } from 'src/global'
 import { App } from 'src/view/app'
 import { GlobalContext } from 'src/view/hooks/use-services'
 
-limitConsoleMaxError({ enable: isDEV })
+limitConsoleMaxError({ enable: import.meta.env.DEV })
 configure({ enforceActions: 'never' })
 
 const global = new Global(createAPIProviders(supabaseServices))

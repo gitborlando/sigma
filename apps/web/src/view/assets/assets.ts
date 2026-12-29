@@ -5,7 +5,6 @@ import editorDesignAlignAlignRight from './editor/design/align/align-right.svg'
 import editorDesignAlignVerticalBottom from './editor/design/align/vertical-bottom.svg'
 import editorDesignAlignVerticalCenter from './editor/design/align/vertical-center.svg'
 import editorDesignAlignVerticalTop from './editor/design/align/vertical-top.svg'
-import editorDesignFillDefaultImage from './editor/design/fill/default-image.png'
 import editorDesignGeomCornerRadius from './editor/design/geom/corner-radius.svg'
 import editorDesignGeomFlipHorizontal from './editor/design/geom/flip-horizontal.svg'
 import editorDesignGeomFlipVertical from './editor/design/geom/flip-vertical.svg'
@@ -56,7 +55,6 @@ export const Assets = {
         verticalCenter: editorDesignAlignVerticalCenter,
         verticalTop: editorDesignAlignVerticalTop,
       },
-      fill: { defaultImage: editorDesignFillDefaultImage },
       geom: {
         cornerRadius: editorDesignGeomCornerRadius,
         flipHorizontal: editorDesignGeomFlipHorizontal,

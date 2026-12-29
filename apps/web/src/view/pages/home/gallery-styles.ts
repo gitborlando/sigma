@@ -1,3 +1,6 @@
+import { css } from '@emotion/css'
+import { classes } from 'src/view/styles/classes'
+
 export const sectionCls = classes(css`
   @layer local-components {
     padding: var(--space-2xl);

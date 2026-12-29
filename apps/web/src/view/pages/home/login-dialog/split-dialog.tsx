@@ -1,4 +1,13 @@
-import { LoginContentComp, LoginContentProps } from './login-content'
+import { css } from '@emotion/css'
+import { type FC } from 'react'
+import { t } from 'src/shared/i18n'
+import { Assets } from 'src/view/assets/assets'
+import { G } from 'src/view/component/primitive/grid'
+import { classes } from 'src/view/styles/classes'
+import {
+  LoginContentComp,
+  LoginContentProps,
+} from 'src/view/pages/home/login-dialog/login-content'
 
 export const SplitLoginDialogComp: FC<LoginContentProps> = (props) => {
   return (

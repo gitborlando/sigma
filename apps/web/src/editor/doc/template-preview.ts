@@ -1,3 +1,4 @@
+import { AABB } from '@gitborlando/geo'
 import { Service, inject } from '@gitborlando/di-service'
 import { getSet } from '@gitborlando/utils'
 import { exportSvg } from 'src/editor/action/export-svg'

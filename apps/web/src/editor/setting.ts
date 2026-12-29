@@ -1,12 +1,13 @@
+import autoBind from 'auto-bind'
 import { Service } from '@gitborlando/di-service'
 import { jsonFy, jsonParse } from '@gitborlando/utils'
 import { isPlainObject } from 'es-toolkit'
-import { makeObservable } from 'mobx'
+import { makeObservable, observable, reaction } from 'mobx'
 
 const initSetting = () => ({
   autosave: true,
   showFPS: true,
-  devMode: isDEV,
+  devMode: import.meta.env.DEV,
   ignoreUnVisible: true,
   needSliceRender: true,
   showDirtyRect: false,

@@ -1,3 +1,8 @@
+import { css } from '@emotion/css'
+import { XY } from '@gitborlando/geo'
+import { observer } from 'mobx-react-lite'
+import { type FC, useEffect, useState } from 'react'
+import { G } from 'src/view/component/primitive/grid'
 import { AiPreviewComp } from 'src/view/editor/ai/preview'
 import { iife } from '@gitborlando/utils'
 import { isImageFile } from 'src/editor/action/image-import'
@@ -9,7 +14,7 @@ import { StageTransformComp } from 'src/view/editor/stage/transform'
 import { StageTextEditorComp } from 'src/view/editor/stage/text-editor'
 import { useContextMenu } from 'src/view/features/context-menu'
 import { useEditorServices } from 'src/view/hooks/use-services'
-import { withCssVars } from 'src/view/styles/classes'
+import { classes, withCssVars } from 'src/view/styles/classes'
 
 export const StageComp: FC<{}> = observer(({}) => {
   const { session } = useEditorServices()

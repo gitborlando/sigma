@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { Suspense, lazy } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router'
 import { EditorComp } from 'src/view/editor'
 import { HomeComp } from 'src/view/pages/home'

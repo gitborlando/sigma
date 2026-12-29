@@ -1,4 +1,4 @@
-import type { AiTarget } from './schema'
+import type { AiTarget } from 'src/editor/ai/schema'
 
 export type AiDraft = {
   operations: unknown[]

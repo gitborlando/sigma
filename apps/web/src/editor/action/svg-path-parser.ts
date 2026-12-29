@@ -1,3 +1,4 @@
+import { type IXY } from '@gitborlando/geo'
 import type { DocCreator } from 'src/editor/doc/creator'
 import { svgArcCubics } from 'src/editor/action/svg-arc'
 

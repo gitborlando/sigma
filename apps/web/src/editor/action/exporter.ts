@@ -1,3 +1,5 @@
+import autoBind from 'auto-bind'
+import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
 import { AABB } from '@gitborlando/geo'
 import { createTraverser } from '@gitborlando/toolkit/traverser'
@@ -13,6 +15,7 @@ import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { ImageMgr } from 'src/global/resource/image-mgr'
 import { ThumbnailStore } from 'src/global/resource/thumbnail-store'
 import { Uploader } from 'src/global/resource/uploader'
+import { DEFAULT_FILL_IMAGE } from 'src/shared/assets'
 
 export class DocExporter extends Service {
   private thumbnailGeneration = 0
@@ -201,9 +204,7 @@ export class DocExporter extends Service {
   }
 
   private imageUrl(fill: S.FillImage) {
-    return fill.url
-      ? this.storageAPI.getUrl(fill.url)
-      : Assets.editor.design.fill.defaultImage
+    return fill.url ? this.storageAPI.getUrl(fill.url) : DEFAULT_FILL_IMAGE
   }
 
   private async embedImage(url: string) {

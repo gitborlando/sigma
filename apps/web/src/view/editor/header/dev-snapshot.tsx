@@ -1,6 +1,10 @@
+import { css, cx } from '@emotion/css'
+import { observer } from 'mobx-react-lite'
+import { type FC, useCallback, useEffect, useRef, useState } from 'react'
+import { classes } from 'src/view/styles/classes'
 import { Circle, Play, Square } from 'lucide-react'
-import { runInAction } from 'mobx'
-import { useSearchParams } from 'react-router'
+import { reaction, runInAction } from 'mobx'
+import { useParams, useSearchParams } from 'react-router'
 import { type IMatrix, Matrix } from 'src/editor/geometry'
 import type { SelectState } from 'src/editor/select'
 import { Btn } from 'src/view/component/primitive/btn'
@@ -157,7 +161,7 @@ export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
     stopRecording,
   ])
 
-  if (!isDEV) return null
+  if (!import.meta.env.DEV) return null
 
   const icon = appliedRecord ? Square : recording || !hasSnapshot ? Circle : Play
   const active = recording

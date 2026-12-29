@@ -1,3 +1,6 @@
+import { type IXY, XY } from '@gitborlando/geo'
+import autoBind from 'auto-bind'
+import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
 import { listen } from '@gitborlando/utils/browser'
 import { AuthAPI, StorageAPI } from '@sigma/api'

@@ -1,4 +1,4 @@
-import { IRect } from '@gitborlando/geo'
+import { IRect, type IXY, XY } from '@gitborlando/geo'
 
 export type TRBL = 'top' | 'right' | 'bottom' | 'left'
 

@@ -1,3 +1,8 @@
+import { css } from '@emotion/css'
+import { type IXY, XY } from '@gitborlando/geo'
+import { observer } from 'mobx-react-lite'
+import { useLayoutEffect, useRef } from 'react'
+import { classes } from 'src/view/styles/classes'
 import { MousePointer2 } from 'lucide-react'
 import type { Matrix } from 'src/editor/geometry'
 import { Lucide } from 'src/view/component/primitive/lucide'

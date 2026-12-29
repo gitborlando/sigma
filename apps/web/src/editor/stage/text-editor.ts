@@ -1,3 +1,6 @@
+import autoBind from 'auto-bind'
+import { action, makeObservable, observable, reaction } from 'mobx'
+import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
 import { Undo } from 'src/editor/action/undo'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'

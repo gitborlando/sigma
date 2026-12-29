@@ -1,4 +1,4 @@
-import { AABB } from '@gitborlando/geo'
+import { AABB, Angle, type IXY, XY } from '@gitborlando/geo'
 import { max, min } from 'src/editor/geometry/base'
 
 export type IMatrix = {

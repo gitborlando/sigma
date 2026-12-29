@@ -1,3 +1,7 @@
+import { AABB, type IXY, XY } from '@gitborlando/geo'
+import autoBind from 'auto-bind'
+import { computed, makeObservable, observable } from 'mobx'
+import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
 import { firstOne, objKeys } from '@gitborlando/utils'
 import { Undo } from 'src/editor/action/undo'

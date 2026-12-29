@@ -1,3 +1,7 @@
+import { css } from '@emotion/css'
+import { observer } from 'mobx-react-lite'
+import { t } from 'src/shared/i18n'
+import { classes } from 'src/view/styles/classes'
 import type { KeyboardEvent } from 'react'
 import { Matrix } from 'src/editor/geometry'
 import { useEditorServices } from 'src/view/hooks/use-services'

@@ -1,3 +1,9 @@
+import { css } from '@emotion/css'
+import { observer } from 'mobx-react-lite'
+import { type FC, type ReactNode } from 'react'
+import { G } from 'src/view/component/primitive/grid'
+import { classes } from 'src/view/styles/classes'
+
 export const DesignFieldComp: FC<{ children: ReactNode }> = observer(
   ({ children }) => {
     return (

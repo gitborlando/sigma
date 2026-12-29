@@ -1,36 +1,20 @@
 import { ServiceContainer } from '@gitborlando/di-service'
-import { XY } from '@gitborlando/geo'
-import autoBind from 'auto-bind'
-import { action, autorun, computed, observable } from 'mobx'
+import { autorun } from 'mobx'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { DocFinder } from 'src/editor/doc/finder'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { OrderKey } from 'src/editor/doc/order-key'
+import { RenderTree } from 'src/editor/render/tree'
+import { Select } from 'src/editor/select'
+import { LayerNodeTree } from 'src/editor/workbench/layer/node-tree'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
-vi.mock('src/view/i18n/config', () => ({ t: (key: string) => key }))
+vi.mock('src/shared/i18n', () => ({ t: (key: string) => key }))
 
 const cleanup = new Set<() => void>()
-const t = (key: string) => key
-vi.stubGlobal('observable', observable)
-vi.stubGlobal('computed', computed)
-vi.stubGlobal('action', action)
-
-const [{ RenderTree }, { Select }, { LayerNodeTree }] = await Promise.all([
-  import('src/editor/render/tree'),
-  import('src/editor/select'),
-  import('src/editor/workbench/layer/node-tree'),
-])
-
-beforeEach(() => {
-  vi.stubGlobal('autoBind', autoBind)
-  vi.stubGlobal('XY', XY)
-  vi.stubGlobal('t', t)
-  vi.stubGlobal('isDEV', false)
-})
 
 afterEach(() => {
   for (const dispose of [...cleanup].reverse()) dispose()

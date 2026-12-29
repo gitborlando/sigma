@@ -1,5 +1,6 @@
-import type { AiPreviewNode } from '../../../editor/ai/preview-scene'
-import type { AiFill } from '../../../editor/ai/schema'
+import { type FC } from 'react'
+import type { AiPreviewNode } from 'src/editor/ai/preview-scene'
+import type { AiFill } from 'src/editor/ai/schema'
 
 export const PreviewShape: FC<{ node: AiPreviewNode; index: number }> = ({
   node,

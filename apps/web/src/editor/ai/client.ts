@@ -1,3 +1,4 @@
+import { t } from 'src/shared/i18n'
 import { htmlSystemPrompt, stripHtmlFence } from 'src/editor/ai/html-prompt'
 import { systemPrompt } from 'src/editor/ai/prompt'
 import {

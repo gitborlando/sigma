@@ -1,4 +1,5 @@
-import { makeObservable } from 'mobx'
+import autoBind from 'auto-bind'
+import { autorun, makeObservable, observable } from 'mobx'
 import { Service } from '@gitborlando/di-service'
 
 export class LayerPageList extends Service {

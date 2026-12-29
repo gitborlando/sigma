@@ -1,3 +1,5 @@
+import autoBind from 'auto-bind'
+import { t } from 'src/shared/i18n'
 import { inject } from '@gitborlando/di-service'
 import { DocCreator } from 'src/editor/doc/creator'
 import { COLOR } from 'src/shared/color'

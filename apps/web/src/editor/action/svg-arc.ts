@@ -1,3 +1,5 @@
+import { type IXY } from '@gitborlando/geo'
+
 // SVG endpoint-to-center conversion, followed by cubic segments of at most 90°.
 export function svgArcCubics(
   start: IXY,

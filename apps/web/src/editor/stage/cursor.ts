@@ -1,3 +1,4 @@
+import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import { getSet, match } from '@gitborlando/utils'
 import { listen } from '@gitborlando/utils/browser'

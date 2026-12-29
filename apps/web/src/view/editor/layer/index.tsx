@@ -1,5 +1,8 @@
-import { LayerNodeTreeComp } from './node-tree'
-import { LayerPageListComp } from './page-list'
+import { observer } from 'mobx-react-lite'
+import { type FC } from 'react'
+import { G } from 'src/view/component/primitive/grid'
+import { LayerNodeTreeComp } from 'src/view/editor/layer/node-tree'
+import { LayerPageListComp } from 'src/view/editor/layer/page-list'
 
 export const LayerPanelComp: FC<{}> = observer(({}) => {
   return (

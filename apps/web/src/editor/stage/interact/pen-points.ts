@@ -1,3 +1,4 @@
+import { type IXY } from '@gitborlando/geo'
 import { mapVectorPoint } from 'src/editor/geometry/path'
 
 export function constrainPenAngle(origin: IXY, position: IXY) {

@@ -14,7 +14,7 @@ import { Menu, type MenuItem } from 'src/view/component/control/menu'
 import { FloatingPanel } from 'src/view/component/pattern/floating-panel'
 import { Btn } from 'src/view/component/primitive/btn'
 import { Lucide } from 'src/view/component/primitive/lucide'
-import { t } from 'src/view/i18n/config'
+import { t } from 'src/shared/i18n'
 
 export type EditorPanelProps = {
   id?: string

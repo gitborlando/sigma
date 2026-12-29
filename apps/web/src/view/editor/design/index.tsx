@@ -1,3 +1,4 @@
+import { observer } from 'mobx-react-lite'
 import { DesignAlignComp } from 'src/view/editor/design/align'
 import {
   DesignCanvasPanelComp,

@@ -1,3 +1,5 @@
+import autoBind from 'auto-bind'
+import * as Y from 'yjs'
 import { Service, inject } from '@gitborlando/di-service'
 import { FileAPI } from '@sigma/api'
 import { DocCreator } from 'src/editor/doc/creator'

@@ -1,3 +1,4 @@
+import { type IXY } from '@gitborlando/geo'
 import { Matrix, MRect } from 'src/editor/geometry'
 
 export function getUprightLabelMatrix(

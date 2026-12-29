@@ -1,3 +1,6 @@
+import { type IXY, XY } from '@gitborlando/geo'
+import autoBind from 'auto-bind'
+import { action, makeObservable, observable } from 'mobx'
 import { DesignFill } from 'src/editor/workbench/design/fill'
 import { DesignStroke } from 'src/editor/workbench/design/stroke'
 import { Service, inject } from '@gitborlando/di-service'

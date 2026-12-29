@@ -1,3 +1,4 @@
+import { Angle } from '@gitborlando/geo'
 import { clamp, escape } from 'es-toolkit'
 import { vectorPathToSvgD } from 'src/editor/geometry/path'
 

@@ -1,3 +1,8 @@
+import { css, cx } from '@emotion/css'
+import { observer } from 'mobx-react-lite'
+import { type FC, useState } from 'react'
+import { G } from 'src/view/component/primitive/grid'
+import { classes } from 'src/view/styles/classes'
 import { Settings } from 'lucide-react'
 import { FieldRow } from 'src/view/component/pattern/field-row'
 import { Btn } from 'src/view/component/primitive/btn'
@@ -5,7 +10,7 @@ import { EditorPanel } from 'src/view/editor/common/editor-panel'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { Segments } from 'src/view/component/control/segments'
 import { useEditorServices } from 'src/view/hooks/use-services'
-import { getLanguage, setLanguage } from 'src/view/i18n/config'
+import { getLanguage, setLanguage, t } from 'src/shared/i18n'
 
 export const EditorHeaderSettingComp: FC<{}> = observer(({}) => {
   const [showSetting, setShowSetting] = useState(false)

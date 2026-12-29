@@ -1,3 +1,4 @@
+import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
 import { DocIndex } from 'src/editor/doc/doc-index'

@@ -1,3 +1,5 @@
+import { type IXY } from '@gitborlando/geo'
+
 export function vectorFillRule(node: S.Node) {
   return node.variant === 'path' ? (node.fillRule ?? 'evenodd') : 'evenodd'
 }

@@ -1,3 +1,4 @@
+import { Angle } from '@gitborlando/geo'
 import { clamp } from 'es-toolkit'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'

@@ -1,3 +1,9 @@
+import { css } from '@emotion/css'
+import { observer } from 'mobx-react-lite'
+import { type FC } from 'react'
+import { G } from 'src/view/component/primitive/grid'
+import { classes } from 'src/view/styles/classes'
+import { DEFAULT_FILL_IMAGE } from 'src/shared/assets'
 import { useUpload } from 'src/view/hooks/feature/use-upload'
 import { useEditorServices, useGlobalServices } from 'src/view/hooks/use-services'
 
@@ -32,7 +38,7 @@ export const PickerImageComp: FC<{ fill: S.FillImage; index: number }> = observe
 
 const ImgComp: FC<{ id: string }> = observer(({ id }) => {
   const { storageAPI } = useGlobalServices()
-  const url = !!id ? storageAPI.getUrl(id) : Assets.editor.design.fill.defaultImage
+  const url = !!id ? storageAPI.getUrl(id) : DEFAULT_FILL_IMAGE
   return (
     <img src={url} style={{ width: 216, height: 184, objectFit: 'contain' }}></img>
   )

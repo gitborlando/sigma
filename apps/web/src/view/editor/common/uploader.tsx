@@ -1,3 +1,4 @@
+import { type FC } from 'react'
 import { useGlobalServices } from 'src/view/hooks/use-services'
 
 export const UploaderComp: FC<{}> = ({}) => {

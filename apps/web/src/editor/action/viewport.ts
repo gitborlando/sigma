@@ -1,4 +1,6 @@
-import { AABB } from '@gitborlando/geo'
+import autoBind from 'auto-bind'
+import { runInAction } from 'mobx'
+import { AABB, XY } from '@gitborlando/geo'
 import { Matrix } from 'src/editor/geometry'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'

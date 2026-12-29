@@ -1,4 +1,6 @@
-import { useEditorServices } from '../../hooks/use-services'
+import { observer } from 'mobx-react-lite'
+import { t } from 'src/shared/i18n'
+import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const AiConnectionForm = observer(() => {
   const { aiController: ai } = useEditorServices()

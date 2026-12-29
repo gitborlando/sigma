@@ -1,3 +1,4 @@
+import { Angle, XY } from '@gitborlando/geo'
 import Color from 'color'
 
 export type IRGBA = { r: number; g: number; b: number; a: number }

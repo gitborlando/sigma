@@ -9,12 +9,5 @@
     "jsx": "react-jsx",
     "paths": { "src/*": ["./src/*"], "types/*": ["../../types/*"] }
   },
-  "include": [
-    "src",
-    "tests",
-    "../../types",
-    "auto-import.ts",
-    "auto-imports.d.ts",
-    "vite.config.ts"
-  ]
+  "include": ["src", "tests", "../../types", "vite.config.ts"]
 }

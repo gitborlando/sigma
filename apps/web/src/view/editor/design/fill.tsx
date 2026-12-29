@@ -1,8 +1,16 @@
+import { css } from '@emotion/css'
+import { XY } from '@gitborlando/geo'
+import { observer } from 'mobx-react-lite'
+import { type FC, useRef } from 'react'
+import { t } from 'src/shared/i18n'
+import { G } from 'src/view/component/primitive/grid'
+import { classes } from 'src/view/styles/classes'
 import { match } from '@gitborlando/utils'
 import { stopPropagation } from '@gitborlando/utils/browser'
 import { withSuspense } from '@gitborlando/utils/react'
 import Color from 'color'
 import { Eye, EyeOff, Minus, Plus } from 'lucide-react'
+import { DEFAULT_FILL_IMAGE } from 'src/shared/assets'
 import { makeLinearGradientCss, rgbToRgba } from 'src/shared/color'
 import { Btn } from 'src/view/component/primitive/btn'
 import { Input } from 'src/view/component/control/input'
@@ -97,7 +105,7 @@ export const DesignFillItemComp: FC<{
 
 const ImgComp = withSuspense<{ id: string }>(({ id }) => {
   const { storageAPI } = useGlobalServices()
-  const url = !!id ? storageAPI.getUrl(id) : Assets.editor.design.fill.defaultImage
+  const url = !!id ? storageAPI.getUrl(id) : DEFAULT_FILL_IMAGE
   return (
     <img src={url} style={{ width: 18, height: 18, objectFit: 'contain' }}></img>
   )

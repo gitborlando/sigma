@@ -136,8 +136,8 @@ description: 从空目录初始化采用 Sigma 工程约定的 TypeScript 项目
 
 - 固定 React 18、Vite、TypeScript、React Router v7、`@emotion/css`。
 - 样式通过 `classes()` 命名，必要时使用 `withCssVars()`，CSS 放在 `@layer local-components`；全局层顺序在 `app.css` 声明，`app.css` 引入唯一设计变量源 `tokens.css`。设计值统一从 tokens 读取。
-- 提供 `Grid`/`G` 布局原语。自动导入使用 `unplugin-auto-import`，按所选依赖动态配置；`view/component/` 内严禁 auto-import，每个组件显式导入全部依赖。
-- 建立 `view/component/README.md`。默认包含组件选择/复用、目录及 kebab-case 与精确路径导入、样式层和 token、data 属性状态、显式导入/禁 auto-import、组件不含业务状态与持久化、forwardRef 与原生属性透传、受控组件 onChange/onCommit、交互优先 Ark UI 等八条硬约束。新增 UI 前先读此文档。
+- 提供 `Grid`/`G` 布局原语。所有模块按需显式导入依赖。
+- 建立 `view/component/README.md`。默认包含组件选择/复用、目录及 kebab-case 与精确路径导入、样式层和 token、data 属性状态、显式导入、组件不含业务状态与持久化、forwardRef 与原生属性透传、受控组件 onChange/onCommit、交互优先 Ark UI 等八条硬约束。新增 UI 前先读此文档。
 
 样式锚点：
 
@@ -219,56 +219,15 @@ export const Btn = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'butto
 )
 ```
 
-### Auto-import 配置锚点
-
-基础模板只含基础项；组件目录 `view/component/` 禁用 auto-import，所有依赖显式导入。
-
-```ts
-import path from 'path'
-import autoImportPlugin from 'unplugin-auto-import/vite'
-import { fileURLToPath } from 'url'
-
-const dirname = path.dirname(fileURLToPath(import.meta.url))
-export const autoImportConfig = autoImportPlugin({
-  dts: path.resolve(dirname, 'auto-imports.d.ts'),
-  imports: [
-    'react',
-    'react-router',
-    {
-      '@emotion/css': ['css', 'cx'],
-      'src/view/styles/classes': ['classes'],
-      'src/view/component/primitive/grid': ['G', 'Grid'],
-      'src/shared/common': ['isDEV'],
-    },
-    {
-      from: 'react',
-      imports: ['FC', 'ReactNode', 'ComponentPropsWithRef'],
-      type: true,
-    },
-  ],
-})
-```
-
-| 选项         | 追加项                                             |
-| ------------ | -------------------------------------------------- |
-| MobX         | `mobx`、`mobx-react-lite`                          |
-| i18n         | `react-i18next`、配置模块的 `t`                    |
-| geo          | `@gitborlando/geo` 的 `AABB`、`OBB`、`XY`、`Angle` |
-| Yjs          | `yjs` 的 `*` 映射为 `Y`                            |
-| 嵌套静态资源 | 资源模块的 `Assets`                                |
-
-嵌套静态资源索引默认开启，因此默认加入 `Assets` 导入；仅用户明确关闭时移除。
-
 ### Vite 配置锚点
 
 ```ts
 import react from '@vitejs/plugin-react'
 import path from 'path'
 import { defineConfig } from 'vite'
-import { autoImportConfig } from './auto-import'
 
 export default defineConfig({
-  plugins: [autoImportConfig, react()],
+  plugins: [react()],
   resolve: {
     alias: {
       src: path.resolve(__dirname, 'src'),
@@ -350,7 +309,7 @@ for (const item of items) {
 ### VSCode
 
 - 生成 `.vscode/settings.json`：保存格式化、粘贴格式化、显式 organize imports、TS 非相对导入偏好；可按项目语言裁剪拼写词典。
-- 生成 `.vscode/snippets.code-snippets` 时按所选栈裁剪；不要放入未启用的 MobX/DI、Ark UI 或几何专用片段。组件目录仍显式 import，不可因 snippets 或自动导入破坏该约束。
+- 生成 `.vscode/snippets.code-snippets` 时按所选栈裁剪；不要放入未启用的 MobX/DI、Ark UI 或几何专用片段。片段中的依赖也须显式导入。
 
 ## 可选装配清单
 
@@ -389,13 +348,13 @@ const services = getServicesProxy(container)
 
 ### i18n、资源与测试
 
-- i18n：用户开启后安装 `i18next`、`react-i18next`、`i18next-browser-languagedetector`，初始化检测器并提供全局 `t()` 封装；自动导入配置只在此时加入 `t`。
+- i18n：用户开启后安装 `i18next`、`react-i18next`、`i18next-browser-languagedetector`，初始化检测器并提供`t()` 封装，由调用方显式导入。
 - 嵌套静态资源索引：默认安装并配置 `@gitborlando/vite-plugin-nested-assets`，设置实际资源目录并拼入 Vite plugins 与相关脚本；仅用户明确关闭时才移除。
 - 测试：用户开启后安装 Vitest，提供 test 脚本和最小配置，不伪造测试覆盖。
 
 ### 特定领域与低频能力
 
-- 图形几何/交互按需安装 `@gitborlando/geo`（AABB/OBB/XY/Angle 类型与运算）、`@gitborlando/signal`、`hotkeys-js`；仅在领域需要时加入 auto-import。
+- 图形几何/交互按需安装 `@gitborlando/geo`（AABB/OBB/XY/Angle 类型与运算）、`@gitborlando/signal`、`hotkeys-js`。
 - 协同编辑/离线持久化仅在用户明确需要时安装 Yjs、`y-indexeddb`、`@gitborlando/y-plain`，定义共享文档与 IndexedDB 生命周期，不向普通应用预装。
 
 ## 明确排除项
@@ -411,7 +370,7 @@ const services = getServicesProxy(container)
 2. 建 Monorepo 根目录结构与 `pnpm-workspace.yaml`（`apps/*`、`packages/*`、`adapters/*`）、`types/`、`package.json`、`.gitignore`、Prettier 与 Git hooks；初始化 Git。依赖版本选兼容版本。
 3. 建 `tsconfig.base.json`、应用 tsconfig、`src/*`/`types/*` 路径别名；Vite alias 同步。默认启用 MobX + @needle-di/core；仅按 MobX legacy 装饰器用法决定装饰器配置。
 4. 建 React 入口、路由和最小页面；创建 `app.css`、`tokens.css`、`classes.ts`、`Grid/G`、`Btn` 与组件 README。
-5. 按依赖选择动态拼接 `auto-import.ts`：加入基础 React/Router/Emotion/classes/Grid/isDEV 项，以及默认 MobX、嵌套资源的导入；Yjs、i18n、几何按选择追加。组件目录始终显式 import。
+5. 按实际使用情况显式导入依赖，开发环境判断使用 `import.meta.env.DEV`。
 6. 动态拼接 `vite.config.ts`：始终使用 Vite + React，默认加入嵌套资源插件；仅在使用 MobX legacy 装饰器时加入相应 Babel 插件。保证插件配置、依赖与 `tsconfig.json` 一致。
 7. 生成 `agents.md` 并沿用上述协作约定；仅勾选视觉规范时创建 `ui.md` 并加引用。按已选项生成 VSCode 设置与 snippets。
 8. 按需建立 API、adapters、MobX/DI、测试、i18n、主题及领域目录和实现；核对未选能力没有残留依赖或配置。
@@ -422,7 +381,7 @@ const services = getServicesProxy(container)
 - [ ] 已确认目标目录和项目用途；默认 Monorepo、React Router v7、Git、MobX + @needle-di/core 与嵌套资源插件已启用，其余选项完成询问、复述并获确认。
 - [ ] pnpm、lockfile 规则、Prettier、`.prettierignore`、Git hook 齐备。
 - [ ] tsconfig 继承关系、别名与 Vite alias 一致；装饰器配置与 DI 档位匹配。
-- [ ] 工具库必装，自动导入只涵盖已选依赖；组件目录均显式 import。
+- [ ] 工具库必装，所有模块只显式导入实际使用的依赖。
 - [ ] `app.css` 引入 `tokens.css`；`classes()`、`Grid/G`、`Btn` 和组件 README 存在。
 - [ ] `agents.md` 含完整协作约定及 early exit 后空行规则；可选 `ui.md` 引用正确。
 - [ ] 没有生成 `/ui-kit`、`/demo`、平台部署配置或默认 `styles.ts`。

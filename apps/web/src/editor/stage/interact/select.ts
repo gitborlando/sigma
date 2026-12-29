@@ -1,4 +1,7 @@
-import { type IRect } from '@gitborlando/geo'
+import autoBind from 'auto-bind'
+import { computed, makeObservable, observable } from 'mobx'
+import { t } from 'src/shared/i18n'
+import { AABB, XY, type IRect } from '@gitborlando/geo'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { clone, firstOne } from '@gitborlando/utils'
 import { isLeftMouse } from '@gitborlando/utils/browser'

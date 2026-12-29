@@ -1,17 +1,14 @@
 import { DocGuards } from 'src/editor/doc/guards'
 import { DocCreator } from 'src/editor/doc/creator'
 import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
-import { XY } from '@gitborlando/geo'
 import * as Y from 'yjs'
 import { describe, expect, it, vi } from 'vitest'
 import { GraphIndex } from 'src/editor/doc/graph-index'
 
-vi.mock('src/view/i18n/config', () => ({ t: (key: string) => key }))
-vi.stubGlobal('XY', XY)
+vi.mock('src/shared/i18n', () => ({ t: (key: string) => key }))
 
 describe('document model', () => {
   it('keeps pages and document JSON-safe without unused geometry fields', () => {
-    vi.stubGlobal('autoBind', (instance: unknown) => instance)
     const docCreator = new DocCreator()
     const doc = docCreator.doc()
     const page = doc.graphs[doc.meta.pageIds[0]] as S.Page

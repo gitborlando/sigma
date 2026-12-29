@@ -1,3 +1,8 @@
+import { css } from '@emotion/css'
+import { observer } from 'mobx-react-lite'
+import { type FC, useLayoutEffect, useRef, useState } from 'react'
+import { t } from 'src/shared/i18n'
+import { classes } from 'src/view/styles/classes'
 import { objectId } from '@gitborlando/utils'
 import { Braces, Copy, History } from 'lucide-react'
 import { ScrollArea } from 'src/view/component/control/scroll-area'
@@ -28,7 +33,7 @@ export const EditorHeaderHistoryComp: FC<{}> = observer(({}) => {
         title={t('history')}
         onShow={setShowHistory}
         headerSlot={
-          isDEV && (
+          import.meta.env.DEV && (
             <Btn
               size='xs'
               title='Print current doc'
@@ -39,7 +44,7 @@ export const EditorHeaderHistoryComp: FC<{}> = observer(({}) => {
           )
         }
         menuSlot={
-          isDEV && (
+          import.meta.env.DEV && (
             <ListItem
               label='Log undo/redo info'
               checked={setting.values.dev.logUndoRedoInfo}

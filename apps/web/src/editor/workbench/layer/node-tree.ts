@@ -1,6 +1,7 @@
+import autoBind from 'auto-bind'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { DocIndex } from 'src/editor/doc/doc-index'
-import { makeObservable } from 'mobx'
+import { computed, makeObservable, observable } from 'mobx'
 import { DocGuards } from 'src/editor/doc/guards'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
 import { Select } from 'src/editor/select'

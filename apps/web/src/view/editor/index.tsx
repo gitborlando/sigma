@@ -1,5 +1,7 @@
+import { type FC, useEffect, useState } from 'react'
+import { G } from 'src/view/component/primitive/grid'
 import { iife } from '@gitborlando/utils'
-import { Navigate } from 'react-router'
+import { Navigate, useParams } from 'react-router'
 import { Editor } from 'src/editor'
 import type { EditorDemo } from 'src/editor/doc/demos'
 import { findDesignTemplate } from 'src/editor/doc/templates'

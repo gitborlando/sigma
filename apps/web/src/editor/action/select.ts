@@ -1,3 +1,5 @@
+import autoBind from 'auto-bind'
+import { t } from 'src/shared/i18n'
 import hotkeys from 'hotkeys-js'
 import { Undo } from 'src/editor/action/undo'
 import { Select, type Selection } from 'src/editor/select'

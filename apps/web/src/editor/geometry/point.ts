@@ -1,3 +1,4 @@
+import { type IXY, XY } from '@gitborlando/geo'
 import { firstOne, lastOne, miniId, optionalSet } from '@gitborlando/utils'
 
 export function point(option?: Partial<S.Point>): S.Point {

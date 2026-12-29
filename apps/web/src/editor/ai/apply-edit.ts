@@ -1,3 +1,4 @@
+import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
 import { miniId } from '@gitborlando/utils'
 import { Undo } from 'src/editor/action/undo'
@@ -13,7 +14,7 @@ import { DocIndex } from 'src/editor/doc/doc-index'
 import { OrderKey } from 'src/editor/doc/order-key'
 
 type Changes = Extract<
-  import('./schema').AiEditResult['operations'][number],
+  import('src/editor/ai/schema').AiEditResult['operations'][number],
   { op: 'update' }
 >['changes']
 

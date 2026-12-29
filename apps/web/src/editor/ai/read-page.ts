@@ -1,6 +1,7 @@
+import { t } from 'src/shared/i18n'
 import Color from 'color'
 import { MRect } from 'src/editor/geometry'
-import type { AiFill, AiPageSnapshot, AiSnapshotNode } from './schema'
+import type { AiFill, AiPageSnapshot, AiSnapshotNode } from 'src/editor/ai/schema'
 import { GraphIndex } from 'src/editor/doc/graph-index'
 
 const toHex = (value: string) => {

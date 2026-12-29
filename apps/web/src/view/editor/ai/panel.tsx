@@ -1,10 +1,13 @@
+import { css } from '@emotion/css'
+import { useEffect, useMemo, useState } from 'react'
+import { classes } from 'src/view/styles/classes'
 import { Sparkles } from 'lucide-react'
 import { Btn } from 'src/view/component/primitive/btn'
 import { EditorPanel } from 'src/view/editor/common/editor-panel'
 import { Lucide } from 'src/view/component/primitive/lucide'
-import { useEditorServices } from '../../hooks/use-services'
-import { AiConnectionForm } from './connection-form'
-import { AiPromptForm } from './prompt-form'
+import { useEditorServices } from 'src/view/hooks/use-services'
+import { AiConnectionForm } from 'src/view/editor/ai/connection-form'
+import { AiPromptForm } from 'src/view/editor/ai/prompt-form'
 
 export const AiPanel = () => {
   const { aiController } = useEditorServices()

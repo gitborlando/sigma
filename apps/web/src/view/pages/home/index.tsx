@@ -1,3 +1,4 @@
+import { G } from 'src/view/component/primitive/grid'
 import { HomeFilesComp } from 'src/view/pages/home/files'
 import { HomeHeaderComp } from 'src/view/pages/home/header'
 import { invalidateQuery, QUERY_KEY } from 'src/view/query'

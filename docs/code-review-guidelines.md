@@ -23,9 +23,7 @@
 
 ## 2. 工具与组件复用核查
 
-- 先查 `@gitborlando/utils`、`@gitborlando/geo`、已有 hooks、工具和项目已配置的全局
-  自动导入符号；能复用就不重复实现。`view/component/` 内所有依赖必须显式导入，
-  不使用自动导入。
+- 先查 `@gitborlando/utils`、`@gitborlando/geo`、已有 hooks 和工具；能复用就不重复实现。所有依赖必须显式导入。
 - UI 改动前查阅[组件开发指南](../apps/web/src/view/component/README.md)，按场景复用或
   组合现有 `primitive`、`control`、`pattern`。禁止绕过封装直接使用 Ark UI，也禁止重复
   造组件；确实缺失时才新增封装，并同步更新组件指南。
@@ -85,7 +83,7 @@
 ## Review 执行 Checklist
 
 - [ ] 已对比原生、已有依赖／轻量开源与自研，记录选型结论及舍弃理由。
-- [ ] 已核查工具、hooks 和自动导入；UI 按组件指南复用，样式在模块顶层且使用指定层与 Token。
+- [ ] 已核查工具、hooks 和显式导入；UI 按组件指南复用，样式在模块顶层且使用指定层与 Token。
 - [ ] 依赖方向及目录职责正确；底层改造已先定契约并确认无环。
 - [ ] 文档写入统一走 Action／事务，`Yjs + y-plain` 单一来源，撤销与协同一致。
 - [ ] 无新增模块级可变全局状态；DI／`EditorSession` 隔离，资源在 `dispose` 中成对释放。

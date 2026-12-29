@@ -1,3 +1,6 @@
+import { css } from '@emotion/css'
+import { type FC } from 'react'
+import { classes } from 'src/view/styles/classes'
 import { measureVectorPathBounds, vectorPathToSvgD } from 'src/editor/geometry/path'
 
 const iconSize = 16

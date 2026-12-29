@@ -1,4 +1,4 @@
-import { AABB } from '@gitborlando/geo'
+import { AABB, Angle, type IXY, XY } from '@gitborlando/geo'
 import { IMatrix, Matrix } from 'src/editor/geometry/matrix'
 
 export interface IMRect {

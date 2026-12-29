@@ -1,3 +1,9 @@
+import { css, cx } from '@emotion/css'
+import { type FC } from 'react'
+import { t } from 'src/shared/i18n'
+import { Assets } from 'src/view/assets/assets'
+import { G } from 'src/view/component/primitive/grid'
+import { classes } from 'src/view/styles/classes'
 import { ArrowLeft, LoaderCircle, QrCode, ShieldCheck } from 'lucide-react'
 import { Lucide } from 'src/view/component/primitive/lucide'
 

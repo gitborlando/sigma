@@ -1,3 +1,4 @@
+import { observable, runInAction } from 'mobx'
 import { Service } from '@gitborlando/di-service'
 
 export class ThumbnailStore extends Service {

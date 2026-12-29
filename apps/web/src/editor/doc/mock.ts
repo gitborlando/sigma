@@ -1,3 +1,4 @@
+import { XY } from '@gitborlando/geo'
 import { DocCreator } from 'src/editor/doc/creator'
 import { MRect, createRegularPolygon } from 'src/editor/geometry'
 

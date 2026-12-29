@@ -1,18 +1,17 @@
 import i18n from 'i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
-import { initReactI18next } from 'react-i18next'
-import en from './locales/en.json'
-import zh from './locales/zh.json'
+import { observable } from 'mobx'
+import en from 'src/shared/i18n/locales/en.json'
+import zh from 'src/shared/i18n/locales/zh.json'
 
-i18n
-  .use(initReactI18next)
-  .use(LanguageDetector)
-  .init({
-    resources: { zh: { translation: zh }, en: { translation: en } },
-    fallbackLng: 'en',
-    interpolation: { escapeValue: false },
-    debug: false,
-  })
+if (typeof window !== 'undefined') i18n.use(LanguageDetector)
+
+i18n.init({
+  resources: { zh: { translation: zh }, en: { translation: en } },
+  fallbackLng: 'en',
+  interpolation: { escapeValue: false },
+  debug: false,
+})
 
 const mobx = observable({ language: i18n.language })
 

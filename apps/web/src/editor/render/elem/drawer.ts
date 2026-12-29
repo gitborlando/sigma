@@ -1,5 +1,6 @@
+import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
-import { AABB } from '@gitborlando/geo'
+import { AABB, Angle, type IXY, XY } from '@gitborlando/geo'
 import { getSet, iife, match } from '@gitborlando/utils'
 import { traceVectorPath, vectorFillRule } from 'src/editor/geometry/path'
 import { StorageAPI } from '@sigma/api'
@@ -15,6 +16,7 @@ import {
 import { Setting } from 'src/editor/setting'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { ImageMgr } from 'src/global/resource/image-mgr'
+import { DEFAULT_FILL_IMAGE } from 'src/shared/assets'
 import { rgba, themeColor } from 'src/shared/color'
 
 const dpr = devicePixelRatio
@@ -271,9 +273,7 @@ export class ElemDrawer extends Service {
 
       case 'image':
         //Todo: rename as storageKey
-        const url = fill.url
-          ? this.storageAPI.getUrl(fill.url)
-          : Assets.editor.design.fill.defaultImage
+        const url = fill.url ? this.storageAPI.getUrl(fill.url) : DEFAULT_FILL_IMAGE
         const image = this.imageMgr.getImage(url)
         if (!image) {
           const elem = this.elem
@@ -364,9 +364,7 @@ export class ElemDrawer extends Service {
   }
 
   private createImagePattern = (fill: S.FillImage) => {
-    const url = fill.url
-      ? this.storageAPI.getUrl(fill.url)
-      : Assets.editor.design.fill.defaultImage
+    const url = fill.url ? this.storageAPI.getUrl(fill.url) : DEFAULT_FILL_IMAGE
     const image = this.imageMgr.getImage(url)
     if (!image) {
       const elem = this.elem

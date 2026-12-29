@@ -1,7 +1,16 @@
+import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
 import equal from 'fast-deep-equal'
-import { comparer, intercept, makeObservable, runInAction, untracked } from 'mobx'
+import {
+  comparer,
+  computed,
+  intercept,
+  makeObservable,
+  observable,
+  runInAction,
+  untracked,
+} from 'mobx'
 import { DocFinder } from 'src/editor/doc/finder'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 

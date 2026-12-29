@@ -1,5 +1,10 @@
-import { normalizeAiEdit } from './normalize-edit'
-import type { AiFill, AiPageSnapshot, AiSnapshotNode, AiTarget } from './schema'
+import { normalizeAiEdit } from 'src/editor/ai/normalize-edit'
+import type {
+  AiFill,
+  AiPageSnapshot,
+  AiSnapshotNode,
+  AiTarget,
+} from 'src/editor/ai/schema'
 
 export type AiPreviewNode = {
   id: string

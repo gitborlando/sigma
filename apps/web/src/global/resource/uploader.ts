@@ -1,3 +1,4 @@
+import autoBind from 'auto-bind'
 import { Service } from '@gitborlando/di-service'
 
 export type FileAcceptType = 'image/*' | (string & {})

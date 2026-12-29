@@ -1,4 +1,5 @@
-import { createContext } from 'react'
+import { observer } from 'mobx-react-lite'
+import { type FC, createContext, useContext } from 'react'
 import { Menu } from 'src/view/component/control/menu'
 import { ContextMenuState } from 'src/view/features/context-menu/state'
 

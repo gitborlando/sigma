@@ -1,3 +1,5 @@
+import autoBind from 'auto-bind'
+import { autorun } from 'mobx'
 import { Service, inject } from '@gitborlando/di-service'
 import { listen } from '@gitborlando/utils/browser'
 import { DocExporter } from 'src/editor/action/exporter'

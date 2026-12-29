@@ -1,3 +1,4 @@
+import { type IXY } from '@gitborlando/geo'
 import { getSet, match, NoopFunc } from '@gitborlando/utils'
 import { Elem } from 'src/editor/render/elem/elem'
 
