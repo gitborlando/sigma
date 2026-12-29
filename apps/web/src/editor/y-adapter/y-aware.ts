@@ -15,10 +15,9 @@ import {
   runInAction,
   toJS,
 } from 'mobx'
-import { Matrix } from 'src/editor/geometry'
+import { type IMatrix, Matrix } from 'src/editor/geometry'
 import { Select } from 'src/editor/select'
 import { StageViewport } from 'src/editor/stage/viewport'
-import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { COLOR } from 'src/shared/color'
 import { Awareness } from 'y-protocols/awareness.js'
 
@@ -34,6 +33,7 @@ type Client = {
 }
 
 type Clients = { [clientId: string]: Client }
+export type ObservedView = { pageId: string; matrix: IMatrix }
 
 export class YAware extends Service {
   clientId?: number
@@ -43,6 +43,7 @@ export class YAware extends Service {
   others: Clients = {}
   observingClientId?: number
   private readonly awarenessScope = new Disposer()
+  private readonly viewListeners = new Set<(view: ObservedView) => void>()
 
   get observingClient() {
     const others = this.others
@@ -58,23 +59,19 @@ export class YAware extends Service {
     return this.others[clientId]?.userName?.trim() || t('guest')
   }
 
-  followClient(clientId: number | string) {
-    const id = Number(clientId)
-    if (this.observingClientId === id) {
-      runInAction(() => (this.observingClientId = undefined))
-      this.stageViewport.cancelAnimation()
-      return
-    }
-    if (!this.others[id]) return
+  setObservingClient(clientId?: number) {
+    runInAction(() => (this.observingClientId = clientId))
+  }
 
-    runInAction(() => (this.observingClientId = id))
+  onObservedViewChange(listener: (view: ObservedView) => void) {
+    this.viewListeners.add(listener)
+    return () => void this.viewListeners.delete(listener)
   }
 
   constructor(
     private readonly select = inject(Select),
     private readonly authAPI = inject(AuthAPI),
     private readonly stageViewport = inject(StageViewport),
-    private readonly yDoc = inject(YDoc),
   ) {
     super()
     makeObservable(this, {
@@ -84,14 +81,10 @@ export class YAware extends Service {
       observingClient: computed,
     })
     autoBind(this)
-    this.effect(
-      reaction(this.getObservedView, this.applyObservedView, {
-        equals: comparer.structural,
-      }),
-    )
+    this.effect(() => this.viewListeners.clear())
   }
 
-  private getObservedView() {
+  getObservedView(): ObservedView | undefined {
     const client = this.observingClient
     if (client?.sceneMatrix) {
       return {
@@ -99,15 +92,6 @@ export class YAware extends Service {
         matrix: Matrix.plain(client.sceneMatrix),
       }
     }
-  }
-
-  private applyObservedView(view: ReturnType<YAware['getObservedView']>) {
-    if (!view?.pageId || this.yDoc.doc.graphs[view.pageId]?.type !== 'page') return
-    const { a, b, c, d, tx, ty } = view.matrix
-    if (a <= 0 || ![a, b, c, d, tx, ty].every(Number.isFinite)) return
-
-    if (view.pageId !== this.select.selectPageId) this.select.selectPage(view.pageId)
-    this.stageViewport.animateTo(Matrix.of(view.matrix))
   }
 
   init(option: { clientId: number; awareness?: Awareness }) {
@@ -205,25 +189,16 @@ export class YAware extends Service {
     awareness.setLocalState(toJS(this.client))
 
     const clientKeys = Object.keys(this.client) as (keyof Client)[]
-    const commonKeys = clientKeys.filter(
-      (key) => key !== 'selection' && key !== 'selectPageId',
-    )
     const disposer = new Disposer()
 
-    commonKeys.map((key) => {
+    for (const key of clientKeys) {
       disposer.register(
         reaction(
           () => this.client[key],
           (value) => awareness.setLocalStateField(key, toJS(value)),
         ),
       )
-    })
-    disposer.register(
-      this.select.afterSelect.hook(() => {
-        awareness.setLocalStateField('selection', toJS(this.select.selection))
-        awareness.setLocalStateField('selectPageId', toJS(this.select.selectPageId))
-      }),
-    )
+    }
 
     return disposer.dispose
   }
@@ -232,7 +207,16 @@ export class YAware extends Service {
     const awareness = this.awareness
     if (!awareness) return () => {}
 
-    const onUpdate = () => {
+    const onUpdate = (change?: {
+      added: number[]
+      updated: number[]
+      removed: number[]
+    }) => {
+      const ids = change && [...change.added, ...change.updated, ...change.removed]
+      if (ids?.every((id) => id === this.clientId)) return
+
+      const observedId = this.observingClientId
+      const previous = this.getObservedView()
       const others = [...awareness.getStates()].filter(
         ([clientId]) => clientId !== this.clientId,
       )
@@ -241,6 +225,11 @@ export class YAware extends Service {
         if (this.observingClientId !== undefined && !this.observingClient)
           this.observingClientId = undefined
       })
+
+      if (observedId === undefined || !ids?.includes(observedId)) return
+      const view = this.getObservedView()
+      if (!view || comparer.structural(previous, view)) return
+      this.viewListeners.forEach((listener) => listener(view))
     }
     const onDestroy = () => this.destroyAware(true)
     onUpdate()

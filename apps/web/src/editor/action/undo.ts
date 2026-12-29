@@ -1,7 +1,7 @@
 import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import equal from 'fast-deep-equal'
-import { action, computed, makeObservable, observable, runInAction } from 'mobx'
+import { action, computed, makeObservable, observable } from 'mobx'
 import { Select, type SelectState } from 'src/editor/select'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { DOC_MAP_KEY, Y_STATE_LOCAL_ORIGIN } from 'src/shared/constant'
@@ -99,41 +99,39 @@ export class Undo extends Service {
     if (!manager) return
 
     const undoing = direction === 'undo'
-    this.yDoc.runBatch(() =>
-      runInAction(() => {
-        let index = undoing ? this.next - 1 : this.next
-        if (this.stack[index].stepId !== undefined) {
-          const popped = manager[direction]()
-          this.docDepth = manager.undoStack.length
-          const appliedId = popped?.meta.get('stepId')
-          if (popped) {
-            const opposite = undoing ? manager.redoStack : manager.undoStack
-            opposite.at(-1)?.meta.set('stepId', appliedId)
-          }
-
-          // Yjs may skip several obsolete document steps in one call. Keep selection-only steps.
-          while (index >= 0 && index < this.stack.length) {
-            const id = this.stack[index].stepId
-            if (id !== undefined && id === appliedId) break
-            if (id !== undefined) {
-              this.stack.splice(index, 1)
-              if (undoing) this.next--
-            } else if (!undoing) {
-              index++
-            }
-            if (undoing) index--
-          }
-          if (!popped) index = undoing ? this.next - 1 : this.next
+    this.yDoc.runProjectionScope(() => {
+      let index = undoing ? this.next - 1 : this.next
+      if (this.stack[index].stepId !== undefined) {
+        const popped = manager[direction]()
+        this.docDepth = manager.undoStack.length
+        const appliedId = popped?.meta.get('stepId')
+        if (popped) {
+          const opposite = undoing ? manager.redoStack : manager.undoStack
+          opposite.at(-1)?.meta.set('stepId', appliedId)
         }
 
-        const item = this.stack[index]
-        if (item) {
-          this.select.restoreSnapshot(undoing ? item.beforeSelect : item.afterSelect)
-          this.next = undoing ? index : index + 1
+        // Yjs may skip several obsolete document steps in one call. Keep selection-only steps.
+        while (index >= 0 && index < this.stack.length) {
+          const id = this.stack[index].stepId
+          if (id !== undefined && id === appliedId) break
+          if (id !== undefined) {
+            this.stack.splice(index, 1)
+            if (undoing) this.next--
+          } else if (!undoing) {
+            index++
+          }
+          if (undoing) index--
         }
-        this.lastSelect = this.select.getSnapshot()
-      }),
-    )
+        if (!popped) index = undoing ? this.next - 1 : this.next
+      }
+
+      const item = this.stack[index]
+      if (item) {
+        this.select.restoreSnapshot(undoing ? item.beforeSelect : item.afterSelect)
+        this.next = undoing ? index : index + 1
+      }
+      this.lastSelect = this.select.getSnapshot()
+    })
   }
 
   untrack(callback: () => void) {

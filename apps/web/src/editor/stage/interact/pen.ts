@@ -1,6 +1,6 @@
 import { type IXY, XY } from '@gitborlando/geo'
 import autoBind from 'auto-bind'
-import { action, makeObservable, observable, reaction } from 'mobx'
+import { action, makeObservable, observable } from 'mobx'
 import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
@@ -58,23 +58,7 @@ export class StagePen extends Service {
   ) {
     super()
     autoBind(makeObservable(this))
-    this.effect(
-      () => this.stopDrag?.(),
-      reaction(
-        () => this.select.selectPageId,
-        () => {
-          if (this.drawing) this.finishDrawing(undefined, false)
-          else this.commitEdit()
-        },
-      ),
-      reaction(() => this.select.selection, this.commitEdit),
-      reaction(
-        () => this.editingNodeId && this.yDoc.observedGraph(this.editingNodeId),
-        (node) => {
-          if (!node) this.commitEdit()
-        },
-      ),
-    )
+    this.effect(() => this.stopDrag?.())
   }
 
   get isActive() {
@@ -127,6 +111,24 @@ export class StagePen extends Service {
   @action leaveTool() {
     if (this.drawing) this.finishDrawing(false)
     else this.commitEdit()
+  }
+
+  commitActiveEdit() {
+    if (this.drawing) this.finishDrawing(undefined, false)
+    else if (this.editingNodeId) this.commitEdit()
+  }
+
+  @action cancelIfMissing(isValid: (id: string) => boolean) {
+    if (this.editingNodeId && !isValid(this.editingNodeId)) {
+      this.resetDraft()
+      this.editingNodeId = ''
+    }
+    if (!this.drawing || !this.parentId) return
+    if (this.parentId === this.select.selectPageId || isValid(this.parentId)) return
+
+    this.resetDraft()
+    this.drawing = false
+    this.finishDrawing$.dispatch()
   }
 
   private pointerScene(event: MouseEvent) {

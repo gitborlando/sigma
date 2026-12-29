@@ -6,7 +6,7 @@ import type { StructureChange } from 'src/editor/doc/graph-index'
 import { DocGuards } from 'src/editor/doc/guards'
 import { Elem } from 'src/editor/render/elem/elem'
 import { Select } from 'src/editor/select'
-import { YDoc } from 'src/editor/y-adapter/y-doc'
+import { YDoc, type DocumentChange } from 'src/editor/y-adapter/y-doc'
 import { GRAPHS } from 'src/shared/constant'
 
 export class RenderTree extends Service {
@@ -14,6 +14,8 @@ export class RenderTree extends Service {
   dirtyElems = new Set<Elem>()
   hasDirty$ = Signal.create<void>()
   private suppressDirty = false
+  private batch?: { nodeIds: Set<string>; changed: boolean }
+  pageId?: string
 
   sceneRoot!: Elem
 
@@ -36,40 +38,53 @@ export class RenderTree extends Service {
   }
 
   pageFirstRender() {
-    this.yDoc.observeGraphsReset()
     this.suppressDirty = true
     this.dirtyElems.clear()
     try {
       ;[...this.sceneRoot.children].forEach((child) => this.unmountNode(child.id))
 
-      const page = this.select.getSelectedPage()
+      const pageId = this.select.selectPageId
+      const page = this.yDoc.doc.graphs?.[pageId]
+      this.pageId = page?.type === 'page' && page.id === pageId ? pageId : ''
+      if (!this.pageId) return
       this.docIndex.childIds(page.id).forEach((id) => this.mountBranch(id, page.id))
     } finally {
       this.suppressDirty = false
     }
   }
 
-  onPatchRender() {
-    this.effect(this.docIndex.structureChange$.hook(this.onStructureChange))
-    this.effect(
-      this.yDoc.flushPatch$.hook((op) => {
-        const { type, keys } = op
-        if (keys[0] !== GRAPHS || keys[2] === 'belong') return
-        if (keys.length === 2 && (type === 'add' || type === 'remove')) return
-        const id = keys[1]
-        if (typeof id !== 'string' || !this.elements.has(id)) return
+  applyChange({ structure, patches }: DocumentChange): boolean {
+    if (structure.reset) {
+      this.pageFirstRender()
+      return true
+    }
+
+    const batch = { nodeIds: new Set<string>(), changed: false }
+    this.batch = batch
+    try {
+      this.applyStructure(structure)
+      for (const { keys } of patches) {
+        const [root, id] = keys
+        if (root === GRAPHS && typeof id === 'string') batch.nodeIds.add(id)
+      }
+      for (const id of batch.nodeIds) {
+        if (!this.elements.has(id)) continue
         const graph = this.yDoc.doc.graphs[id]
         if (graph?.type === 'node') this.updateNode(graph)
-      }),
-    )
+      }
+    } finally {
+      this.batch = undefined
+    }
+    if (batch.changed) this.hasDirty$.dispatch()
+    return batch.changed
   }
 
-  private onStructureChange = (change: StructureChange) => {
-    if (change.reset) return
-
+  private applyStructure(change: StructureChange) {
     const selectedPageId = this.select.selectPageId
     const movedInPage = new Set(
-      [...change.movedIds].filter((id) => this.isInSelectedPage(id, selectedPageId)),
+      [...change.movedIds].filter((id) =>
+        this.docIndex.isInPage(id, selectedPageId),
+      ),
     )
     for (const id of movedInPage) {
       const elem = this.elements.get(id)
@@ -82,7 +97,7 @@ export class RenderTree extends Service {
     }
 
     for (const id of change.addedIds) {
-      if (this.isInSelectedPage(id, selectedPageId))
+      if (this.docIndex.isInPage(id, selectedPageId))
         this.mountBranch(id, selectedPageId)
     }
     for (const id of movedInPage) this.mountBranch(id, selectedPageId)
@@ -107,17 +122,6 @@ export class RenderTree extends Service {
       child.dirty()
     })
     parent.dirty()
-  }
-
-  private isInSelectedPage(id: string, selectedPageId: string) {
-    const visited = new Set<string>()
-    let currentId: string | undefined = id
-    while (currentId && !visited.has(currentId)) {
-      if (currentId === selectedPageId) return true
-      visited.add(currentId)
-      currentId = this.docIndex.parentOf(currentId)
-    }
-    return false
   }
 
   private mountBranch(id: string, pageId: string, visiting = new Set<string>()) {
@@ -154,19 +158,17 @@ export class RenderTree extends Service {
     this.elements.set(node.id, elem)
     parent.addChild(elem)
 
-    this.updateNode(node)
+    if (this.batch) this.batch.nodeIds.add(node.id)
+    else this.updateNode(node)
   }
 
   private updateNode(node: S.Node) {
-    if (!node) return
-
     const elem = this.findElem(node.id)
 
     elem.node = node
     elem.optimize = true
+    elem.clip = node.variant === 'frame'
     elem.dirty()
-
-    if (node.variant === 'frame') elem.clip = true
   }
 
   private unmountNode(id: ID) {
@@ -183,7 +185,8 @@ export class RenderTree extends Service {
   private collectDirty(elem: Elem) {
     if (this.suppressDirty || elem.id === 'sceneRoot') return
     this.dirtyElems.add(elem)
-    this.hasDirty$.dispatch()
+    if (this.batch) this.batch.changed = true
+    else this.hasDirty$.dispatch()
   }
 
   private createElem(id: string) {

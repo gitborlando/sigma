@@ -8,6 +8,7 @@ import { DocHelper } from 'src/editor/doc/helper'
 import { DocIntegrity } from 'src/editor/doc/integrity'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
+import { EditorProjection } from 'src/editor/projection'
 import { Select } from 'src/editor/select'
 import { Session } from 'src/editor/session'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
@@ -29,6 +30,9 @@ vi.mock('src/editor/render/top-overlay', () => ({ TopOverlay: CanvasStub }))
 vi.mock('src/editor/render/tree', () => ({ RenderTree: CanvasStub }))
 vi.mock('src/editor/stage/interact/interact', () => ({ StageInteract: CanvasStub }))
 vi.mock('src/editor/stage/interact/move', () => ({ StageMove: CanvasStub }))
+vi.mock('src/editor/stage/interact/pen', () => ({ StagePen: CanvasStub }))
+vi.mock('src/editor/stage/text-editor', () => ({ StageTextEditor: CanvasStub }))
+vi.mock('src/editor/stage/viewport', () => ({ StageViewport: CanvasStub }))
 vi.mock('src/editor/stage/cursor', () => ({ StageCursor: CanvasStub }))
 vi.mock('src/editor/stage/event', () => ({ StageEvent: CanvasStub }))
 vi.mock('src/editor/stage/guide-state', () => ({ StageGuides: CanvasStub }))
@@ -261,12 +265,20 @@ const setupCloud = (doc: S.Doc) => {
 
   const canvas = {
     init: vi.fn(),
+    onObservedViewChange: vi.fn(() => vi.fn()),
+    applyObservedView: vi.fn(),
+    cancelIfMissing: vi.fn(),
+    clearMoveGuides: vi.fn(),
+    switchToPage: vi.fn(),
     onCanvasInited: vi.fn(),
     clearSurface: vi.fn(),
     pageFirstRender: vi.fn(),
     requestFullRender: vi.fn(),
+    requestRenderTopCanvas: vi.fn(),
+    applyStructure: vi.fn(),
+    applyChange: vi.fn(),
+    pruneMissing: vi.fn(),
     onInteract: vi.fn(),
-    onPatchRender: vi.fn(),
     setCursor: vi.fn(),
     saveThumbnail: vi.fn(),
   }
@@ -279,6 +291,7 @@ const setupCloud = (doc: S.Doc) => {
       select: Select,
       undo: Undo,
       sync: YSync,
+      editorProjection: EditorProjection,
       session: Session,
     },
     {
@@ -380,6 +393,29 @@ describe('YSync save gates', () => {
 })
 
 describe('Session', () => {
+  it('initializes the viewport and switches it when the current page disappears', () => {
+    const { doc, page } = fixture()
+    const other = creator.page()
+    creator.addPageToDoc(doc, other)
+    const { session, yDoc, canvas } = setupCloud(doc)
+    session.openLocalDoc('local', doc)
+    session.onCanvasInited()
+    expect(canvas.switchToPage).toHaveBeenCalledWith(page.id, { animate: false })
+    expect(canvas.switchToPage).toHaveBeenCalledBefore(canvas.clearSurface)
+    expect(canvas.pageFirstRender).toHaveBeenCalledTimes(1)
+
+    yDoc.transact(() => yDoc.delete(['graphs', page.id]), 'remote')
+    expect(canvas.cancelIfMissing).toHaveBeenCalledTimes(2)
+    expect(canvas.clearMoveGuides).toHaveBeenCalledOnce()
+    expect(canvas.switchToPage).toHaveBeenLastCalledWith(other.id, {
+      animate: false,
+    })
+    expect(canvas.pageFirstRender).toHaveBeenCalledTimes(2)
+    expect(canvas.clearSurface).toHaveBeenCalledTimes(2)
+    expect(canvas.requestFullRender).toHaveBeenCalledTimes(2)
+    expect(canvas.requestRenderTopCanvas).toHaveBeenCalledTimes(2)
+  })
+
   it('repairs local files before selecting a page', () => {
     const { doc, expected } = repairableFixture()
     const { session, select, yDoc } = setupCloud(doc)

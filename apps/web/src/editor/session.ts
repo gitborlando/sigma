@@ -1,5 +1,4 @@
 import autoBind from 'auto-bind'
-import { autorun } from 'mobx'
 import { Service, inject } from '@gitborlando/di-service'
 import { listen } from '@gitborlando/utils/browser'
 import { DocExporter } from 'src/editor/action/exporter'
@@ -7,10 +6,10 @@ import { ImageImport } from 'src/editor/action/image-import'
 import { Undo } from 'src/editor/action/undo'
 import { ViewportAction } from 'src/editor/action/viewport'
 import { DocGuards } from 'src/editor/doc/guards'
+import { EditorProjection } from 'src/editor/projection'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
 import { TopOverlay } from 'src/editor/render/top-overlay'
-import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { StageCursor } from 'src/editor/stage/cursor'
 import { StageEvent } from 'src/editor/stage/event'
@@ -18,7 +17,7 @@ import { StageGuides } from 'src/editor/stage/guide-state'
 import { StageInteract } from 'src/editor/stage/interact/interact'
 import { StageMove } from 'src/editor/stage/interact/move'
 import { StageTransformer } from 'src/editor/stage/transformer'
-import { LayerNodeTree } from 'src/editor/workbench/layer/node-tree'
+import { StageViewport } from 'src/editor/stage/viewport'
 import { YAware } from 'src/editor/y-adapter/y-aware'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YSync } from 'src/editor/y-adapter/y-sync'
@@ -33,14 +32,14 @@ export class Session extends Service {
     private readonly renderSurface = inject(RenderSurface),
     private readonly renderPipeline = inject(RenderPipeline),
     private readonly topOverlay = inject(TopOverlay),
-    private readonly renderTree = inject(RenderTree),
     private readonly stageInteract = inject(StageInteract),
     private readonly stageEvent = inject(StageEvent),
     private readonly stageCursor = inject(StageCursor),
     private readonly stageGuides = inject(StageGuides),
     private readonly stageTransformer = inject(StageTransformer),
     private readonly stageMove = inject(StageMove),
-    private readonly layerNodeTree = inject(LayerNodeTree),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly editorProjection = inject(EditorProjection),
     private readonly imageImport = inject(ImageImport),
     private readonly docExporter = inject(DocExporter),
     private readonly viewportAction = inject(ViewportAction),
@@ -70,6 +69,9 @@ export class Session extends Service {
       clientId: this.yDoc.yDoc.clientID,
       awareness: this.ySync.awareness,
     })
+    this.effect(
+      this.yAware.onObservedViewChange(this.viewportAction.applyObservedView),
+    )
     return this.finishOpen(id, false)
   }
 
@@ -83,10 +85,11 @@ export class Session extends Service {
     this.sessionId = id
     this.localOnly = localOnly
 
+    this.editorProjection.bindDoc()
+    const doc = this.yDoc.yDoc
+    doc.on('update', this.markCoverDirty)
     this.effect(
-      this.yDoc.register(() => {
-        this.coverDirty = true
-      }),
+      () => doc.off('update', this.markCoverDirty),
       this.ySync.saved$.hook((fileId) => {
         if (fileId === this.sessionId && this.canvasReady) void this.saveCover()
       }),
@@ -120,6 +123,10 @@ export class Session extends Service {
     ])
   }
 
+  private markCoverDirty() {
+    this.coverDirty = true
+  }
+
   private saveCover() {
     if (this.yDoc.saveBlocked) return
 
@@ -145,9 +152,11 @@ export class Session extends Service {
 
     this.stageEvent.onCanvasInited()
     this.stageInteract.onInteract()
-    this.renderTree.onPatchRender()
     this.stageCursor.setCursor('select')
-    this.effect(autorun(this.renderPage))
+
+    if (this.select.selectPageId)
+      this.stageViewport.switchToPage(this.select.selectPageId, { animate: false })
+    this.editorProjection.onCanvasInited()
     this.canvasReady = true
 
     if (this.sessionId.startsWith('template:')) this.viewportAction.zoomToFitAll()
@@ -155,13 +164,5 @@ export class Session extends Service {
       const { isMoving, isResizing, isRotating } = this.stageTransformer
       return isMoving || isResizing || isRotating || this.stageMove.isMoving
     })
-  }
-
-  private renderPage() {
-    if (this.select.selectPageId) {
-      this.renderSurface.clearSurface()
-      this.renderTree.pageFirstRender()
-      this.renderPipeline.requestFullRender()
-    }
   }
 }

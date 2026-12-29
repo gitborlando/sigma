@@ -1,18 +1,21 @@
 import autoBind from 'auto-bind'
-import { autorun, makeObservable, observable } from 'mobx'
+import { makeObservable, observable } from 'mobx'
 import { Service } from '@gitborlando/di-service'
 
 export class LayerPageList extends Service {
-  @observable panelHeight = 200
+  @observable private expandedHeight = 200
   @observable isCollapsed = false
 
   constructor() {
     super()
     autoBind(makeObservable(this))
-    this.effect(
-      autorun(() => {
-        this.panelHeight = this.isCollapsed ? 32 : 200
-      }),
-    )
+  }
+
+  get panelHeight() {
+    return this.isCollapsed ? 32 : this.expandedHeight
+  }
+
+  set panelHeight(value: number) {
+    this.expandedHeight = value
   }
 }

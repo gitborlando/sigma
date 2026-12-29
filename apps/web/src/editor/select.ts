@@ -1,17 +1,16 @@
 import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
-import { Signal } from '@gitborlando/signal'
 import equal from 'fast-deep-equal'
 import {
   comparer,
   computed,
-  intercept,
   makeObservable,
   observable,
   runInAction,
   untracked,
 } from 'mobx'
 import { DocFinder } from 'src/editor/doc/finder'
+import { DocIndex } from 'src/editor/doc/doc-index'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 
 export type SelectState = { selection: Selection; selectPageId: ID | '' }
@@ -21,26 +20,19 @@ export type Selection = Record<string, boolean>
 export class Select extends Service {
   @observable.ref selection: Selection = {}
   @observable selectPageId: ID | '' = ''
-  afterSelect = Signal.create<void>()
 
   constructor(
     private readonly docFinder = inject(DocFinder),
     private readonly yDoc = inject(YDoc),
+    private readonly docIndex = inject(DocIndex),
   ) {
     super()
     autoBind(makeObservable(this))
-    this.effect(
-      intercept(this, 'selection', (change) => {
-        change.newValue = this.omitMissing(change.newValue)
-        return change
-      }),
-      this.yDoc.settler$.hook(this.dropMissingSelection),
-    )
   }
 
   @computed({ equals: comparer.shallow }) get selectIds() {
     const graphs = this.yDoc.observedGraphs()
-    return Object.keys(this.selection).filter((id) => graphs[id]?.type === 'node')
+    return Object.keys(this.selection).filter((id) => graphs?.[id]?.type === 'node')
   }
 
   @computed({ equals: comparer.shallow }) get observedSelectedNodes() {
@@ -59,7 +51,7 @@ export class Select extends Service {
   select(id: ID) {
     if (this.selection[id]) return
 
-    this.selection = { ...this.selection, [id]: true }
+    this.setSelection({ ...this.selection, [id]: true })
   }
 
   unselect(id: ID) {
@@ -67,37 +59,53 @@ export class Select extends Service {
 
     const selection = { ...this.selection }
     delete selection[id]
-    this.selection = selection
+    this.setSelection(selection)
   }
 
   clearSelect() {
     if (Object.keys(this.selection).length === 0) return
 
-    this.selection = {}
+    this.setSelection({})
   }
 
   replaceSelection(selection: Selection) {
     if (equal(this.selection, selection)) return
 
-    this.selection = { ...selection }
+    this.setSelection({ ...selection })
   }
 
   appendSelection(selection: Selection) {
     this.replaceSelection({ ...this.selection, ...selection })
   }
 
-  private dropMissingSelection = () => {
-    const next = this.omitMissing(this.selection)
-    if (next !== this.selection) this.selection = next
+  pruneMissing(isAllowed?: (id: string) => boolean) {
+    const { graphs, meta } = this.yDoc.doc
+    const previousPageId = this.selectPageId
+    const isPage = (id: string) =>
+      !!id && graphs?.[id]?.type === 'page' && graphs[id].id === id
+    if (!isPage(previousPageId)) {
+      const pageIds = Array.isArray(meta?.pageIds) ? meta.pageIds : []
+      this.selectPageId = pageIds.find(isPage) ?? ''
+    }
+
+    this.setSelection(
+      this.selection,
+      isAllowed ?? ((id) => this.docIndex.isInPage(id, this.selectPageId)),
+    )
+    return previousPageId !== this.selectPageId
   }
 
-  private omitMissing(value: Selection) {
+  private setSelection(selection: Selection, isAllowed?: (id: string) => boolean) {
+    this.selection = this.omitMissing(selection, isAllowed)
+  }
+
+  private omitMissing(value: Selection, isAllowed?: (id: string) => boolean) {
     if (!this.yDoc.plain) return value
 
     const graphs = this.yDoc.doc.graphs
     let next = value
     for (const id of Object.keys(value)) {
-      if (graphs[id]) continue
+      if (graphs?.[id]?.type === 'node' && (!isAllowed || isAllowed(id))) continue
       if (next === value) next = { ...value }
       delete next[id]
     }
@@ -109,7 +117,7 @@ export class Select extends Service {
 
     runInAction(() => {
       this.selectPageId = id
-      this.selection = {}
+      this.setSelection({})
     })
   }
 

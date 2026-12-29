@@ -33,7 +33,7 @@ export const Collaborators = observer(() => {
 
 const CollaboratorAvatar = observer(
   ({ clientId, avatar }: { clientId: string; avatar?: string }) => {
-    const { yAware } = useEditorServices()
+    const { yAware, viewportAction } = useEditorServices()
     const [brokenAvatar, setBrokenAvatar] = useState<string>()
     const name = yAware.getClientName(clientId)
     const following = yAware.observingClientId === Number(clientId)
@@ -55,7 +55,7 @@ const CollaboratorAvatar = observer(
           style={withCssVars(undefined, {
             '--collaborator-color': yAware.getClientColor(clientId),
           })}
-          onClick={() => yAware.followClient(clientId)}>
+          onClick={() => viewportAction.followClient(clientId)}>
           {avatar && avatar !== brokenAvatar ? (
             <img src={avatar} alt='' onError={() => setBrokenAvatar(avatar)} />
           ) : (

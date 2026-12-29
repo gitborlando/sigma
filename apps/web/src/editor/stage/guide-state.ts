@@ -2,7 +2,7 @@ import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import { AABB, XY } from '@gitborlando/geo'
 import { listen } from '@gitborlando/utils/browser'
-import { autorun, makeObservable, observable, reaction, runInAction } from 'mobx'
+import { autorun, makeObservable, observable, runInAction } from 'mobx'
 import type { Elem } from 'src/editor/render/elem/elem'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
@@ -53,7 +53,6 @@ export class StageGuides extends Service {
           this.measureExtensions = measurement ? measurement.extensions : []
         })
       }),
-      reaction(() => this.select.selectPageId, this.clearMoveGuides),
     )
   }
 

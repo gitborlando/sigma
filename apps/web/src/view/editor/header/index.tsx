@@ -181,20 +181,20 @@ const PenToolButton = observer(() => {
 })
 
 const UndoGroup: FC<{}> = observer(() => {
-  const { undo } = useEditorServices()
+  const { undo, historyAction } = useEditorServices()
   return (
     <G horizontal gap={4}>
       <Btn
         size='md'
         icon={<Lucide icon={Undo} />}
         disabled={!undo.canUndo}
-        onClick={undo.undo}
+        onClick={historyAction.undo}
       />
       <Btn
         size='md'
         icon={<Lucide icon={Redo} />}
         disabled={!undo.canRedo}
-        onClick={undo.redo}
+        onClick={historyAction.redo}
       />
     </G>
   )

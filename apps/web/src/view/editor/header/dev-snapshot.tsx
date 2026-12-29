@@ -3,7 +3,7 @@ import { observer } from 'mobx-react-lite'
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import { classes } from 'src/view/styles/classes'
 import { Circle, Play, Square } from 'lucide-react'
-import { reaction, runInAction } from 'mobx'
+import { reaction } from 'mobx'
 import { useParams, useSearchParams } from 'react-router'
 import { type IMatrix, Matrix } from 'src/editor/geometry'
 import type { SelectState } from 'src/editor/select'
@@ -21,7 +21,7 @@ type DevSnapshot = {
 const STORAGE_KEY_PREFIX = 'sigma:dev-snapshot'
 
 export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
-  const { yDoc, undo, select, stageViewport } = useEditorServices()
+  const { yDoc, historyAction, select, stageViewport } = useEditorServices()
   const { fileId } = useParams<{ fileId: string }>()
   const [searchParams] = useSearchParams()
   const applyRecord = searchParams.get('applyRecord') === 'true'
@@ -58,23 +58,8 @@ export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
     const snapshot = readSnapshot(storageKey)
     if (!snapshot) return false
 
-    const selection = snapshot.select ?? select.getSnapshot()
-    const restored = runInAction(() => {
-      let replaced = false
-      undo.untrack(() => {
-        replaced = yDoc.plain.setState(snapshot.doc)
-      })
-      if (!replaced) return false
-
-      select.restoreSnapshot(selection)
-      undo.setup()
-      return true
-    })
-    if (restored && snapshot.sceneMatrix) {
-      stageViewport.sceneMatrix = Matrix.of(snapshot.sceneMatrix)
-    }
-    return restored
-  }, [select, stageViewport, storageKey, undo, yDoc])
+    return historyAction.restoreSnapshot(snapshot)
+  }, [historyAction, storageKey])
 
   useEffect(() => {
     if (!applyRecord || !storageKey) return
@@ -112,7 +97,8 @@ export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
       window.clearTimeout(timer)
       timer = window.setTimeout(saveSnapshot, 300)
     }
-    const unregister = yDoc.register(scheduleSave)
+    const doc = yDoc.yDoc
+    doc.on('update', scheduleSave)
     const disposeSelectionReaction = reaction(
       () => [select.selection, select.selectPageId],
       scheduleSave,
@@ -125,7 +111,7 @@ export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
     return () => {
       window.clearTimeout(timer)
       saveSnapshot()
-      unregister()
+      doc.off('update', scheduleSave)
       disposeSelectionReaction()
       disposeSceneMatrixReaction()
     }

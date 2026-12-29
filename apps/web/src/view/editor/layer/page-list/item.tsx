@@ -1,7 +1,6 @@
 import { css } from '@emotion/css'
 import { observer } from 'mobx-react-lite'
 import { type FC } from 'react'
-import { t } from 'src/shared/i18n'
 import { G } from 'src/view/component/primitive/grid'
 import { classes } from 'src/view/styles/classes'
 import { Check } from 'lucide-react'
@@ -10,14 +9,13 @@ import { useContextMenu } from 'src/view/features/context-menu'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const LayerPageListItemComp: FC<{ id: string }> = observer(({ id }) => {
-  const { command, select, undo, yDoc } = useEditorServices()
+  const { command, select, pageAction, yDoc } = useEditorServices()
   const contextMenu = useContextMenu()
   const name = yDoc.observedGraphField<S.Page, 'name'>(id, 'name')
   const selected = select.selectPageId === id
 
   const selectPage = () => {
-    select.selectPage(id)
-    undo.track('client', t('select page'))
+    pageAction.switchPage(id, { trackUndo: true, animateViewport: true })
   }
   const handleContextMenu = (e: React.MouseEvent) => {
     contextMenu.menus = [command.pageGroup]

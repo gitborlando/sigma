@@ -1,10 +1,9 @@
 import autoBind from 'auto-bind'
-import { action, makeObservable, observable, reaction } from 'mobx'
+import { action, makeObservable, observable } from 'mobx'
 import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
 import { Undo } from 'src/editor/action/undo'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
-import { Select } from 'src/editor/select'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { GRAPHS } from 'src/shared/constant'
 
@@ -15,23 +14,11 @@ export class StageTextEditor extends Service {
 
   constructor(
     private readonly yDoc = inject(YDoc),
-    private readonly select = inject(Select),
     private readonly undo = inject(Undo),
     private readonly elemDrawer = inject(ElemDrawer),
   ) {
     super()
     autoBind(makeObservable(this))
-    this.effect(
-      reaction(() => [this.select.selectPageId, this.select.selection], this.commit),
-    )
-    this.effect(
-      reaction(
-        () => !!this.editingNodeId && !this.yDoc.observedGraph(this.editingNodeId),
-        (removed) => {
-          if (removed) this.commit()
-        },
-      ),
-    )
   }
 
   @action start(nodeId: ID) {
@@ -71,6 +58,10 @@ export class StageTextEditor extends Service {
         this.yDoc.set<S.Text>([GRAPHS, node.id, 'height'], height)
     })
     this.undo.track('state', t('edit text'))
+  }
+
+  cancelIfMissing(isValid: (id: string) => boolean) {
+    if (this.editingNodeId && !isValid(this.editingNodeId)) this.cancel()
   }
 
   @action cancel() {

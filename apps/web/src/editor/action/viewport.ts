@@ -1,10 +1,14 @@
 import autoBind from 'auto-bind'
 import { runInAction } from 'mobx'
 import { AABB, XY } from '@gitborlando/geo'
+import { PageAction } from 'src/editor/action/page'
+import { DocGuards } from 'src/editor/doc/guards'
 import { Matrix } from 'src/editor/geometry'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { StageViewport } from 'src/editor/stage/viewport'
+import { YAware, type ObservedView } from 'src/editor/y-adapter/y-aware'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { Service, inject } from '@gitborlando/di-service'
 
 export class ViewportAction extends Service {
@@ -12,9 +16,40 @@ export class ViewportAction extends Service {
     private readonly stageViewport = inject(StageViewport),
     private readonly select = inject(Select),
     private readonly renderTree = inject(RenderTree),
+    private readonly yAware = inject(YAware),
+    private readonly pageAction = inject(PageAction),
+    private readonly yDoc = inject(YDoc),
   ) {
     super()
     autoBind(this)
+  }
+
+  followClient(clientId: number | string) {
+    const id = Number(clientId)
+    if (this.yAware.observingClientId === id) {
+      this.yAware.setObservingClient()
+      this.stageViewport.cancelAnimation()
+      return
+    }
+    if (!this.yAware.others[id]) return
+
+    this.yAware.setObservingClient(id)
+    const view = this.yAware.getObservedView()
+    if (view) this.applyObservedView(view)
+  }
+
+  applyObservedView({ pageId, matrix }: ObservedView) {
+    const page = this.yDoc.doc.graphs[pageId]
+    if (!pageId || !DocGuards.isPage(page) || page.id !== pageId) return
+    const { a, b, c, d, tx, ty } = matrix
+    if (a <= 0 || ![a, b, c, d, tx, ty].every(Number.isFinite)) return
+
+    if (pageId !== this.select.selectPageId)
+      this.pageAction.switchPage(pageId, {
+        trackUndo: false,
+        animateViewport: false,
+      })
+    this.stageViewport.animateTo(Matrix.of(matrix))
   }
 
   zoomToFitAll() {

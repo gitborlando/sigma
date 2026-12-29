@@ -1,36 +1,68 @@
 import { ServiceContainer } from '@gitborlando/di-service'
 import { autorun } from 'mobx'
+import { Undo } from 'src/editor/action/undo'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { DocFinder } from 'src/editor/doc/finder'
+import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { OrderKey } from 'src/editor/doc/order-key'
+import { EditorProjection } from 'src/editor/projection'
+import { ElemDrawer } from 'src/editor/render/elem/drawer'
+import { RenderPipeline } from 'src/editor/render/pipeline'
+import { RenderSurface } from 'src/editor/render/surface'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
+import { StageCursor } from 'src/editor/stage/cursor'
+import { StageEvent } from 'src/editor/stage/event'
+import { StageGuides } from 'src/editor/stage/guide-state'
+import { StagePen } from 'src/editor/stage/interact/pen'
+import { StageTextEditor } from 'src/editor/stage/text-editor'
+import { StageViewport } from 'src/editor/stage/viewport'
 import { LayerNodeTree } from 'src/editor/workbench/layer/node-tree'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
 vi.mock('src/shared/i18n', () => ({ t: (key: string) => key }))
+vi.mock('src/editor/render/pipeline', () => ({ RenderPipeline: class {} }))
+vi.mock('src/editor/render/surface', () => ({ RenderSurface: class {} }))
+vi.mock('src/editor/render/elem/drawer', () => ({ ElemDrawer: class {} }))
 
 const cleanup = new Set<() => void>()
 
 afterEach(() => {
   for (const dispose of [...cleanup].reverse()) dispose()
   cleanup.clear()
+  vi.unstubAllGlobals()
 })
 
 const setupServices = () => {
+  vi.stubGlobal(
+    'window',
+    Object.assign(new EventTarget(), { innerWidth: 1280, innerHeight: 720 }),
+  )
   const container = new ServiceContainer({
     yDoc: YDoc,
     index: DocIndex,
     creator: DocCreator,
     mutator: DocMutator,
     finder: DocFinder,
+    helper: DocHelper,
+    undo: Undo,
+    drawer: ElemDrawer,
+    pipeline: RenderPipeline,
+    surface: RenderSurface,
+    viewport: StageViewport,
+    cursor: StageCursor,
+    stage: StageEvent,
+    guides: StageGuides,
+    textEditor: StageTextEditor,
+    pen: StagePen,
     select: Select,
     render: RenderTree,
     layers: LayerNodeTree,
+    projection: EditorProjection,
   })
   cleanup.add(() => container.dispose())
   return {
@@ -242,13 +274,10 @@ const setupTrees = () => {
   const select = container.resolve('select')
   const render = container.resolve('render')
   const layers = container.resolve('layers')
+  const projection = container.resolve('projection')
   select.selectPage(page.id)
-  render.onPatchRender()
-  cleanup.add(
-    autorun(() => {
-      if (select.selectPageId) render.pageFirstRender()
-    }),
-  )
+  projection.bindDoc()
+  projection.showPage()
   return { ...services, render, layers }
 }
 

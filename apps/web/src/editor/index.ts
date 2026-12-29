@@ -1,6 +1,7 @@
 import { ServiceContainer, ServiceInstances } from '@gitborlando/di-service'
 import { Command } from 'src/editor/action/command'
 import { DocExporter } from 'src/editor/action/exporter'
+import { HistoryAction } from 'src/editor/action/history'
 import { ImageImport } from 'src/editor/action/image-import'
 import { NodeAction } from 'src/editor/action/node'
 import { PageAction } from 'src/editor/action/page'
@@ -13,6 +14,7 @@ import { DocHelper } from 'src/editor/doc/helper'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { DocIndex } from 'src/editor/doc/doc-index'
+import { EditorProjection } from 'src/editor/projection'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
@@ -46,6 +48,7 @@ import { YSync } from 'src/editor/y-adapter/y-sync'
 const editorServices = {
   /** action */
   undo: Undo,
+  historyAction: HistoryAction,
   command: Command,
   docExporter: DocExporter,
   imageImport: ImageImport,
@@ -101,6 +104,7 @@ const editorServices = {
   yDoc: YDoc,
 
   /** misc */
+  editorProjection: EditorProjection,
   session: Session,
   setting: Setting,
   select: Select,

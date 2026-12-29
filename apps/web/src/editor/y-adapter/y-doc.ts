@@ -1,10 +1,12 @@
 import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
+import { Disposer } from '@gitborlando/toolkit/disposer'
 import type { YPlain, YPlainChange, YPlainPatch } from '@gitborlando/y-plain'
 import { createAtom, runInAction, type IAtom } from 'mobx'
 import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
 import { DocIndex } from 'src/editor/doc/doc-index'
+import type { StructureChange } from 'src/editor/doc/graph-index'
 import { DocIntegrity, type DocIntegrityReport } from 'src/editor/doc/integrity'
 import { GRAPHS, Y_STATE_LOCAL_ORIGIN } from 'src/shared/constant'
 import { IndexeddbPersistence } from 'y-indexeddb'
@@ -12,7 +14,13 @@ import * as Y from 'yjs'
 
 export type YDocPatch = YPlainPatch
 
-type YDocDownstream = (patches: YDocPatch[]) => void
+export type DocumentChange = {
+  readonly patches: readonly YDocPatch[]
+  readonly structure: StructureChange
+  readonly origin: unknown
+}
+
+export type DocumentProjection = (change: DocumentChange) => void
 
 export class YDoc extends Service {
   yDoc!: Y.Doc
@@ -20,19 +28,15 @@ export class YDoc extends Service {
   persistence?: IndexeddbPersistence
   integrityReport?: DocIntegrityReport
 
-  flushPatch$ = Signal.create<YDocPatch>()
   beforeDestroy$ = Signal.create()
-  settler$ = Signal.create<void>()
-
-  private batchCallback?: () => unknown
-
-  private downstream = new Set<YDocDownstream>()
+  private readonly docScope = new Disposer()
+  private projection?: { apply: DocumentProjection }
+  private pendingChanges?: DocumentChange[]
 
   private metaFieldAtomMap = new Map<keyof S.Meta, IAtom>()
   private graphAtomMap = new Map<ID, IAtom>()
   private graphFieldAtomMap = new Map<ID, Map<string, IAtom>>()
   private graphsAtom = createAtom('YDoc.graphs')
-  private graphsResetAtom = createAtom('YDoc.graphsReset')
 
   constructor(private readonly docIndex = inject(DocIndex)) {
     super()
@@ -89,10 +93,6 @@ export class YDoc extends Service {
     return this.doc.graphs
   }
 
-  observeGraphsReset() {
-    this.graphsResetAtom.reportObserved()
-  }
-
   get doc() {
     return this.plain.state
   }
@@ -143,75 +143,141 @@ export class YDoc extends Service {
     { persist = true, seed }: { persist?: boolean; seed?: S.Doc } = {},
   ) {
     const yDoc = new Y.Doc()
-
-    if (persist) {
-      this.persistence = new IndexeddbPersistence(id, yDoc)
-      await this.persistence.whenSynced
-    }
+    const persistence = persist ? new IndexeddbPersistence(id, yDoc) : undefined
+    if (persistence) await persistence.whenSynced
 
     this.bind(yDoc, YDocCodec.open(yDoc, seed))
+    this.persistence = persistence
+  }
+
+  override dispose() {
+    this.projection = undefined
+    this.pendingChanges = undefined
+    this.docScope.dispose()
+    super.dispose()
   }
 
   private bind(yDoc: Y.Doc, plain: YPlain<S.Doc>) {
+    this.docScope.dispose()
     this.integrityReport = undefined
     this.yDoc = yDoc
     this.plain = autoBind(plain)
     this.docIndex.rebuild(this.doc.graphs ?? {})
 
-    this.effect(() => {
-      this.beforeDestroy$.dispatch()
+    this.docScope.register(
+      this.plain.observe(),
+      this.plain.subscribe(this.distribute),
+    )
+    this.docScope.register(() => {
+      this.persistence = undefined
       this.graphAtomMap.clear()
       this.graphFieldAtomMap.clear()
       this.metaFieldAtomMap.clear()
-      yDoc.destroy()
+      try {
+        this.beforeDestroy$.dispatch()
+      } finally {
+        yDoc.destroy()
+      }
     })
-    this.effect(this.plain.observe())
-    this.effect(this.plain.subscribe(this.distribute))
   }
 
   transact(callback: () => void, origin: unknown = Y_STATE_LOCAL_ORIGIN) {
-    this.runBatch(() => this.plain.transact(origin, callback))
+    this.plain.transact(origin, callback)
   }
 
-  runBatch<T>(fn: () => T) {
-    if (this.batchCallback) return fn()
+  attachProjection(projection: DocumentProjection): () => void {
+    if (this.projection) throw new Error('Document projection already attached')
 
-    this.batchCallback = fn
-    try {
-      return fn()
-    } finally {
-      try {
-        this.settler$.dispatch()
-      } finally {
-        this.batchCallback = undefined
-      }
+    const binding = { apply: projection }
+    this.projection = binding
+    return () => {
+      if (this.projection === binding) this.projection = undefined
     }
   }
 
-  register(downstream: YDocDownstream) {
-    this.downstream.add(downstream)
-    return () => void this.downstream.delete(downstream)
+  runProjectionScope<T>(fn: () => T): T {
+    if (this.pendingChanges) return fn()
+
+    return runInAction(() => {
+      const changes: DocumentChange[] = []
+      this.pendingChanges = changes
+      try {
+        return fn()
+      } finally {
+        this.pendingChanges = undefined
+        if (changes.length) this.projection?.apply(this.mergeChanges(changes))
+      }
+    })
   }
 
-  onPatch(hook: (patches: YDocPatch) => void) {
-    this.effect(this.flushPatch$.hook(hook))
+  private mergeChanges(changes: DocumentChange[]): DocumentChange {
+    if (changes.length === 1) return changes[0]
+
+    const patches = changes.flatMap((change) => change.patches)
+    const origin = changes.at(-1)!.origin
+    const structure = this.mergeStructure(changes.map((change) => change.structure))
+    return { patches, origin, structure }
   }
 
-  private distribute = ({ patches }: YPlainChange<S.Doc>) => {
-    this.runBatch(() => {
-      this.settler$.dispatch()
+  private mergeStructure(structures: StructureChange[]): StructureChange {
+    const reset = structures.find((change) => change.reset)
+    if (reset) return reset
+
+    // Classify each node by its first parent and its final indexed parent only.
+    const initialParents = new Map<string, string | undefined>()
+    const affectedParentIds = new Set<string>()
+    const reorderedNodeIds = new Set<string>()
+    for (const change of structures) {
+      change.affectedParentIds.forEach((id) => affectedParentIds.add(id))
+      change.reorderedNodeIds.forEach((id) => reorderedNodeIds.add(id))
+      for (const id of change.addedIds) {
+        if (!initialParents.has(id)) initialParents.set(id, undefined)
+      }
+      for (const [id, parent] of change.previousParents) {
+        if (!initialParents.has(id)) initialParents.set(id, parent)
+      }
+    }
+
+    const addedIds = new Set<string>()
+    const removedIds = new Set<string>()
+    const movedIds = new Set<string>()
+    const previousParents = new Map<string, string>()
+    for (const [id, previous] of initialParents) {
+      const current = this.docIndex.parentOf(id)
+      reorderedNodeIds.delete(id)
+      if (!previous) {
+        if (current) addedIds.add(id)
+      } else if (previous === current) {
+        reorderedNodeIds.add(id)
+      } else {
+        previousParents.set(id, previous)
+        if (current) movedIds.add(id)
+        else removedIds.add(id)
+      }
+    }
+    return {
+      reset: false,
+      addedIds,
+      removedIds,
+      movedIds,
+      reorderedNodeIds,
+      affectedParentIds,
+      previousParents,
+    }
+  }
+
+  private distribute = ({ patches, origin }: YPlainChange<S.Doc>) => {
+    runInAction(() => {
       if (!patches.length) return
-      this.docIndex.applyPatches(this.doc.graphs ?? {}, patches)
-
-      this.downstream.forEach((handle) => handle(patches))
-      patches.forEach((patch) => {
-        if (patch.keys[0] === GRAPHS && patch.keys.length === 1) return
-        this.flushPatch$.dispatch(patch)
-      })
+      const structure = this.docIndex.applyPatches(this.doc.graphs ?? {}, patches)
 
       const changed = new Set<IAtom>()
       for (const patch of patches) this.collectChangedAtoms(patch, changed)
-      runInAction(() => changed.forEach((atom) => atom.reportChanged()))
+      changed.forEach((atom) => atom.reportChanged())
+
+      const change = { patches, structure, origin }
+      if (this.pendingChanges) this.pendingChanges.push(change)
+      else this.projection?.apply(change)
     })
   }
 
@@ -230,7 +296,6 @@ export class YDoc extends Service {
       this.graphAtomMap.forEach(add)
       this.graphFieldAtomMap.forEach((fields) => fields.forEach(add))
       changed.add(this.graphsAtom)
-      changed.add(this.graphsResetAtom)
       return
     }
     if (typeof id !== 'string') return

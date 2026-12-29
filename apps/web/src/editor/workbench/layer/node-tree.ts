@@ -1,6 +1,7 @@
 import autoBind from 'auto-bind'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { DocIndex } from 'src/editor/doc/doc-index'
+import type { StructureChange } from 'src/editor/doc/graph-index'
 import { computed, makeObservable, observable } from 'mobx'
 import { DocGuards } from 'src/editor/doc/guards'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
@@ -13,7 +14,6 @@ export class LayerNodeTree extends Service {
   private expandedNodeMap = observable.map<string, boolean>()
 
   @computed get nodeInfoList() {
-    this.select.selectPageId
     return this.getNodeInfoList()
   }
 
@@ -31,21 +31,22 @@ export class LayerNodeTree extends Service {
   ) {
     super()
     autoBind(makeObservable(this))
-    this.effect(
-      this.docIndex.structureChange$.hook((change) => {
-        if (change.reset) {
-          this.expandedNodeMap.clear()
-          return
-        }
-        change.removedIds.forEach((id) => this.expandedNodeMap.delete(id))
-        for (const id of [...change.addedIds, ...change.movedIds]) {
-          const parentId = this.docIndex.parentOf(id)
-          const parent = parentId ? this.yDoc.doc.graphs[parentId] : undefined
-          if (parent?.type === 'node' && parent.variant === 'frame')
-            this.expandedNodeMap.set(parentId!, true)
-        }
-      }),
-    )
+  }
+
+  applyStructure(change: StructureChange) {
+    if (change.reset) {
+      this.expandedNodeMap.clear()
+      return
+    }
+
+    change.removedIds.forEach((id) => this.expandedNodeMap.delete(id))
+    for (const id of [...change.addedIds, ...change.movedIds]) {
+      const parentId = this.docIndex.parentOf(id)
+      if (!parentId) continue
+      const parent = this.yDoc.doc.graphs[parentId]
+      if (parent?.type === 'node' && parent.variant === 'frame')
+        this.expandedNodeMap.set(parentId, true)
+    }
   }
 
   getNodeExpanded(id: string) {
@@ -65,12 +66,13 @@ export class LayerNodeTree extends Service {
         this.expandedNodeMap.set(graph.id, expanded)
       },
     })
-    traverse(this.docIndex.childIds(this.select.getSelectedPage().id))
+    traverse(this.docIndex.childIds(this.select.selectPageId))
   }
 
   private getNodeInfoList() {
     const nodeInfoList: LayerNodeTreeInfo[] = []
-    const page = this.select.getSelectedPage()
+    const pageId = this.select.selectPageId
+    if (!pageId) return nodeInfoList
     const visit = (parentId: string, ancestorIds: string[]) => {
       for (const id of this.docIndex.observedChildIds(parentId)) {
         const graph = this.yDoc.doc.graphs[id]
@@ -80,7 +82,7 @@ export class LayerNodeTree extends Service {
           visit(id, [...ancestorIds, id])
       }
     }
-    visit(page.id, [])
+    visit(pageId, [])
     return nodeInfoList
   }
 }

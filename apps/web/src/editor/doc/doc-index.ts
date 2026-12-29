@@ -1,5 +1,4 @@
 import { Service } from '@gitborlando/di-service'
-import { Signal } from '@gitborlando/signal'
 import autoBind from 'auto-bind'
 import type { YPlainPatch } from '@gitborlando/y-plain'
 import { createAtom, runInAction, type IAtom } from 'mobx'
@@ -12,15 +11,11 @@ import {
 export class DocIndex extends Service {
   private readonly graphIndex = new GraphIndex()
   private readonly parentAtomMap = new Map<string, IAtom>()
-  readonly structureChange$ = Signal.create<StructureChange>()
 
   constructor() {
     super()
     autoBind(this)
-    this.effect(() => {
-      this.structureChange$.removeAll()
-      this.parentAtomMap.clear()
-    })
+    this.effect(() => this.parentAtomMap.clear())
   }
 
   observedChildIds(parentId: string) {
@@ -51,6 +46,17 @@ export class DocIndex extends Service {
 
   belongOf(nodeId: string) {
     return this.graphIndex.belongOf(nodeId)
+  }
+
+  isInPage(nodeId: string, pageId: string) {
+    const visited = new Set<string>()
+    let parentId = this.parentOf(nodeId)
+    while (parentId && !visited.has(parentId)) {
+      if (parentId === pageId) return true
+      visited.add(parentId)
+      parentId = this.parentOf(parentId)
+    }
+    return false
   }
 
   rebuild(graphs: Record<string, IndexedGraph>) {
@@ -95,6 +101,5 @@ export class DocIndex extends Service {
         this.parentAtomMap.get(parentId)?.reportChanged()
       }
     })
-    this.structureChange$.dispatch(change)
   }
 }

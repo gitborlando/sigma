@@ -405,20 +405,18 @@ describe('DocIndex', () => {
     expect(childIds('B')).toEqual(['node'])
   })
 
-  it('clears subscriptions and atoms when its service container is disposed', () => {
+  it('clears atoms when its service container is disposed', () => {
     const container = new ServiceContainer({ index: DocIndex })
     const index = container.resolve('index')
-    const onChange = vi.fn()
-    const unhook = index.structureChange$.hook(onChange)
-    const disposeAutorun = autorun(() => index.observedChildIds('A'))
+    const observe = vi.fn(() => index.observedChildIds('A'))
+    const disposeAutorun = autorun(observe)
 
     expect(index['parentAtomMap'].size).toBe(1)
     container.dispose()
     expect(index['parentAtomMap'].size).toBe(0)
     index.rebuild({ node: node('node', 'A') })
-    expect(onChange).not.toHaveBeenCalled()
+    expect(observe).toHaveBeenCalledTimes(1)
     disposeAutorun()
-    unhook()
   })
 
   it('observes children by parent and ignores ordinary changes', () => {
@@ -430,27 +428,21 @@ describe('DocIndex', () => {
       index.observedChildCount('A'),
     ])
     const observeB = vi.fn(() => index.observedChildCount('B'))
-    const signal = vi.fn()
-    const disposers = [
-      autorun(observeA),
-      autorun(observeB),
-      index.structureChange$.hook(signal),
-    ]
+    const disposers = [autorun(observeA), autorun(observeB)]
     observeA.mockClear()
     observeB.mockClear()
 
-    index.applyPatches(graphs, [namePatch])
+    expect(index.applyPatches(graphs, [namePatch])).toEqual(emptyChange)
     expect(observeA).not.toHaveBeenCalled()
     expect(observeB).not.toHaveBeenCalled()
-    expect(signal).not.toHaveBeenCalled()
-    index.applyPatches({ ...graphs, added: node('added', 'A') }, [
+    const change = index.applyPatches({ ...graphs, added: node('added', 'A') }, [
       replace(GRAPHS, 'added'),
     ])
 
     expect(observeA).toHaveBeenCalledTimes(1)
     expect(observeA).toHaveLastReturnedWith([['added', 'node'], 2])
     expect(observeB).not.toHaveBeenCalled()
-    expect(signal).toHaveBeenCalledTimes(1)
+    expect(change.addedIds).toEqual(new Set(['added']))
     disposers.forEach((dispose) => dispose())
   })
 
@@ -489,34 +481,25 @@ describe('DocIndex', () => {
     disposers.forEach((dispose) => dispose())
   })
 
-  it('direct applyPatches notifies MobX before the signal, both reading the finalized index', () => {
+  it('direct applyPatches notifies MobX once with the finalized index', () => {
     const index = new DocIndex()
     index.rebuild({ node: node('node', 'A') })
-    const notifications: Array<[string, readonly string[], string | undefined]> = []
+    const notifications: Array<[readonly string[], string | undefined]> = []
     const dispose = autorun(() => {
-      notifications.push([
-        'mobx',
-        index.observedChildIds('B'),
-        index.parentOf('node'),
-      ])
-    })
-    const unhook = index.structureChange$.hook(() => {
-      notifications.push(['signal', index.childIds('B'), index.parentOf('node')])
+      notifications.push([index.observedChildIds('B'), index.parentOf('node')])
     })
     notifications.length = 0
 
-    index.applyPatches({ node: node('node', 'B', 'a2') }, [
+    const change = index.applyPatches({ node: node('node', 'B', 'a2') }, [
       replace(GRAPHS, 'node', 'belong'),
     ])
 
-    expect(notifications).toEqual([
-      ['mobx', ['node'], 'B'],
-      ['signal', ['node'], 'B'],
-    ])
+    expect(notifications).toEqual([[['node'], 'B']])
+    expect(change.movedIds).toEqual(new Set(['node']))
+    expect(change.previousParents.get('node')).toBe('A')
     expect(index.entries('B')).toEqual([{ id: 'node', index: 'a2' }])
     expect(index.childCount('B')).toBe(1)
     expect(index.belongOf('node')).toEqual({ parentId: 'B', index: 'a2' })
     dispose()
-    unhook()
   })
 })

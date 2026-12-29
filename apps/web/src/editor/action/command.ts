@@ -6,6 +6,7 @@ import { Disposer } from '@gitborlando/toolkit'
 import { listen } from '@gitborlando/utils/browser'
 import hotkeys from 'hotkeys-js'
 import { DocExporter } from 'src/editor/action/exporter'
+import { HistoryAction } from 'src/editor/action/history'
 import { NodeAction } from 'src/editor/action/node'
 import { PageAction } from 'src/editor/action/page'
 import { Undo } from 'src/editor/action/undo'
@@ -46,6 +47,7 @@ export class Command extends Service {
     private readonly select = inject(Select),
     private readonly setting = inject(Setting),
     private readonly undo = inject(Undo),
+    private readonly historyAction = inject(HistoryAction),
     private readonly renderTree = inject(RenderTree),
     private readonly stageInteract = inject(StageInteract),
     private readonly nodeAction = inject(NodeAction),
@@ -127,13 +129,13 @@ export class Command extends Service {
         name: t('undo'),
         shortcut: 'ctrl+z',
         when: () => this.undo.canUndo,
-        callback: () => this.undo.undo(),
+        callback: this.historyAction.undo,
       },
       {
         name: t('redo'),
         shortcut: 'ctrl+shift+z',
         when: () => this.undo.canRedo,
-        callback: () => this.undo.redo(),
+        callback: this.historyAction.redo,
       },
     ]
   }

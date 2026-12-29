@@ -40,7 +40,6 @@ export class StageViewport extends Service {
     autoBind(makeObservable(this))
     this.effect(this.onBoundChange())
     this.effect(this.onMatrixChange())
-    this.effect(this.onCurrentPageChange())
     this.effect(this.cancelAnimation)
   }
 
@@ -227,18 +226,13 @@ export class StageViewport extends Service {
     return listen('resize', setBound)
   }
 
-  private onCurrentPageChange() {
-    return reaction(
-      () => this.select.selectPageId,
-      (pageId, prevPageId) => {
-        this.cancelAnimation()
-        if (!pageId) return
+  @action switchToPage(pageId: ID | '', options?: { animate?: boolean }) {
+    this.cancelAnimation()
+    if (!pageId) return
 
-        const cachedMatrix = this.pageSceneMatrix.get(pageId)
-        const matrix = cachedMatrix ? Matrix.of(cachedMatrix) : Matrix.identity()
-        if (!prevPageId) this.sceneMatrix = matrix
-        else this.animateTo(matrix)
-      },
-    )
+    const cachedMatrix = this.pageSceneMatrix.get(pageId)
+    const matrix = cachedMatrix ? Matrix.of(cachedMatrix) : Matrix.identity()
+    if (options?.animate) this.animateTo(matrix)
+    else this.sceneMatrix = matrix
   }
 }

@@ -6,7 +6,12 @@ import { DocFinder } from 'src/editor/doc/finder'
 import { Undo } from 'src/editor/action/undo'
 import { DocGuards } from 'src/editor/doc/guards'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
+import { EditorProjection } from 'src/editor/projection'
 import { Select } from 'src/editor/select'
+import { StageGuides } from 'src/editor/stage/guide-state'
+import { StagePen } from 'src/editor/stage/interact/pen'
+import { StageTextEditor } from 'src/editor/stage/text-editor'
+import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { GRAPHS } from 'src/shared/constant'
@@ -19,17 +24,58 @@ export class PageAction extends Service {
     private readonly docIndex = inject(DocIndex),
     private readonly undo = inject(Undo),
     private readonly select = inject(Select),
+    private readonly stageTextEditor = inject(StageTextEditor),
+    private readonly stagePen = inject(StagePen),
+    private readonly stageGuides = inject(StageGuides),
+    private readonly stageViewport = inject(StageViewport),
+    private readonly editorProjection = inject(EditorProjection),
   ) {
     super()
     autoBind(this)
   }
 
+  switchPage(
+    pageId: ID,
+    options?: {
+      trackUndo?: boolean
+      animateViewport?: boolean
+      commitEdit?: boolean
+    },
+  ) {
+    const page = this.yDoc.doc.graphs[pageId]
+    if (!DocGuards.isPage(page) || page.id !== pageId) return
+    if (
+      pageId === this.select.selectPageId &&
+      !Object.keys(this.select.selection).length
+    )
+      return
+
+    if (options?.commitEdit !== false) {
+      this.stageTextEditor.commit()
+      this.stagePen.commitActiveEdit()
+    }
+    this.stageGuides.clearMoveGuides()
+    const hasPrevPage = !!this.select.selectPageId
+    this.select.selectPage(pageId)
+    this.stageViewport.switchToPage(pageId, {
+      animate: options?.animateViewport ?? hasPrevPage,
+    })
+    this.editorProjection.showPage()
+    if (options?.trackUndo) this.undo.track('client', t('select page'))
+  }
+
   addPage(page = this.docCreator.page()) {
+    this.stageTextEditor.commit()
+    this.stagePen.commitActiveEdit()
     this.yDoc.transact(() => {
       this.yDoc.set<S.Page>([GRAPHS, page.id], page)
       this.yDoc.insert<S.Meta>(['meta', 'pageIds'], page.id)
     })
-    this.select.selectPage(page.id)
+    this.switchPage(page.id, {
+      trackUndo: false,
+      animateViewport: true,
+      commitEdit: false,
+    })
     this.undo.track('all', t('add and select page'))
   }
 
@@ -41,6 +87,8 @@ export class PageAction extends Service {
     if (pageIds.length <= 1 || pageIndex < 0 || !DocGuards.isPage(currentPage))
       return
 
+    const nextPageId = pageIndex === 0 ? pageIds[1] : pageIds[0]
+    this.switchPage(nextPageId, { trackUndo: false, animateViewport: true })
     this.yDoc.transact(() => {
       createGraphTraverse({
         getDoc: () => doc,
@@ -52,7 +100,6 @@ export class PageAction extends Service {
       this.yDoc.delete<S.Page>([GRAPHS, page.id])
       this.yDoc.delete<S.Meta>(['meta', 'pageIds', pageIndex])
     })
-    this.select.selectPage(this.yDoc.doc.meta.pageIds[0])
     this.undo.track('all', t('delete page'))
   }
 

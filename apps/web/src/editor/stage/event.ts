@@ -13,7 +13,6 @@ import { RenderSurface } from 'src/editor/render/surface'
 import { RenderTree } from 'src/editor/render/tree'
 import { isStageOverlayEvent } from 'src/editor/stage/overlay-event'
 import { StageViewport } from 'src/editor/stage/viewport'
-import { YDoc } from 'src/editor/y-adapter/y-doc'
 
 export class StageEvent extends Service {
   @observable hoverId?: string
@@ -34,19 +33,14 @@ export class StageEvent extends Service {
     private readonly renderSurface = inject(RenderSurface),
     private readonly renderPipeline = inject(RenderPipeline),
     private readonly stageViewport = inject(StageViewport),
-    private readonly yDoc = inject(YDoc),
   ) {
     super()
     autoBind(makeObservable(this))
-    this.effect(this.yDoc.settler$.hook(this.releaseMissingNodes))
   }
 
-  private releaseMissingNodes() {
-    if (!this.yDoc.plain) return
-
-    const graphs = this.yDoc.doc.graphs
-    if (this.hoverId && !graphs[this.hoverId]) this.hoverId = undefined
-    if (this.hintId && !graphs[this.hintId]) this.hintId = undefined
+  pruneMissing(isValid: (id: string) => boolean) {
+    if (this.hoverId && !isValid(this.hoverId)) this.hoverId = undefined
+    if (this.hintId && !isValid(this.hintId)) this.hintId = undefined
   }
 
   onCanvasInited() {

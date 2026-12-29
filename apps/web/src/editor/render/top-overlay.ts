@@ -15,7 +15,6 @@ import { StageTransformer } from 'src/editor/stage/transformer'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { snapHalfPixel } from 'src/editor/utils'
 import { YAware } from 'src/editor/y-adapter/y-aware'
-import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { rgbToRgba, rgba, themeColor } from 'src/shared/color'
 
 const outlineColor = themeColor()
@@ -45,7 +44,6 @@ export class TopOverlay extends Service {
     private readonly select = inject(Select),
     private readonly nodeAction = inject(NodeAction),
     private readonly yAware = inject(YAware),
-    private readonly yDoc = inject(YDoc),
     private readonly stageTextEditor = inject(StageTextEditor),
     private readonly stagePen = inject(StagePen),
   ) {
@@ -56,7 +54,6 @@ export class TopOverlay extends Service {
     const requestRender = this.renderPipeline.requestRenderTopCanvas
     this.effect(
       this.renderPipeline.renderTopCanvas$.hook(this.draw),
-      this.yDoc.settler$.hook(requestRender),
       reaction(this.getOverlayState, requestRender, {
         equals: comparer.structural,
         fireImmediately: true,
