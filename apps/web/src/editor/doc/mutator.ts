@@ -23,7 +23,9 @@ export class DocMutator extends Service {
   }
 
   setNodeSize(node: S.Node, width: number, height: number) {
+    this.assertWritable()
     if (node.width === width && node.height === height) return
+
     if (node.variant === 'path' || node.variant === 'line') {
       const scaleX = node.width === 0 ? 1 : width / node.width
       const scaleY = node.height === 0 ? 1 : height / node.height
@@ -36,61 +38,67 @@ export class DocMutator extends Service {
       }))
       this.yDoc.set<S.Node>([GRAPHS, node.id, 'points'], points)
     }
+
     this.yDoc.set<S.Node>([GRAPHS, node.id, 'width'], width)
     this.yDoc.set<S.Node>([GRAPHS, node.id, 'height'], height)
   }
 
   setMatrix(node: S.Node, matrix: IMatrix) {
+    this.assertWritable()
     this.yDoc.set<S.Node>([GRAPHS, node.id, 'matrix'], matrix)
   }
 
   addNodes(nodes: S.Node[]) {
-    nodes.forEach((node) => this.yDoc.set<S.Node>([GRAPHS, node.id], node))
-  }
-
-  insertNodes(
-    parentId: ID,
-    nodes: S.Node[],
-    slot = this.docIndex.childCount(parentId),
-  ) {
+    this.assertWritable()
     if (!nodes.length) return
-    const incomingIds = nodes.map(({ id }) => id)
-    const plan = OrderKey.planInsert(
-      this.docIndex.entries(parentId),
-      slot,
-      incomingIds,
-    )
-    const planById = new Map(plan.map((entry) => [entry.id, entry]))
-    for (const node of nodes) this.writeNode(node, planById.get(node.id)!, parentId)
-    this.writeEntries(plan, incomingIds)
-  }
 
-  reparentNodes(parentId: ID, nodes: S.Node[], slot?: number) {
-    if (!nodes.length) return
-    const movingIds = new Set(nodes.map(({ id }) => id))
-    const siblings = this.docIndex
-      .entries(parentId)
-      .filter(({ id }) => !movingIds.has(id))
-    const plan = OrderKey.planInsert(siblings, slot ?? siblings.length, [
-      ...movingIds,
-    ])
-    plan.forEach(({ id, index }) => {
-      const graph = this.yDoc.doc.graphs[id]
-      if (!graph || graph.type !== 'node') return
-      const nextParentId = movingIds.has(id) ? parentId : graph.belong.parentId
-      this.yDoc.set<S.Node>([GRAPHS, id, 'belong'], {
-        parentId: nextParentId,
-        index,
-      })
+    this.yDoc.transact(() => {
+      for (const node of nodes) this.yDoc.set<S.Node>([GRAPHS, node.id], node)
     })
   }
 
-  reorderNodes(parentId: ID, movingIds: ID[], slot: number) {
-    if (!movingIds.length) return
+  insertNodes(parentId: ID, nodes: S.Node[], slot?: number) {
+    this.assertWritable()
+    if (!nodes.length) return
+    this.assertParent(parentId)
+
     const siblings = this.docIndex.entries(parentId)
-    const remaining = siblings.filter(({ id }) => !movingIds.includes(id))
-    const safeSlot = Math.max(0, Math.min(slot, remaining.length))
-    this.writeEntries(OrderKey.planReorder(siblings, movingIds, safeSlot), [])
+    const ids = nodes.map(({ id }) => id)
+    const plan = OrderKey.planInsert(siblings, slot ?? siblings.length, ids)
+
+    this.commitEntries(parentId, plan, new Map(nodes.map((node) => [node.id, node])))
+  }
+
+  reparentNodes(parentId: ID, nodes: S.Node[], slot?: number) {
+    this.assertWritable()
+    if (!nodes.length) return
+    this.assertParent(parentId)
+
+    const ids = nodes.map(({ id }) => id)
+    const moving = new Set(ids)
+    let parent = this.yDoc.doc.graphs[parentId]
+    while (parent?.type === 'node') {
+      if (moving.has(parent.id)) throw new Error(`Parent cycle: ${parent.id}`)
+      parent = this.yDoc.doc.graphs[parent.belong.parentId]
+    }
+
+    const siblings = this.docIndex
+      .entries(parentId)
+      .filter(({ id }) => !moving.has(id))
+    const plan = OrderKey.planInsert(siblings, slot ?? siblings.length, ids)
+
+    this.commitEntries(parentId, plan)
+  }
+
+  reorderNodes(parentId: ID, movingIds: ID[], slot: number) {
+    this.assertWritable()
+    if (!movingIds.length) return
+    this.assertParent(parentId)
+
+    const siblings = this.docIndex.entries(parentId)
+    const plan = OrderKey.planReorder(siblings, movingIds, slot)
+
+    this.commitEntries(parentId, plan)
   }
 
   removeNodes(nodes: S.Node[]) {
@@ -98,10 +106,17 @@ export class DocMutator extends Service {
   }
 
   deleteNodeIds(ids: readonly ID[]) {
-    ids.forEach((id) => this.yDoc.delete<S.Node>([GRAPHS, id]))
+    this.assertWritable()
+    if (!ids.length) return
+
+    this.yDoc.transact(() => {
+      for (const id of ids) this.yDoc.delete<S.Node>([GRAPHS, id])
+    })
   }
 
   cloneNodes(ids: ID[]) {
+    this.assertWritable()
+
     const clones: S.Node[] = []
     const topLevelIds: ID[] = []
     const traverse = createGraphTraverse<{ newNode?: S.Node }>({
@@ -110,11 +125,12 @@ export class DocMutator extends Service {
       enter: (context) => {
         const { graph, parent, forwardCtx, depth } = context
         if (!DocGuards.isNode(graph)) return false
+        const cloneParent = forwardCtx?.newNode ?? parent
+        if (!cloneParent) return false
+
         const clone = DocHelper.clone(graph, {
           name: this.docCreator.createNodeName(graph.type),
         })
-        const cloneParent = forwardCtx?.newNode ?? parent
-        if (!cloneParent) return false
         clone.belong = { parentId: cloneParent.id, index: graph.belong.index }
         clones.push(clone)
         if (depth === 0) topLevelIds.push(clone.id)
@@ -122,6 +138,7 @@ export class DocMutator extends Service {
       },
     })
     traverse(ids)
+
     const byParent = new Map<string, S.Node[]>()
     for (const clone of clones) {
       const parentId = clone.belong.parentId
@@ -129,25 +146,41 @@ export class DocMutator extends Service {
       group.push(clone)
       byParent.set(parentId, group)
     }
-    for (const [parentId, parentClones] of byParent)
-      this.insertNodes(parentId, parentClones)
+
+    for (const [parentId, parentClones] of byParent) {
+      const siblings = this.docIndex.entries(parentId)
+      const ids = parentClones.map(({ id }) => id)
+      const plan = OrderKey.planInsert(siblings, siblings.length, ids)
+      plan.forEach(
+        ({ index }, position) => (parentClones[position].belong.index = index),
+      )
+    }
+
+    this.addNodes(clones)
     return Object.fromEntries(topLevelIds.map((id) => [id, true]))
   }
 
-  private writeNode(node: S.Node, entry: OrderedEntry, parentId: string) {
-    this.yDoc.set<S.Node>([GRAPHS, node.id], {
-      ...node,
-      belong: { parentId, index: entry.index },
-    })
+  private assertWritable() {
+    if (this.yDoc.readOnly) throw new Error('Document is read-only')
   }
 
-  private writeEntries(entries: readonly OrderedEntry[], ignoredIds: readonly ID[]) {
-    const ignored = new Set(ignoredIds)
-    entries.forEach(({ id, index }) => {
-      if (ignored.has(id)) return
-      const graph = this.yDoc.doc.graphs[id]
-      if (graph?.type === 'node')
-        this.yDoc.set<S.Node>([GRAPHS, id, 'belong'], { ...graph.belong, index })
+  private assertParent(id: string) {
+    if (!DocGuards.isParent(this.yDoc.doc.graphs[id]))
+      throw new Error(`Invalid parent: ${id}`)
+  }
+
+  private commitEntries(
+    parentId: string,
+    entries: readonly OrderedEntry[],
+    incoming?: ReadonlyMap<string, S.Node>,
+  ) {
+    this.yDoc.transact(() => {
+      for (const { id, index } of entries) {
+        const node = incoming?.get(id)
+        const belong = { parentId, index }
+        if (node) this.yDoc.set<S.Node>([GRAPHS, id], { ...node, belong })
+        else this.yDoc.set<S.Node>([GRAPHS, id, 'belong'], belong)
+      }
     })
   }
 }

@@ -31,6 +31,7 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
     parent: S.Parent | undefined,
     childIds: readonly string[],
     depth: number,
+    visited: Set<string>,
     forwardCtx?: GraphTraverseContext<ExtendCtx>,
     getChildIds?: (parentId: string) => readonly string[],
   ) => {
@@ -38,7 +39,8 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
     const stopPropagation = () => (stopped = true)
 
     childIds.forEach((id, index) => {
-      if (stopped) return
+      if (stopped || visited.has(id)) return
+      visited.add(id)
 
       const doc = options.getDoc()
       const graph = doc.graphs[id]
@@ -47,14 +49,13 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
       const graphChildren = DocGuards.isParent(graph)
         ? getChildIds?.(graph.id)
         : undefined
+
       let ctxParent = parent
-      if (!ctxParent && graph.type === 'node' && graph.belong.parentId) {
+      if (!ctxParent && graph.type === 'node' && graph.belong?.parentId) {
         const candidate = doc.graphs[graph.belong.parentId]
-        if (!candidate) throw new Error(`Item not found: ${graph.belong.parentId}`)
-        if (!DocGuards.isParent(candidate))
-          throw new Error(`Parent not found: ${graph.belong.parentId}`)
-        ctxParent = candidate
+        if (DocGuards.isParent(candidate)) ctxParent = candidate
       }
+
       const ancestors = forwardCtx ? [...forwardCtx.ancestors] : []
       if (parent) ancestors.push(parent)
 
@@ -72,10 +73,8 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
         stopPropagation,
       }
 
-      let isContinue = enter?.(ctx) ?? true
-
-      if (isContinue && graphChildren && DocGuards.isParent(graph)) {
-        traverse(graph, graphChildren ?? [], depth + 1, ctx, getChildIds)
+      if (enter?.(ctx) !== false && graphChildren && DocGuards.isParent(graph)) {
+        traverse(graph, graphChildren, depth + 1, visited, ctx, getChildIds)
       }
 
       leave?.(ctx)
@@ -88,6 +87,7 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
       : GraphIndex.fromGraphs(options.getDoc().graphs)
     const getChildIds =
       options.getChildIds ?? fallbackIndex!.childIds.bind(fallbackIndex)
-    traverse(undefined, ids, 0, undefined, getChildIds)
+
+    traverse(undefined, ids, 0, new Set(), undefined, getChildIds)
   }
 }

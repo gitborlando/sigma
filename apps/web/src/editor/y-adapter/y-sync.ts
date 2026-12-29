@@ -3,6 +3,7 @@ import { makeObservable, observable, runInAction } from 'mobx'
 import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
 import { AuthAPI, FileAPI, RealtimeAPI } from '@sigma/api'
+import { DocIntegrity } from 'src/editor/doc/integrity'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YRealtime } from 'src/editor/y-adapter/y-realtime'
 import { DOC_MAP_KEY, Y_CLOUD_ORIGIN, Y_REALTIME_ORIGIN } from 'src/shared/constant'
@@ -20,71 +21,88 @@ class FileSync {
   private requested = false
   private running?: Promise<void>
   private closed = false
-  private initializing = true
-  private ready!: Promise<void>
+  readonly ready: Promise<void>
   private readonly timer: ReturnType<typeof setInterval>
   private readonly unregister: () => void
-  private document: Y.Doc
+  private readonly document: Y.Doc
 
   constructor(
     private readonly fileAPI: FileAPI,
     private readonly fileId: string,
-    yDoc: YDoc,
+    private readonly yDoc: YDoc,
     private readonly setStatus: (status: SyncStatus) => void,
     private readonly onSaved: (fileId: string) => void,
   ) {
     this.document = yDoc.yDoc
+
     this.document.on('update', this.onUpdate)
     window.addEventListener('pagehide', this.onPageHide)
     this.unregister = yDoc.beforeDestroy$.hook(this.close)
-    this.timer = setInterval(this.requestSync, SAVE_INTERVAL)
-    this.ready = this.load()
-  }
+    this.timer = setInterval(() => {
+      if (!this.yDoc.saveBlocked) this.requestSync()
+    }, SAVE_INTERVAL)
 
-  async start() {
-    await this.ready
+    this.ready = this.load()
   }
 
   private onUpdate = (_update: Uint8Array, origin: unknown) => {
     if (origin === Y_CLOUD_ORIGIN || origin === Y_REALTIME_ORIGIN) return
+
     this.dirty = true
     this.generation++
-    this.setStatus('pending')
+    this.setStatus(this.yDoc.saveBlocked ? 'error' : 'pending')
   }
 
   private async load() {
     try {
       const { content, revision } = await this.fileAPI.getContent(this.fileId)
+      if (this.closed) return
+
       const remote = new Y.Doc()
       try {
         Y.applyUpdate(remote, content)
         Y.applyUpdate(this.document, content, Y_CLOUD_ORIGIN)
+
+        const report = this.yDoc.checkIntegrity()
+        if (report.status === 'corrupted') {
+          this.setStatus('error')
+          console.error('Corrupted cloud file', this.fileId, report.issues)
+          return
+        }
+
         this.dirty = !Y.equalSnapshots(Y.snapshot(this.document), Y.snapshot(remote))
       } finally {
         remote.destroy()
       }
+
       this.revision = revision
       this.setStatus(this.dirty ? 'pending' : 'synced')
     } catch (error) {
       console.error('Failed to load cloud file', error)
       this.dirty = this.document.getMap(DOC_MAP_KEY).size > 0
       this.setStatus('error')
-    } finally {
-      this.initializing = false
     }
   }
 
+  private canSave() {
+    const report = this.yDoc.saveBlocked
+      ? this.yDoc.integrityReport
+      : DocIntegrity.inspect(this.yDoc.doc)
+    if (report?.status !== 'corrupted') return true
+
+    this.yDoc.integrityReport = report
+    this.setStatus('error')
+    console.error('Blocked saving corrupted document', this.fileId, report.issues)
+    return false
+  }
+
   private onPageHide = () => {
-    if (
-      this.running ||
-      this.initializing ||
-      !this.dirty ||
-      this.revision === undefined
-    )
-      return
-    if (!this.document.getMap(DOC_MAP_KEY).size) return
+    if (this.running || !this.dirty || this.revision === undefined) return
+    if (!this.canSave()) return
+
     const snapshot = Y.encodeStateAsUpdate(this.document)
     const generation = this.generation
+
     this.running = this.fileAPI
       .saveContent(this.fileId, snapshot, this.revision, true)
       .then((saved) => {
@@ -98,12 +116,14 @@ class FileSync {
   }
 
   requestSync = () => {
+    if (this.closed) return
+
     this.requested = true
     if (this.running) return this.running
+
     return (this.running = this.run().finally(() => {
       this.running = undefined
-      if (this.closed) this.document.destroy()
-      else if (this.requested) this.requestSync()
+      if (this.requested) this.requestSync()
     }))
   }
 
@@ -116,10 +136,11 @@ class FileSync {
 
   private async run() {
     await this.ready
+
     try {
       do {
         this.requested = false
-        await this.sync()
+        if (!(await this.sync())) return
       } while (this.requested || this.dirty)
     } catch (error) {
       this.requested = false
@@ -129,26 +150,31 @@ class FileSync {
   }
 
   private async sync() {
+    if (this.closed) return false
+    if (this.yDoc.saveBlocked) return this.canSave()
+
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       const revision = await this.fileAPI.getRevision(this.fileId)
-      if (revision !== this.revision) {
+      if (this.closed) return false
+
+      const changed = revision !== this.revision
+      if (changed) {
         const remote = await this.fileAPI.getContent(this.fileId)
-        const check = new Y.Doc()
-        try {
-          Y.applyUpdate(check, remote.content)
-          Y.applyUpdate(this.document, remote.content, Y_CLOUD_ORIGIN)
-        } finally {
-          check.destroy()
-        }
+        if (this.closed) return false
+
+        Y.applyUpdate(this.document, remote.content, Y_CLOUD_ORIGIN)
         this.revision = remote.revision
       }
+
+      if ((changed || this.dirty) && !this.canSave()) return false
       if (!this.dirty) {
         this.setStatus('synced')
-        return
+        return true
       }
-      if (!this.document.getMap(DOC_MAP_KEY).size || this.revision === undefined)
-        throw new Error('File content is unavailable')
+
+      if (this.revision === undefined) throw new Error('File content is unavailable')
       this.setStatus('syncing')
+
       const generation = this.generation
       const saved = await this.fileAPI.saveContent(
         this.fileId,
@@ -156,24 +182,23 @@ class FileSync {
         this.revision,
       )
       if (!saved) continue
+
       this.finishSave(generation)
-      return
+      return true
     }
     throw new Error('File changed repeatedly while saving')
   }
 
   close = () => {
     if (this.closed) return
+
     this.closed = true
     clearInterval(this.timer)
     window.removeEventListener('pagehide', this.onPageHide)
     this.unregister()
     this.document.off('update', this.onUpdate)
-    if (!this.dirty && !this.running && !this.initializing) return
-    const snapshot = Y.encodeStateAsUpdate(this.document)
-    this.document = new Y.Doc()
-    Y.applyUpdate(this.document, snapshot)
-    this.requestSync()
+
+    this.onPageHide()
   }
 }
 
@@ -206,6 +231,7 @@ export class YSync extends Service {
   async setup(fileId: string) {
     if (this.disposed) return
     this.close()
+
     const sync = new FileSync(
       this.fileAPI,
       fileId,
@@ -215,8 +241,9 @@ export class YSync extends Service {
       },
       (savedFileId) => this.saved$.dispatch(savedFileId),
     )
+
     this.current = sync
-    await sync.start()
+    await sync.ready
     if (this.current === sync) void this.connectRealtime(fileId)
   }
 
@@ -239,6 +266,7 @@ export class YSync extends Service {
       realtime = new YRealtime(document, channel)
       this.realtime = realtime
       this.unregisterRealtime = this.yDoc.beforeDestroy$.hook(this.closeRealtime)
+
       await realtime.connect(async () => {
         const user = await this.authAPI.getUser().catch(() => null)
         return {

@@ -38,7 +38,7 @@ export class DocHelper extends Service {
     const node = this.finder.findGraph(id)
     return (
       DocGuards.isNode(node, 'frame') &&
-      !!node.belong.parentId &&
+      !!node.belong?.parentId &&
       this.isPageById(node.belong.parentId)
     )
   }
@@ -49,22 +49,45 @@ export class DocHelper extends Service {
 
   findAncestor(id: ID | S.Node, utilFunc?: (node: S.Node) => boolean) {
     let node = typeof id === 'string' ? this.finder.findNode(id) : id
-    utilFunc ||= (node: S.Node) => this.isPageById(node.belong.parentId)
-    while (node.belong.parentId) {
-      if (utilFunc(node)) return node
-      node = this.finder.findNode(node.belong.parentId)
+    const visited = new Set([node.id])
+
+    while (node.belong?.parentId) {
+      if (utilFunc?.(node)) return node
+
+      const parent = this.readParent(node, visited)
+      if (!parent || parent.type === 'page') break
+      node = parent
     }
+
     return node
   }
 
   getAncestorMatrix(node: S.Node) {
-    let found: S.Graph = node
+    const visited = new Set([node.id])
     const matrix = Matrix.identity()
-    while (found.type === 'node' && found.belong.parentId) {
-      found = this.finder.findParent(found.belong.parentId)
-      if (found.type === 'node') matrix.prepend(getNodeRenderMatrix(found))
+
+    while (node.belong?.parentId) {
+      const parent = this.readParent(node, visited)
+      if (!parent || parent.type === 'page') break
+
+      matrix.prepend(getNodeRenderMatrix(parent))
+      node = parent
     }
+
     return matrix
+  }
+
+  private readParent(node: S.Node, visited: Set<string>) {
+    const { parentId } = node.belong
+    if (visited.has(parentId)) return
+    visited.add(parentId)
+
+    try {
+      return this.finder.findParent(parentId)
+    } catch {
+      // DocFinder throws for missing and non-container parents.
+      return undefined
+    }
   }
 
   getRootMatrix(node: S.Node) {

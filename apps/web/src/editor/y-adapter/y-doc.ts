@@ -5,6 +5,7 @@ import type { YPlain, YPlainChange, YPlainPatch } from '@gitborlando/y-plain'
 import { createAtom, runInAction, type IAtom } from 'mobx'
 import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
 import { DocIndex } from 'src/editor/doc/doc-index'
+import { DocIntegrity, type DocIntegrityReport } from 'src/editor/doc/integrity'
 import { GRAPHS, Y_STATE_LOCAL_ORIGIN } from 'src/shared/constant'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import * as Y from 'yjs'
@@ -17,6 +18,7 @@ export class YDoc extends Service {
   yDoc!: Y.Doc
   plain!: YPlain<S.Doc>
   persistence?: IndexeddbPersistence
+  integrityReport?: DocIntegrityReport
 
   flushPatch$ = Signal.create<YDocPatch>()
   beforeDestroy$ = Signal.create()
@@ -95,6 +97,26 @@ export class YDoc extends Service {
     return this.plain.state
   }
 
+  get readOnly() {
+    return this.integrityReport?.status === 'corrupted'
+  }
+
+  get saveBlocked() {
+    return this.readOnly
+  }
+
+  checkIntegrity() {
+    let report = DocIntegrity.inspect(this.doc)
+    if (report.status === 'repairable') {
+      const { repairedPageIds } = report
+      this.transact(() => this.set(['meta', 'pageIds'], repairedPageIds))
+      report = DocIntegrity.inspect(this.doc)
+    }
+
+    this.integrityReport = report
+    return report
+  }
+
   get insert() {
     return this.plain.insert
   }
@@ -131,6 +153,7 @@ export class YDoc extends Service {
   }
 
   private bind(yDoc: Y.Doc, plain: YPlain<S.Doc>) {
+    this.integrityReport = undefined
     this.yDoc = yDoc
     this.plain = autoBind(plain)
     this.docIndex.rebuild(this.doc.graphs ?? {})

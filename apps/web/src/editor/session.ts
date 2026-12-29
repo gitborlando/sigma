@@ -6,6 +6,7 @@ import { DocExporter } from 'src/editor/action/exporter'
 import { ImageImport } from 'src/editor/action/image-import'
 import { Undo } from 'src/editor/action/undo'
 import { ViewportAction } from 'src/editor/action/viewport'
+import { DocGuards } from 'src/editor/doc/guards'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
 import { TopOverlay } from 'src/editor/render/top-overlay'
@@ -73,11 +74,15 @@ export class Session extends Service {
   }
 
   private finishOpen(id: string, localOnly: boolean) {
-    this.select.selectPage(this.yDoc.doc.meta.pageIds[0])
+    if (!this.yDoc.integrityReport) this.yDoc.checkIntegrity()
+
+    const pageId = this.firstPageId()
+    if (pageId) this.select.selectPage(pageId)
     this.undo.setup()
 
     this.sessionId = id
     this.localOnly = localOnly
+
     this.effect(
       this.yDoc.register(() => {
         this.coverDirty = true
@@ -93,8 +98,21 @@ export class Session extends Service {
     return this.yDoc.doc
   }
 
+  private firstPageId() {
+    const { meta, graphs } = this.yDoc.doc
+    if (!graphs || Array.isArray(graphs)) return
+
+    const isPage = (id: string) =>
+      !!id && graphs[id]?.id === id && DocGuards.isPage(graphs[id])
+    const listed = Array.isArray(meta?.pageIds)
+      ? meta.pageIds.find(isPage)
+      : undefined
+
+    return listed ?? Object.keys(graphs).find(isPage)
+  }
+
   async saveCurrentFile() {
-    if (!this.canvasReady) return
+    if (!this.canvasReady || this.yDoc.saveBlocked) return
 
     await Promise.all([
       this.localOnly ? undefined : this.ySync.saveNow(),
@@ -103,6 +121,8 @@ export class Session extends Service {
   }
 
   private saveCover() {
+    if (this.yDoc.saveBlocked) return
+
     this.coverDirty = false
     return this.docExporter.saveThumbnail(this.sessionId)
   }
@@ -118,15 +138,18 @@ export class Session extends Service {
 
   onCanvasInited() {
     this.imageImport.onCanvasInited(this.localOnly)
+
     this.renderSurface.onCanvasInited()
     this.renderPipeline.onCanvasInited()
     this.topOverlay.onCanvasInited()
+
     this.stageEvent.onCanvasInited()
     this.stageInteract.onInteract()
     this.renderTree.onPatchRender()
     this.stageCursor.setCursor('select')
     this.effect(autorun(this.renderPage))
     this.canvasReady = true
+
     if (this.sessionId.startsWith('template:')) this.viewportAction.zoomToFitAll()
     this.stageGuides.onCanvasInited(() => {
       const { isMoving, isResizing, isRotating } = this.stageTransformer
