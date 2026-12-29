@@ -14,25 +14,17 @@ import {
   DesignFieldHeaderComp,
 } from 'src/view/editor/design/share/field'
 import { useEditorServices } from 'src/view/hooks/use-services'
-import { GRAPHS } from 'src/shared/constant'
 
 const canvasColors = ['#F5F5F5', '#FFFFFF', '#F8F7F4', '#242424', '#121212']
 const isHex = (color: string) => /^#[\da-f]{6}$/i.test(color.trim())
 
 export const DesignCanvasPanelComp = observer(() => {
-  const { select, undo, yDoc } = useEditorServices()
+  const { select, pageAction, yDoc } = useEditorServices()
   const page = yDoc.observedGraph(select.selectPageId)
   if (page?.type !== 'page') return null
 
-  const changeBackground = (color: string) => {
-    const background = color.trim().toUpperCase()
-    if (background === page.background) return
-
-    yDoc.transact(() =>
-      yDoc.set<S.Page>([GRAPHS, page.id, 'background'], background),
-    )
-    undo.track('state', t('change canvas background'))
-  }
+  const changeBackground = (color: string) =>
+    pageAction.setPageBackground(page.id, color)
   const color = page.background ?? ''
   const defaultColor = Color(
     getComputedStyle(document.documentElement)

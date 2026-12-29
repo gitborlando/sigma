@@ -9,6 +9,8 @@ import { match } from '@gitborlando/utils'
 import { stopPropagation } from '@gitborlando/utils/browser'
 import { withSuspense } from '@gitborlando/utils/react'
 import Color from 'color'
+import type { PaintChannel } from 'src/editor/action/style'
+import { useDesignPicker } from 'src/view/editor/design/picker/state'
 import { Eye, EyeOff, Minus, Plus } from 'lucide-react'
 import { DEFAULT_FILL_IMAGE } from 'src/shared/assets'
 import { makeLinearGradientCss, rgbToRgba } from 'src/shared/color'
@@ -25,15 +27,19 @@ import {
 import { useEditorServices, useGlobalServices } from 'src/view/hooks/use-services'
 
 export const DesignFillComp: FC<{}> = observer(({}) => {
-  const { designFill } = useEditorServices()
-  const { fills, addFill, deleteFill } = designFill
+  const { selectionProjection, styleAction } = useEditorServices()
+  const { fills } = selectionProjection
 
   return (
     <DesignFieldComp>
       <DesignFieldHeaderComp
         title={t('fill')}
         headerSlot={
-          <Btn size='sm' icon={<Lucide icon={Plus} />} onClick={addFill} />
+          <Btn
+            size='sm'
+            icon={<Lucide icon={Plus} />}
+            onClick={() => styleAction.addFill()}
+          />
         }
       />
       {fills && fills.length > 0 && (
@@ -44,7 +50,7 @@ export const DesignFillComp: FC<{}> = observer(({}) => {
               <Btn
                 size='sm'
                 icon={<Lucide icon={Minus} />}
-                onClick={() => deleteFill(index)}
+                onClick={() => styleAction.deleteFill('fill', index)}
               />
             </G>
           ))}
@@ -59,14 +65,13 @@ export const DesignFillComp: FC<{}> = observer(({}) => {
   )
 })
 
-type DesignFillTarget = 'fill' | 'stroke'
-
 export const DesignFillItemComp: FC<{
   fill: S.Fill
   index: number
-  target?: DesignFillTarget
-}> = ({ fill, index, target = 'fill' }) => {
-  const { fillPicker } = useEditorServices()
+  channel?: PaintChannel
+}> = ({ fill, index, channel = 'fill' }) => {
+  const { selectionProjection } = useEditorServices()
+  const picker = useDesignPicker()
   const isColorType = fill.type === 'color'
   const isLinearType = fill.type === 'linear'
   const isImageType = fill.type === 'image'
@@ -75,10 +80,12 @@ export const DesignFillItemComp: FC<{
 
   const openPicker = () => {
     const outerRefBound = outerRef.current!.getBoundingClientRect()
-    fillPicker.showPicker(
+    picker.open(
+      channel,
       index,
       XY.of(outerRefBound).plus(XY.$(-240 - 24, 0)),
-      target,
+      selectionProjection.selectionKey,
+      selectionProjection.getFillCount(channel),
     )
   }
 
@@ -96,9 +103,9 @@ export const DesignFillItemComp: FC<{
         {isLinearType && <G style={{ background: makeLinearGradientCss(fill) }}></G>}
         {isImageType && <ImgComp id={fill.url} />}
       </G>
-      <HexInputComp fill={fill} index={index} target={target} />
-      <AlphaInputComp fill={fill} index={index} target={target} />
-      <VisibleComp fill={fill} index={index} target={target} />
+      <HexInputComp fill={fill} index={index} channel={channel} />
+      <AlphaInputComp fill={fill} index={index} channel={channel} />
+      <VisibleComp fill={fill} index={index} channel={channel} />
     </G>
   )
 }
@@ -111,9 +118,9 @@ const ImgComp = withSuspense<{ id: string }>(({ id }) => {
   )
 })
 
-const HexInputComp: FC<{ fill: S.Fill; index: number; target: DesignFillTarget }> =
-  observer(({ fill, index, target }) => {
-    const { designFill, designStroke } = useEditorServices()
+const HexInputComp: FC<{ fill: S.Fill; index: number; channel: PaintChannel }> =
+  observer(({ fill, index, channel }) => {
+    const { styleAction } = useEditorServices()
     const isSolidFill = fill.type === 'color'
 
     const validateColor = (value: string) => {
@@ -122,16 +129,6 @@ const HexInputComp: FC<{ fill: S.Fill; index: number; target: DesignFillTarget }
         return true
       } catch (error) {}
       return false
-    }
-
-    const setColor = (color: string | Nil) => {
-      if (!isSolidFill) return
-      const setter = (fill: S.Fill) => {
-        if (fill.type !== 'color') return
-        fill.color = Color(`#${color}`).toString()
-      }
-      if (target === 'fill') designFill.setFill(index, setter)
-      else designStroke.setFill(index, setter)
     }
 
     const value = match(fill.type, {
@@ -145,7 +142,7 @@ const HexInputComp: FC<{ fill: S.Fill; index: number; target: DesignFillTarget }
         className={cls('hex')}
         readOnly={!isSolidFill}
         value={value}
-        onCommit={(value) => setColor(value)}
+        onCommit={(hex) => styleAction.setFillHex(channel, index, hex)}
         onFocus={(e) => isSolidFill && e.target.select()}
         validate={validateColor}
         variant='plain'
@@ -154,20 +151,16 @@ const HexInputComp: FC<{ fill: S.Fill; index: number; target: DesignFillTarget }
     )
   })
 
-const AlphaInputComp: FC<{ fill: S.Fill; index: number; target: DesignFillTarget }> =
-  observer(({ fill, index, target }) => {
-    const { designFill, designStroke } = useEditorServices()
-    const setAlpha = (value: number) => {
-      const setter = (fill: S.Fill) => {
-        fill.alpha = value / 100
-      }
-      if (target === 'fill') designFill.setFill(index, setter)
-      else designStroke.setFill(index, setter)
-    }
+const AlphaInputComp: FC<{ fill: S.Fill; index: number; channel: PaintChannel }> =
+  observer(({ fill, index, channel }) => {
+    const { styleAction } = useEditorServices()
+
     return (
-      <InputNum
+      <InputNum<never>
         value={fill.alpha * 100}
-        onCommit={(value) => setAlpha(Number(value) ?? 0)}
+        onCommit={(value) =>
+          styleAction.setFillAlpha(channel, index, (value ?? 0) / 100)
+        }
         className={cls('alpha')}
         min={0}
         max={100}
@@ -179,21 +172,15 @@ const AlphaInputComp: FC<{ fill: S.Fill; index: number; target: DesignFillTarget
     )
   })
 
-const VisibleComp: FC<{ fill: S.Fill; index: number; target: DesignFillTarget }> =
-  observer(({ fill, index, target }) => {
-    const { designFill, designStroke } = useEditorServices()
-    const toggleVisible = () => {
-      const setter = (fill: S.Fill) => {
-        fill.visible = !fill.visible
-      }
-      if (target === 'fill') designFill.setFill(index, setter)
-      else designStroke.setFill(index, setter)
-    }
+const VisibleComp: FC<{ fill: S.Fill; index: number; channel: PaintChannel }> =
+  observer(({ fill, index, channel }) => {
+    const { styleAction } = useEditorServices()
+
     return (
       <Lucide
         icon={fill.visible ? Eye : EyeOff}
         size={14}
-        onClick={toggleVisible}
+        onClick={() => styleAction.toggleFillVisible(channel, index)}
         style={{ cursor: 'pointer' }}
       />
     )

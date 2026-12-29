@@ -1,70 +1,60 @@
 import { css } from '@emotion/css'
 import { observer } from 'mobx-react-lite'
-import { type FC, useEffect, useRef, useState } from 'react'
+import { type FC, useRef, useState } from 'react'
 import { t } from 'src/shared/i18n'
 import { G } from 'src/view/component/primitive/grid'
 import { classes } from 'src/view/styles/classes'
-import { Dragger } from '@gitborlando/toolkit/browser'
+import type { PaintChannel } from 'src/editor/action/style'
 import { max, min } from 'src/editor/geometry'
 import { makeLinearGradientCss, rgbaFromObject } from 'src/shared/color'
 import { ColorPicker } from 'src/view/editor/design/picker/color-picker'
-import { useEditorServices } from 'src/view/hooks/use-services'
+import { useFillEdit } from 'src/view/editor/design/picker/state'
 
-export const PickerLinearComp: FC<{ fill: S.FillLinear; index: number }> = observer(
-  ({ fill, index }) => {
-    const { fillPicker, undo } = useEditorServices()
-    const [stopIndex, setStopIndex] = useState(0)
-    useEffect(() => setStopIndex(0), [index])
+export const PickerLinearComp: FC<{
+  fill: S.FillLinear
+  index: number
+  channel: PaintChannel
+}> = observer(({ fill, index, channel }) => {
+  const { edit, commit } = useFillEdit(channel, index)
+  const [stopIndex, setStopIndex] = useState(0)
 
-    const setStopColor = (color: string) => {
-      fillPicker.setFill<S.FillLinear>((draft) => {
-        draft.stops[stopIndex].color = color
-      })
-    }
-
-    return (
-      <G vertical='auto 1fr' className={cls()}>
-        <StopsBar
-          fill={fill}
-          index={index}
-          stopIndex={stopIndex}
-          setStopIndex={setStopIndex}
-        />
-        <ColorPicker
-          color={fill.stops[stopIndex].color}
-          onChange={(color) => setStopColor(rgbaFromObject(color))}
-          onEnd={() => undo.track('state', t('adjust color'))}
-        />
-      </G>
-    )
-  },
-)
+  return (
+    <G vertical='auto 1fr' className={cls()}>
+      <StopsBar
+        fill={fill}
+        index={index}
+        channel={channel}
+        stopIndex={stopIndex}
+        setStopIndex={setStopIndex}
+      />
+      <ColorPicker
+        color={fill.stops[stopIndex].color}
+        onChange={(color) =>
+          edit().setGradientStopColor(stopIndex, rgbaFromObject(color))
+        }
+        onEnd={commit}
+      />
+    </G>
+  )
+})
 
 const StopsBar: FC<{
   fill: S.FillLinear
+  channel: PaintChannel
   index: number
   stopIndex: number
   setStopIndex: (index: number) => void
-}> = ({ fill, index, stopIndex, setStopIndex }) => {
-  const { fillPicker, undo } = useEditorServices()
+}> = ({ fill, channel, index, stopIndex, setStopIndex }) => {
+  const { edit, commit } = useFillEdit(channel, index, t('move gradient point'))
   const stopBarRef = useRef<HTMLDivElement>(null)
-  const [dragger] = useState(() => new Dragger())
+  const drag = useRef({ x: 0, offset: 0 })
 
-  const handleMove = (e: React.MouseEvent, stopIndex: number) => {
-    setStopIndex(stopIndex)
-    dragger
-      .onMove(({ delta }) => {
-        const deltaOffset = delta.x / stopBarRef.current!.clientWidth
-        fillPicker.setFill<S.FillLinear>((draft) => {
-          const oldOffset = draft.stops[stopIndex].offset
-          draft.stops[stopIndex].offset = min(max(oldOffset + deltaOffset, 0), 1)
-        })
-      })
-      .onDestroy(({ moved }) => {
-        if (!moved) return
-        undo.track('state', t('move gradient point'))
-      })
-      .start(e)
+  const handleMove = (e: React.PointerEvent, pointIndex: number) => {
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+
+    const delta = (e.clientX - drag.current.x) / stopBarRef.current!.clientWidth
+    const offset = min(max(drag.current.offset + delta, 0), 1)
+    edit().setGradientStopOffset(pointIndex, offset)
   }
 
   return (
@@ -82,7 +72,14 @@ const StopsBar: FC<{
                 left: `${stop.offset * 100}%`,
                 ...(stopIndex === index && { outline: '2px solid var(--color)' }),
               }}
-              onMouseDown={(e) => handleMove(e, index)}></G>
+              onPointerDown={(e) => {
+                setStopIndex(index)
+                drag.current = { x: e.clientX, offset: stop.offset }
+                e.currentTarget.setPointerCapture(e.pointerId)
+              }}
+              onPointerMove={(e) => handleMove(e, index)}
+              onLostPointerCapture={commit}
+            />
           ))}
         </G>
       </G>
@@ -107,6 +104,7 @@ const cls = classes(css`
         width: calc(100% - 14px);
       }
       &-stop {
+        touch-action: none;
         width: 14px;
         height: 14px;
         border-radius: 99px;

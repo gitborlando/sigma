@@ -1,6 +1,5 @@
 import autoBind from 'auto-bind'
-import { makeObservable, observable } from 'mobx'
-import { Service } from '@gitborlando/di-service'
+import { makeObservable, observable, runInAction } from 'mobx'
 import { AnyObject } from '@gitborlando/utils'
 import { listen } from '@gitborlando/utils/browser'
 import { type MouseEvent } from 'react'
@@ -14,11 +13,9 @@ export type ICommand = {
 
 export type MenuItem = ICommand & { children?: MenuItem[][] }
 
-export class ContextMenuState extends Service {
+export class ContextMenuState {
   constructor() {
-    super()
     autoBind(makeObservable(this))
-    this.effect(this.hideMenuWhenRouterChange())
   }
 
   @observable.ref menus: MenuItem[][] = []
@@ -41,7 +38,11 @@ export class ContextMenuState extends Service {
     )
   }
 
-  private hideMenuWhenRouterChange() {
-    return listen('popstate', () => (this.menus = []))
+  mount() {
+    return listen('popstate', () => {
+      runInAction(() => {
+        this.menus = []
+      })
+    })
   }
 }

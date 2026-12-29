@@ -11,7 +11,8 @@ import { DocFinder } from 'src/editor/doc/finder'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { Matrix } from 'src/editor/geometry'
-import { EditorProjection } from 'src/editor/projection'
+import { EditorProjection } from 'src/editor/projection/sync'
+import { LayerNodeTree } from 'src/editor/projection/layer-tree'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
@@ -23,8 +24,6 @@ import { StageGuides } from 'src/editor/stage/guide-state'
 import { StagePen } from 'src/editor/stage/interact/pen'
 import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageViewport } from 'src/editor/stage/viewport'
-import { LayerNodeTree } from 'src/editor/workbench/layer/node-tree'
-import { LayerPageList } from 'src/editor/workbench/layer/page-list'
 import { YAware } from 'src/editor/y-adapter/y-aware'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -338,15 +337,4 @@ describe('collaboration', () => {
     expect(aware.observingClientId).toBeUndefined()
     expect(cancel).toHaveBeenCalledOnce()
   })
-})
-
-it('preserves the resized page list height across collapse and expansion', () => {
-  const list = new LayerPageList()
-  onTestFinished(() => list.dispose())
-  expect(list.panelHeight).toBe(200)
-  list.panelHeight = 310
-  list.isCollapsed = true
-  expect(list.panelHeight).toBe(32)
-  list.isCollapsed = false
-  expect(list.panelHeight).toBe(310)
 })

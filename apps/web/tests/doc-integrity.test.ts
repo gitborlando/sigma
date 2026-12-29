@@ -8,7 +8,7 @@ import { DocHelper } from 'src/editor/doc/helper'
 import { DocIntegrity } from 'src/editor/doc/integrity'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
-import { EditorProjection } from 'src/editor/projection'
+import { EditorProjection } from 'src/editor/projection/sync'
 import { Select } from 'src/editor/select'
 import { Session } from 'src/editor/session'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
@@ -37,9 +37,7 @@ vi.mock('src/editor/stage/cursor', () => ({ StageCursor: CanvasStub }))
 vi.mock('src/editor/stage/event', () => ({ StageEvent: CanvasStub }))
 vi.mock('src/editor/stage/guide-state', () => ({ StageGuides: CanvasStub }))
 vi.mock('src/editor/stage/transformer', () => ({ StageTransformer: CanvasStub }))
-vi.mock('src/editor/workbench/layer/node-tree', () => ({
-  LayerNodeTree: CanvasStub,
-}))
+vi.mock('src/editor/projection/layer-tree', () => ({ LayerNodeTree: CanvasStub }))
 vi.mock('src/editor/y-adapter/y-aware', () => ({ YAware: CanvasStub }))
 
 const cleanup: (() => void)[] = []

@@ -1,5 +1,6 @@
 import { Service, inject } from '@gitborlando/di-service'
 import { DocIndex } from 'src/editor/doc/doc-index'
+import { LayerNodeTree } from 'src/editor/projection/layer-tree'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
 import { RenderTree } from 'src/editor/render/tree'
@@ -9,7 +10,6 @@ import { StageGuides } from 'src/editor/stage/guide-state'
 import { StagePen } from 'src/editor/stage/interact/pen'
 import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageViewport } from 'src/editor/stage/viewport'
-import { LayerNodeTree } from 'src/editor/workbench/layer/node-tree'
 import { YDoc, type DocumentChange } from 'src/editor/y-adapter/y-doc'
 
 export class EditorProjection extends Service {

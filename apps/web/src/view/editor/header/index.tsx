@@ -107,11 +107,11 @@ const SyncStatusComp: FC<{}> = observer(() => {
 
 const DocNameComp: FC<{}> = observer(({}) => {
   const [canEdit, setCanEdit] = useState(false)
-  const { yDoc, undo } = useEditorServices()
+  const { yDoc, pageAction } = useEditorServices()
   const docName = yDoc.observedMeta('name')
 
   const handleRename = (name: string) => {
-    undo.untrack(() => yDoc.set<S.Meta>(['meta', 'name'], name))
+    pageAction.renameDoc(name)
     setCanEdit(false)
   }
 

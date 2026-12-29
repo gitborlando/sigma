@@ -3,11 +3,11 @@ import { Service, inject } from '@gitborlando/di-service'
 import { getSet } from '@gitborlando/utils'
 import { exportSvg } from 'src/editor/action/export-svg'
 import { DocCreator } from 'src/editor/doc/creator'
+import { GraphIndex } from 'src/editor/doc/graph-index'
+import { DocGuards } from 'src/editor/doc/guards'
 import type { designTemplates } from 'src/editor/doc/templates'
 import { Elem } from 'src/editor/render/elem/elem'
 import { TextBreaker } from 'src/editor/render/text-break/text-breaker'
-import { GraphIndex } from 'src/editor/doc/graph-index'
-import { DocGuards } from 'src/editor/doc/guards'
 
 function previewBranch(
   doc: S.Doc,

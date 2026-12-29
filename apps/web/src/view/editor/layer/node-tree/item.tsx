@@ -7,7 +7,7 @@ import { classes } from 'src/view/styles/classes'
 import { stopPropagation } from '@gitborlando/utils/browser'
 import { ChevronRight } from 'lucide-react'
 import { DocGuards } from 'src/editor/doc/guards'
-import { LayerNodeTreeInfo } from 'src/editor/workbench/layer/node-tree'
+import type { LayerNodeTreeInfo } from 'src/editor/projection/layer-tree'
 import { EditableText } from 'src/view/component/control/editable-text'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { Icon } from 'src/view/component/primitive/svg-icon'
@@ -45,10 +45,6 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
     const handleToggleExpand = stopPropagation(() => {
       toggleNodeExpanded(id, !expanded)
     })
-    const focusNode = () => {
-      selectAction.onPanelSelect(id)
-      viewportAction.zoomToNode(id)
-    }
     const handleOpenMenu = (e: React.MouseEvent) => {
       contextMenu.context = { id }
       contextMenu.menus = [command.nodeGroup, command.copyPasteGroup]
@@ -66,7 +62,7 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
         data-sub-selected={subSelected}
         className={cls()}
         onMouseDown={() => selectAction.onPanelSelect(id)}
-        onDoubleClick={focusNode}
+        onDoubleClick={() => viewportAction.focusNode(id)}
         onContextMenu={handleOpenMenu}
         onMouseEnter={() => (stageEvent.hoverId = id)}
         onMouseLeave={() => (stageEvent.hoverId = undefined)}>

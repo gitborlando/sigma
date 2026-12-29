@@ -1,9 +1,8 @@
-import { AABB, type IXY, XY } from '@gitborlando/geo'
+import { AABB, type IXY } from '@gitborlando/geo'
 import autoBind from 'auto-bind'
-import { computed, makeObservable, observable } from 'mobx'
+import { makeObservable, observable } from 'mobx'
 import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
-import { firstOne, objKeys } from '@gitborlando/utils'
 import { Undo } from 'src/editor/action/undo'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocFinder } from 'src/editor/doc/finder'
@@ -15,10 +14,9 @@ import { Matrix, MRect } from 'src/editor/geometry'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import type { Elem } from 'src/editor/render/elem/elem'
 import { RenderTree } from 'src/editor/render/tree'
-import { Select, type Selection } from 'src/editor/select'
+import { Select } from 'src/editor/select'
 import { StageEvent } from 'src/editor/stage/event'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
-import { GRAPHS } from 'src/shared/constant'
 import { DocIndex } from 'src/editor/doc/doc-index'
 
 type SelectedBranch = { node: S.Node; ancestors: S.Parent[]; paintOrder: number[] }
@@ -43,17 +41,13 @@ export class NodeAction extends Service {
     autoBind(makeObservable(this))
   }
 
-  @computed get datumXY() {
-    return this.getDatumXY()
-  }
-
   renameNode(id: string, name: string) {
-    this.yDoc.transact(() => {
-      this.yDoc.set<S.Node>([GRAPHS, id, 'name'], name)
-    })
+    this.undo.runStep(
+      t('rename node'),
+      () => this.docMutator.setNodeFields(id, { name }),
+      { type: 'state' },
+    )
     this.renamingNodeId = ''
-
-    this.undo.track('state', t('rename node'))
   }
 
   selectAllNodes() {
@@ -95,14 +89,12 @@ export class NodeAction extends Service {
     const ids = this.copiedIds.filter((id) => Object.hasOwn(graphs, id))
     if (!ids.length) return
 
-    let newSelection = <Selection>{}
+    const clonedIds = this.docMutator.cloneNodes(ids)
+    this.select.replaceSelection(
+      Object.fromEntries(clonedIds.map((id) => [id, true])),
+    )
 
-    this.yDoc.transact(() => {
-      newSelection = this.docMutator.cloneNodes(ids)
-    })
-    this.select.replaceSelection(newSelection)
-
-    this.undo.track('all', `${t('paste nodes')}: ${objKeys(newSelection).length}`)
+    this.undo.track('all', `${t('paste nodes')}: ${clonedIds.length}`)
   }
 
   reHierarchySelectedNode(type: 'up' | 'down' | 'top' | 'bottom') {
@@ -242,14 +234,12 @@ export class NodeAction extends Service {
     if (!nodes.length) return false
 
     const parentWorldMatrix = this.getParentWorldMatrix(parent)
-    this.yDoc.transact(() => {
-      this.reparentNodes(
-        nodes,
-        parent,
-        parentWorldMatrix,
-        this.docIndex.childCount(parent.id),
-      )
-    })
+    this.reparentNodes(
+      nodes,
+      parent,
+      parentWorldMatrix,
+      this.docIndex.childCount(parent.id),
+    )
     return true
   }
 
@@ -259,13 +249,13 @@ export class NodeAction extends Service {
     parentWorldMatrix: S.Node['matrix'],
     index: number,
   ) {
-    nodes.forEach((node) => {
+    const matrices = new Map<ID, S.Node['matrix']>()
+    for (const node of nodes) {
       const nodeWorldMatrix = this.docHelper.getRootMatrix(node)
       const localMatrix = Matrix.getLocal(nodeWorldMatrix, parentWorldMatrix)
-
-      this.docMutator.setMatrix(node, localMatrix.plain())
-    })
-    this.docMutator.reparentNodes(parent.id, nodes, index)
+      matrices.set(node.id, localMatrix.plain())
+    }
+    this.docMutator.reparentNodes(parent.id, nodes, index, matrices)
   }
 
   private findDropFrame(elem: Elem, sceneXY: IXY): S.Frame | undefined {
@@ -285,37 +275,9 @@ export class NodeAction extends Service {
   }
 
   altCopy() {
-    let newSelection = <Selection>{}
-    this.yDoc.transact(() => {
-      newSelection = this.docMutator.cloneNodes(this.select.selectIds)
-    })
-    this.select.replaceSelection(newSelection)
-  }
-
-  private getDatumXY() {
-    const selectIds = this.select.selectIds
-    let datumId = ''
-
-    if (selectIds.length === 1) {
-      datumId = this.docFinder.findNode(firstOne(selectIds)!).belong.parentId
-    }
-    if (selectIds.length > 1) {
-      const parentIds = new Set<string>()
-      selectIds.forEach((id) =>
-        parentIds.add(this.docFinder.findNode(id).belong.parentId),
-      )
-      if (parentIds.size === 1) datumId = firstOne(parentIds)!
-      if (parentIds.size > 1) datumId = ''
-    }
-
-    if (!datumId) return XY.$(0, 0)
-
-    const graph = this.docFinder.findGraph(datumId)
-    if (!DocGuards.isPage(graph)) {
-      const aabb = this.renderTree.findElem(graph.id).aabb
-      return XY.$(aabb.minX, aabb.minY)
-    } else {
-      return XY.$(0, 0)
-    }
+    const clonedIds = this.docMutator.cloneNodes(this.select.selectIds)
+    this.select.replaceSelection(
+      Object.fromEntries(clonedIds.map((id) => [id, true])),
+    )
   }
 }

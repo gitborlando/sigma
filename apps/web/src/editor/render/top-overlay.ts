@@ -1,6 +1,6 @@
 import { Service, inject } from '@gitborlando/di-service'
+import { XY } from '@gitborlando/geo'
 import { comparer, reaction, toJS } from 'mobx'
-import { NodeAction } from 'src/editor/action/node'
 import { drawGuides } from 'src/editor/render/draw-guides'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderPipeline } from 'src/editor/render/pipeline'
@@ -42,7 +42,6 @@ export class TopOverlay extends Service {
     private readonly stageTransformer = inject(StageTransformer),
     private readonly stageGuides = inject(StageGuides),
     private readonly select = inject(Select),
-    private readonly nodeAction = inject(NodeAction),
     private readonly yAware = inject(YAware),
     private readonly stageTextEditor = inject(StageTextEditor),
     private readonly stagePen = inject(StagePen),
@@ -177,10 +176,24 @@ export class TopOverlay extends Service {
     ctx.strokeRect(x, y, width, height)
   }
 
+  private getDatumXY() {
+    const { selectIds } = this.select
+    if (!selectIds.length) return XY.$(0, 0)
+
+    const { elements, sceneRoot } = this.renderTree
+    const parent = elements.get(selectIds[0])?.parent
+    if (!parent || parent === sceneRoot) return XY.$(0, 0)
+
+    for (let i = 1; i < selectIds.length; i++) {
+      if (elements.get(selectIds[i])?.parent !== parent) return XY.$(0, 0)
+    }
+    return XY.$(parent.aabb.minX, parent.aabb.minY)
+  }
+
   private drawRuler(ctx: CanvasRenderingContext2D, axis: 'x' | 'y') {
     const { zoom, offset, bound } = this.stageViewport
     const length = axis === 'x' ? bound.width : bound.height
-    const origin = offset[axis] + this.nodeAction.datumXY[axis]
+    const origin = offset[axis] + this.getDatumXY()[axis]
     const step = this.stageViewport.getStepByZoom(zoom)
     const start = Math.round(-origin / zoom / step) * step
     const end = Math.round((length - origin) / zoom / step) * step

@@ -1,88 +1,75 @@
 import { css } from '@emotion/css'
 import { observer } from 'mobx-react-lite'
-import { type FC, type ReactNode, useLayoutEffect, useRef } from 'react'
+import { type FC, type ReactNode, useRef } from 'react'
 import { t } from 'src/shared/i18n'
 import { Assets } from 'src/view/assets/assets'
 import { G } from 'src/view/component/primitive/grid'
 import { classes } from 'src/view/styles/classes'
 import { twoDecimal } from '@gitborlando/geo'
 import { isNil } from 'es-toolkit'
-import {
-  type DesignGeomFieldValue,
-  type DesignGeomKey,
-} from 'src/editor/workbench/design/geom/field-definitions'
+import type { GeometryKey } from 'src/editor/doc/geometry-fields'
 import { MIXED_VALUE } from 'src/shared/constant'
 import { Btn } from 'src/view/component/primitive/btn'
 import { InputNum, type InputNumProps } from 'src/view/component/control/input-num'
 import { Icon } from 'src/view/component/primitive/svg-icon'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
-const useSetGeomValue = () => {
-  const { designGeom, select, undo } = useEditorServices()
-
-  return (geomKey: DesignGeomKey, value: DesignGeomFieldValue) => {
-    designGeom.setGeom(select.getSelectedNodes(), { [geomKey]: value })
-    undo.track('state', `${t('modify geometry property')}: ${geomKey}`)
-  }
-}
-
 export const DesignGeomComp: FC<{}> = observer(({}) => {
-  const { designGeom, select, stageViewport } = useEditorServices()
-  const { currentFields, currentGeom, setupGeom } = designGeom
+  const { selectionProjection, geometryAction, stageViewport } = useEditorServices()
+  const { currentFields, currentGeometry } = selectionProjection
   const currentKeys = new Set(currentFields.map(({ key }) => key))
   const { zoom } = stageViewport
-  const nodes = select.observedSelectedNodes
-  const setGeomValue = useSetGeomValue()
 
-  useLayoutEffect(() => setupGeom(nodes), [nodes, setupGeom])
-
-  if (!nodes.length) return null
+  if (!currentFields.length) return null
 
   return (
-    <G className={designGeomCls()} horizontal='auto auto' gap={8}>
+    <G className={geomCls()} horizontal='auto auto' gap={8}>
       <GeomItem
         label={<Icon src={Assets.editor.design.geom.x} />}
         geomKey='x'
-        value={currentGeom.x as number | typeof MIXED_VALUE}
+        value={currentGeometry.x as number | typeof MIXED_VALUE}
         slideRate={1 / zoom}
       />
       <GeomItem
         label={<Icon src={Assets.editor.design.geom.y} />}
         geomKey='y'
-        value={currentGeom.y as number | typeof MIXED_VALUE}
+        value={currentGeometry.y as number | typeof MIXED_VALUE}
         slideRate={1 / zoom}
       />
       <G
-        className={designGeomCls('size')}
+        className={geomCls('size')}
         horizontal='minmax(0, 1fr) minmax(0, 1fr)'
         gap={8}>
         <GeomItem
           label={<Icon src={Assets.editor.design.geom.width} />}
           geomKey='width'
-          value={currentGeom.width as number | typeof MIXED_VALUE}
+          value={currentGeometry.width as number | typeof MIXED_VALUE}
           slideRate={1 / zoom}
         />
         <Btn
           type='button'
-          className={designGeomCls('lock-aspect-ratio')}
+          className={geomCls('lock-aspect-ratio')}
           title={t('lock aspect ratio')}
-          active={currentGeom.aspectRatio === true}
+          active={currentGeometry.aspectRatio === true}
           onClick={() => {
-            setGeomValue('aspectRatio', currentGeom.aspectRatio !== true)
+            geometryAction.setGeometry(
+              'aspectRatio',
+              currentGeometry.aspectRatio !== true,
+            )
           }}
           icon={<Icon src={Assets.editor.design.geom.lockAspectRatio} />}
         />
         <GeomItem
           label={<Icon src={Assets.editor.design.geom.height} />}
           geomKey='height'
-          value={currentGeom.height as number | typeof MIXED_VALUE}
+          value={currentGeometry.height as number | typeof MIXED_VALUE}
           slideRate={1 / zoom}
         />
       </G>
       <GeomItem
         label={<Icon src={Assets.editor.design.geom.rotate} />}
         geomKey='rotation'
-        value={currentGeom.rotation as number | typeof MIXED_VALUE}
+        value={currentGeometry.rotation as number | typeof MIXED_VALUE}
         formatter={angleFormatter}
         parser={angleParser}
       />
@@ -91,7 +78,7 @@ export const DesignGeomComp: FC<{}> = observer(({}) => {
         <GeomItem
           label={<Icon src={Assets.editor.design.geom.cornerRadius} />}
           geomKey='radius'
-          value={currentGeom.radius as number | typeof MIXED_VALUE}
+          value={currentGeometry.radius as number | typeof MIXED_VALUE}
           slideRate={1 / zoom}
         />
       )}
@@ -101,26 +88,7 @@ export const DesignGeomComp: FC<{}> = observer(({}) => {
 })
 
 const FlipComp: FC<{}> = observer(({}) => {
-  const { designGeom, select, stageTransformer, undo } = useEditorServices()
-  const { currentGeom, setupSlideGeom } = designGeom
-  const setGeomValue = useSetGeomValue()
-
-  const handleFlip = (mask: 1 | 2) => {
-    if (select.getSelectedNodes().length > 1) {
-      stageTransformer.flip(mask === 1 ? 'x' : 'y')
-      undo.track('state', `${t('modify geometry property')}: flip`)
-      return
-    }
-
-    const flip =
-      currentGeom.flip === MIXED_VALUE ? mask : (currentGeom.flip as number) ^ mask
-    setGeomValue('flip', flip)
-  }
-
-  const handleRotate90 = () => {
-    setupSlideGeom(select.getSelectedNodes(), 'rotation')?.(90)
-    undo.track('state', `${t('modify geometry property')}: rotation`)
-  }
+  const { geometryAction } = useEditorServices()
 
   return (
     <G className={flipCls()} horizontal='repeat(3, minmax(0, 1fr))'>
@@ -129,7 +97,7 @@ const FlipComp: FC<{}> = observer(({}) => {
         size='sm'
         className={flipCls('button')}
         title='flipX'
-        onClick={() => handleFlip(1)}
+        onClick={() => geometryAction.flipSelected('x')}
         icon={<Icon src={Assets.editor.design.geom.flipHorizontal} />}
       />
       <Btn
@@ -137,7 +105,7 @@ const FlipComp: FC<{}> = observer(({}) => {
         size='sm'
         className={flipCls('button')}
         title='flipY'
-        onClick={() => handleFlip(2)}
+        onClick={() => geometryAction.flipSelected('y')}
         icon={<Icon src={Assets.editor.design.geom.flipVertical} />}
       />
       <Btn
@@ -145,7 +113,7 @@ const FlipComp: FC<{}> = observer(({}) => {
         size='sm'
         className={flipCls('button')}
         title='rotate90'
-        onClick={handleRotate90}
+        onClick={() => geometryAction.rotateSelected90()}
         icon={<Icon src={Assets.editor.design.geom.rotate90} />}
       />
     </G>
@@ -160,11 +128,11 @@ const angleParser: InputNumProps['parser'] = (value) =>
   Number(value?.replace('°', ''))
 
 const ArcGeomComp: FC<{}> = observer(({}) => {
-  const { designGeom } = useEditorServices()
-  const { currentGeom } = designGeom
-  const startAngle = currentGeom.startAngle as ArcGeomValue
-  const sweepAngle = currentGeom.sweepAngle as ArcGeomValue
-  const innerRate = currentGeom.innerRate as ArcGeomValue
+  const { selectionProjection } = useEditorServices()
+  const { currentGeometry } = selectionProjection
+  const startAngle = currentGeometry.startAngle as ArcGeomValue
+  const sweepAngle = currentGeometry.sweepAngle as ArcGeomValue
+  const innerRate = currentGeometry.innerRate as ArcGeomValue
 
   return (
     <G className={arcGeomCls()} horizontal='1.2fr 1fr 1fr'>
@@ -202,7 +170,7 @@ const ArcGeomComp: FC<{}> = observer(({}) => {
 const GeomItem: FC<{
   className?: string
   label: ReactNode
-  geomKey: DesignGeomKey
+  geomKey: GeometryKey
   value: number | typeof MIXED_VALUE
   slideRate?: number
   formatter?: InputNumProps['formatter']
@@ -220,13 +188,13 @@ const GeomItem: FC<{
         ? input
         : `${twoDecimal(Number(value))}`) as InputNumProps['formatter'],
   }) => {
-    const { designGeom, select } = useEditorServices()
-    const { setupSlideGeom } = designGeom
-    const setGeomValue = useSetGeomValue()
-    const slideSessionRef = useRef<ReturnType<typeof setupSlideGeom>>()
+    const { geometryAction } = useEditorServices()
+    const slideSessionRef =
+      useRef<ReturnType<typeof geometryAction.startSlideGeometry>>()
 
     const handleEnd = (value: number | typeof MIXED_VALUE | Nil) => {
-      if (!isNil(value) && value !== MIXED_VALUE) setGeomValue(geomKey, value)
+      if (!isNil(value) && value !== MIXED_VALUE)
+        geometryAction.setGeometry(geomKey, value)
     }
 
     return (
@@ -239,19 +207,20 @@ const GeomItem: FC<{
         specialValue={{ value: MIXED_VALUE, label: t('mixed') }}
         slideRate={slideRate}
         beforeSlide={() => {
-          slideSessionRef.current = setupSlideGeom(
-            select.getSelectedNodes(),
-            geomKey,
-          )
+          slideSessionRef.current = geometryAction.startSlideGeometry(geomKey)
         }}
-        onSlide={(delta) => slideSessionRef.current?.(delta)}
+        onSlide={(delta) => slideSessionRef.current?.update(delta)}
+        afterSlide={() => {
+          slideSessionRef.current?.commit()
+          slideSessionRef.current = undefined
+        }}
         onCommit={handleEnd}
       />
     )
   },
 )
 
-const designGeomCls = classes(css`
+const geomCls = classes(css`
   @layer local-components {
     padding: 12px;
     height: fit-content;

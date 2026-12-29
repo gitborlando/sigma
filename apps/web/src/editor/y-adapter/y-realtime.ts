@@ -34,6 +34,7 @@ export class YRealtime {
   constructor(
     private readonly document: Y.Doc,
     private readonly channel: RealtimeChannel,
+    private readonly canBroadcast: () => boolean = () => true,
   ) {
     this.clientId = document.clientID
     this.awareness = new Awareness(document)
@@ -102,8 +103,10 @@ export class YRealtime {
   }
 
   private replyWithDiff = (remoteVector: Uint8Array, from: number, to?: number) => {
-    const diff = Y.encodeStateAsUpdate(this.document, remoteVector)
-    if (diff.byteLength > 2) this.sendBinary('y-sync-step-2', diff, from)
+    if (this.canBroadcast()) {
+      const diff = Y.encodeStateAsUpdate(this.document, remoteVector)
+      if (diff.byteLength > 2) this.sendBinary('y-sync-step-2', diff, from)
+    }
     this.sendAwareness([this.clientId])
 
     // A joining peer can also have local edits that the room has not seen yet.
@@ -113,6 +116,7 @@ export class YRealtime {
   private onUpdate = (update: Uint8Array, origin: unknown) => {
     if (
       !this.subscribed ||
+      !this.canBroadcast() ||
       origin === Y_CLOUD_ORIGIN ||
       origin === Y_REALTIME_ORIGIN
     )
@@ -125,8 +129,9 @@ export class YRealtime {
   private flushUpdates = () => {
     clearTimeout(this.updateTimer)
     this.updateTimer = undefined
-    if (this.updates.length)
-      this.sendBinary('y-update', Y.mergeUpdates(this.updates.splice(0)))
+    if (!this.updates.length) return
+    const updates = this.updates.splice(0)
+    if (this.canBroadcast()) this.sendBinary('y-update', Y.mergeUpdates(updates))
   }
 
   private onAwarenessUpdate = (changes: AwarenessChanges, origin: unknown) => {

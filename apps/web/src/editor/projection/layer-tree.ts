@@ -2,7 +2,7 @@ import autoBind from 'auto-bind'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import type { StructureChange } from 'src/editor/doc/graph-index'
-import { computed, makeObservable, observable } from 'mobx'
+import { computed, makeObservable, observable, runInAction } from 'mobx'
 import { DocGuards } from 'src/editor/doc/guards'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
 import { Select } from 'src/editor/select'
@@ -18,10 +18,7 @@ export class LayerNodeTree extends Service {
   }
 
   @computed get hasNodeExpanded() {
-    for (const expanded of this.expandedNodeMap.values()) {
-      if (expanded) return true
-    }
-    return false
+    return this.nodeInfoList.some(({ id }) => this.expandedNodeMap.get(id) === true)
   }
 
   constructor(
@@ -66,7 +63,7 @@ export class LayerNodeTree extends Service {
         this.expandedNodeMap.set(graph.id, expanded)
       },
     })
-    traverse(this.docIndex.childIds(this.select.selectPageId))
+    runInAction(() => traverse(this.docIndex.childIds(this.select.selectPageId)))
   }
 
   private getNodeInfoList() {

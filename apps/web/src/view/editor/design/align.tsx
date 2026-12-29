@@ -9,8 +9,8 @@ import { Icon } from 'src/view/component/primitive/svg-icon'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const DesignAlignComp: FC<{}> = observer(({}) => {
-  const { designAlign } = useEditorServices()
-  const { alignTypes, canAlign, setAlign } = designAlign
+  const { selectionProjection, geometryAction } = useEditorServices()
+  const { alignTypes, canAlign } = selectionProjection
 
   return (
     <G center horizontal className={cls()}>
@@ -19,7 +19,7 @@ export const DesignAlignComp: FC<{}> = observer(({}) => {
           key={type}
           size='sm'
           disabled={!canAlign}
-          onClick={() => setAlign(type)}
+          onClick={() => geometryAction.alignSelected(type)}
           icon={<Icon src={Assets.editor.design.align[type]} />}
         />
       ))}

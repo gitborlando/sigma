@@ -2,6 +2,7 @@ import autoBind from 'auto-bind'
 import { runInAction } from 'mobx'
 import { AABB, XY } from '@gitborlando/geo'
 import { PageAction } from 'src/editor/action/page'
+import { SelectAction } from 'src/editor/action/select'
 import { DocGuards } from 'src/editor/doc/guards'
 import { Matrix } from 'src/editor/geometry'
 import { RenderTree } from 'src/editor/render/tree'
@@ -18,6 +19,7 @@ export class ViewportAction extends Service {
     private readonly renderTree = inject(RenderTree),
     private readonly yAware = inject(YAware),
     private readonly pageAction = inject(PageAction),
+    private readonly selectAction = inject(SelectAction),
     private readonly yDoc = inject(YDoc),
   ) {
     super()
@@ -60,6 +62,11 @@ export class ViewportAction extends Service {
     this.zoomToFit(
       this.select.selectIds.map((id) => this.renderTree.findElem(id).aabb),
     )
+  }
+
+  focusNode(nodeId: ID) {
+    this.selectAction.onPanelSelect(nodeId)
+    this.zoomToNode(nodeId)
   }
 
   zoomToNode(nodeId: ID) {

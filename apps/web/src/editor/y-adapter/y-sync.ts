@@ -263,7 +263,7 @@ export class YSync extends Service {
       const document = this.yDoc.yDoc
       const clientId = document.clientID
       const channel = this.realtimeAPI.joinFileRoom(fileId, String(clientId))
-      realtime = new YRealtime(document, channel)
+      realtime = new YRealtime(document, channel, () => !this.yDoc.saveBlocked)
       this.realtime = realtime
       this.unregisterRealtime = this.yDoc.beforeDestroy$.hook(this.closeRealtime)
 

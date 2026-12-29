@@ -59,7 +59,7 @@ export const EditorComp: FC<{ demo?: EditorDemo }> = ({ demo }) => {
     <EditorContext.Provider value={editor}>
       <G vertical='auto 1fr'>
         <EditorHeaderComp />
-        <G horizontal='auto 1fr auto'>
+        <G horizontal='auto 1fr auto' style={{ minHeight: 0 }}>
           <LeftPanelComp />
           <StageComp />
           <RightPanelComp />

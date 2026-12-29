@@ -137,8 +137,10 @@ export const InputNum = forwardRef<
                 onSlide={onSlide}
                 afterSlide={(changed) => {
                   state.isSliding = false
-                  afterSlide?.(changed)
-                  handleEnd(changed)
+                  if (!afterSlide) return handleEnd(changed)
+
+                  state.lastValue = state.curValue
+                  afterSlide(changed)
                 }}>
                 {prefix}
               </SliderWrapperComp>

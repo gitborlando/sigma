@@ -1,11 +1,13 @@
 import { ServiceContainer, ServiceInstances } from '@gitborlando/di-service'
 import { Command } from 'src/editor/action/command'
 import { DocExporter } from 'src/editor/action/exporter'
+import { GeometryAction } from 'src/editor/action/geometry'
 import { HistoryAction } from 'src/editor/action/history'
 import { ImageImport } from 'src/editor/action/image-import'
 import { NodeAction } from 'src/editor/action/node'
 import { PageAction } from 'src/editor/action/page'
 import { SelectAction } from 'src/editor/action/select'
+import { StyleAction } from 'src/editor/action/style'
 import { SvgImport } from 'src/editor/action/svg-import'
 import { Undo } from 'src/editor/action/undo'
 import { ViewportAction } from 'src/editor/action/viewport'
@@ -14,7 +16,9 @@ import { DocHelper } from 'src/editor/doc/helper'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { DocIndex } from 'src/editor/doc/doc-index'
-import { EditorProjection } from 'src/editor/projection'
+import { EditorProjection } from 'src/editor/projection/sync'
+import { LayerNodeTree } from 'src/editor/projection/layer-tree'
+import { SelectionProjection } from 'src/editor/projection/selection'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
@@ -34,13 +38,6 @@ import { StageSelect } from 'src/editor/stage/interact/select'
 import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageTransformer } from 'src/editor/stage/transformer'
 import { StageViewport } from 'src/editor/stage/viewport'
-import { DesignAlign } from 'src/editor/workbench/design/align'
-import { DesignFill } from 'src/editor/workbench/design/fill'
-import { DesignGeom } from 'src/editor/workbench/design/geom'
-import { DesignPicker } from 'src/editor/workbench/design/picker'
-import { DesignStroke } from 'src/editor/workbench/design/stroke'
-import { LayerNodeTree } from 'src/editor/workbench/layer/node-tree'
-import { LayerPageList } from 'src/editor/workbench/layer/page-list'
 import { YAware } from 'src/editor/y-adapter/y-aware'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YSync } from 'src/editor/y-adapter/y-sync'
@@ -56,6 +53,8 @@ const editorServices = {
   nodeAction: NodeAction,
   pageAction: PageAction,
   selectAction: SelectAction,
+  styleAction: StyleAction,
+  geometryAction: GeometryAction,
   viewportAction: ViewportAction,
 
   /** render */
@@ -87,16 +86,10 @@ const editorServices = {
   stageViewport: StageViewport,
   stageTransformer: StageTransformer,
 
-  /** workbench.design */
-  fillPicker: DesignPicker,
-  designAlign: DesignAlign,
-  designFill: DesignFill,
-  designGeom: DesignGeom,
-  designStroke: DesignStroke,
-
-  /** workbench.layer */
-  layerPageList: LayerPageList,
+  /** projection */
+  editorProjection: EditorProjection,
   layerNodeTree: LayerNodeTree,
+  selectionProjection: SelectionProjection,
 
   /** yjs */
   yAware: YAware,
@@ -104,7 +97,6 @@ const editorServices = {
   yDoc: YDoc,
 
   /** misc */
-  editorProjection: EditorProjection,
   session: Session,
   setting: Setting,
   select: Select,

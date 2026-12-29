@@ -1,40 +1,40 @@
 import { css } from '@emotion/css'
 import { observer } from 'mobx-react-lite'
 import { type FC } from 'react'
+import type { PaintChannel } from 'src/editor/action/style'
 import { G } from 'src/view/component/primitive/grid'
 import { classes } from 'src/view/styles/classes'
 import { DEFAULT_FILL_IMAGE } from 'src/shared/assets'
 import { useUpload } from 'src/view/hooks/feature/use-upload'
 import { useEditorServices, useGlobalServices } from 'src/view/hooks/use-services'
 
-export const PickerImageComp: FC<{ fill: S.FillImage; index: number }> = observer(
-  ({ fill, index }) => {
-    const { designFill } = useEditorServices()
-    const handleUpload = useUpload()
+export const PickerImageComp: FC<{
+  fill: S.FillImage
+  index: number
+  channel: PaintChannel
+}> = observer(({ fill, index, channel }) => {
+  const { styleAction } = useEditorServices()
+  const handleUpload = useUpload()
 
-    const uploadImage = async () => {
-      const res = await handleUpload()
-      if (res) {
-        designFill.setFill<S.FillImage>(index, (fill) => {
-          fill.url = res.path
-        })
-      }
-    }
+  const uploadImage = async () => {
+    const snapshot = styleAction.captureImageTarget(channel, index)
+    const uploadedImage = await handleUpload()
+    if (uploadedImage) styleAction.setFillImage(snapshot, uploadedImage.path)
+  }
 
-    return (
-      <G vertical center className={cls()}>
-        <G center className={cls('content')}>
-          <G center className={cls('mask')}>
-            <G center className={cls('mask-change')} onClick={uploadImage}>
-              更换图片
-            </G>
+  return (
+    <G vertical center className={cls()}>
+      <G center className={cls('content')}>
+        <G center className={cls('mask')}>
+          <G center className={cls('mask-change')} onClick={uploadImage}>
+            更换图片
           </G>
-          <ImgComp id={fill.url} />
         </G>
+        <ImgComp id={fill.url} />
       </G>
-    )
-  },
-)
+    </G>
+  )
+})
 
 const ImgComp: FC<{ id: string }> = observer(({ id }) => {
   const { storageAPI } = useGlobalServices()

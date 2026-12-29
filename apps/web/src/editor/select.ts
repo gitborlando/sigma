@@ -127,11 +127,14 @@ export class Select extends Service {
 
   restoreSnapshot(state: SelectState) {
     const pageIds = this.yDoc.doc.meta.pageIds
+    const targetPageId = pageIds.includes(state.selectPageId)
+      ? state.selectPageId
+      : (pageIds[0] ?? '')
     runInAction(() => {
-      this.selectPageId = pageIds.includes(state.selectPageId)
-        ? state.selectPageId
-        : (pageIds[0] ?? '')
-      this.replaceSelection(state.selection)
+      this.selectPageId = targetPageId
+      this.setSelection({ ...state.selection }, (id) =>
+        this.docIndex.isInPage(id, targetPageId),
+      )
     })
   }
 }

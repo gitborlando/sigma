@@ -4,8 +4,8 @@ import {
   type ServiceInstances,
 } from '@gitborlando/di-service'
 import { apiServices } from '@sigma/api'
+import { TemplatePreview } from 'src/editor/action/template-preview'
 import { DocCreator } from 'src/editor/doc/creator'
-import { TemplatePreview } from 'src/editor/doc/template-preview'
 import { FileAction } from 'src/global/file'
 import { ThumbnailStore } from 'src/global/resource/thumbnail-store'
 import { ImageMgr } from 'src/global/resource/image-mgr'

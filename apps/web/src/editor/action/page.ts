@@ -5,8 +5,8 @@ import { DocCreator } from 'src/editor/doc/creator'
 import { DocFinder } from 'src/editor/doc/finder'
 import { Undo } from 'src/editor/action/undo'
 import { DocGuards } from 'src/editor/doc/guards'
-import { createGraphTraverse } from 'src/editor/doc/traverse'
-import { EditorProjection } from 'src/editor/projection'
+import { DocMutator } from 'src/editor/doc/mutator'
+import { EditorProjection } from 'src/editor/projection/sync'
 import { Select } from 'src/editor/select'
 import { StageGuides } from 'src/editor/stage/guide-state'
 import { StagePen } from 'src/editor/stage/interact/pen'
@@ -14,7 +14,6 @@ import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { DocIndex } from 'src/editor/doc/doc-index'
-import { GRAPHS } from 'src/shared/constant'
 
 export class PageAction extends Service {
   constructor(
@@ -22,6 +21,7 @@ export class PageAction extends Service {
     private readonly docCreator = inject(DocCreator),
     private readonly yDoc = inject(YDoc),
     private readonly docIndex = inject(DocIndex),
+    private readonly docMutator = inject(DocMutator),
     private readonly undo = inject(Undo),
     private readonly select = inject(Select),
     private readonly stageTextEditor = inject(StageTextEditor),
@@ -64,22 +64,37 @@ export class PageAction extends Service {
     if (options?.trackUndo) this.undo.track('client', t('select page'))
   }
 
+  renameDoc(name: string) {
+    this.undo.untrack(() => this.docMutator.setDocName(name))
+  }
+
+  setPageBackground(pageId: ID, color: string) {
+    const background = color.trim().toUpperCase()
+    if (this.docFinder.findPage(pageId).background === background) return
+
+    this.undo.runStep(
+      t('change canvas background'),
+      () => this.docMutator.setPageBackground(pageId, background),
+      { type: 'state' },
+    )
+  }
+
   addPage(page = this.docCreator.page()) {
     this.stageTextEditor.commit()
     this.stagePen.commitActiveEdit()
-    this.yDoc.transact(() => {
-      this.yDoc.set<S.Page>([GRAPHS, page.id], page)
-      this.yDoc.insert<S.Meta>(['meta', 'pageIds'], page.id)
+    this.undo.runStep(t('add and select page'), () => {
+      this.docMutator.addPage(page)
+      this.switchPage(page.id, {
+        trackUndo: false,
+        animateViewport: true,
+        commitEdit: false,
+      })
     })
-    this.switchPage(page.id, {
-      trackUndo: false,
-      animateViewport: true,
-      commitEdit: false,
-    })
-    this.undo.track('all', t('add and select page'))
   }
 
   removePage = (page: S.Page) => {
+    if (this.yDoc.readOnly) return
+
     const doc = this.yDoc.doc
     const pageIds = doc.meta.pageIds
     const pageIndex = pageIds.indexOf(page.id)
@@ -88,19 +103,16 @@ export class PageAction extends Service {
       return
 
     const nextPageId = pageIndex === 0 ? pageIds[1] : pageIds[0]
-    this.switchPage(nextPageId, { trackUndo: false, animateViewport: true })
-    this.yDoc.transact(() => {
-      createGraphTraverse({
-        getDoc: () => doc,
-        getChildIds: this.docIndex.childIds,
-        leave: ({ graph }) => {
-          this.yDoc.delete([GRAPHS, graph.id])
-        },
-      })(this.docIndex.childIds(currentPage.id))
-      this.yDoc.delete<S.Page>([GRAPHS, page.id])
-      this.yDoc.delete<S.Meta>(['meta', 'pageIds', pageIndex])
+    this.stageTextEditor.commit()
+    this.stagePen.commitActiveEdit()
+    this.undo.runStep(t('delete page'), () => {
+      this.switchPage(nextPageId, {
+        trackUndo: false,
+        animateViewport: true,
+        commitEdit: false,
+      })
+      this.docMutator.removePage(page.id)
     })
-    this.undo.track('all', t('delete page'))
   }
 
   DEV_logDocOfOnePage = (id: ID) => {

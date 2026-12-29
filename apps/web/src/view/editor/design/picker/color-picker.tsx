@@ -1,17 +1,12 @@
 import { css, cx } from '@emotion/css'
-import { XY } from '@gitborlando/geo'
 import { observer } from 'mobx-react-lite'
 import { G } from 'src/view/component/primitive/grid'
 import { classes } from 'src/view/styles/classes'
-import { Dragger } from '@gitborlando/toolkit/browser'
 import Color from 'color'
-import equal from 'fast-deep-equal'
 import { PipetteIcon } from 'lucide-react'
 import {
-  Dispatch,
   type FC,
-  RefObject,
-  SetStateAction,
+  type PointerEvent,
   createContext,
   useContext,
   useEffect,
@@ -28,7 +23,7 @@ const createColorState = (color: Parameters<typeof Color>[0]) => {
   const result = Color(color)
   return {
     hue: result.hue(),
-    saturation: result.saturationl(),
+    saturation: result.saturationv(),
     value: result.value(),
     alpha: result.alpha(),
   }
@@ -36,7 +31,7 @@ const createColorState = (color: Parameters<typeof Color>[0]) => {
 
 const Context = createContext<{
   state: ReturnType<typeof createColorState>
-  setState: Dispatch<SetStateAction<ReturnType<typeof createColorState>>>
+  changeColor: (next: ReturnType<typeof createColorState>) => void
   onEnd: () => void
 }>(null!)
 
@@ -47,15 +42,27 @@ export const ColorPicker: FC<{
   className?: string
 }> = observer(({ color, onChange, onEnd, className }) => {
   const [state, setState] = useState(() => createColorState(color))
+  const editing = useRef(false)
 
   useEffect(() => {
-    const { hue, saturation, value, alpha } = state
-    const { r, g, b } = Color.hsv(hue, saturation, value).rgb().object()
-    onChange({ r: r | 0, g: g | 0, b: b | 0, a: alpha })
-  }, [state, onChange])
+    if (!editing.current) setState(createColorState(color))
+  }, [color])
+
+  const changeColor = (next: typeof state) => {
+    editing.current = true
+    setState(next)
+    const { hue, saturation, value, alpha } = next
+    const { r, g, b } = Color.hsv(hue, saturation, value).rgb().round().object()
+    onChange({ r, g, b, a: alpha })
+  }
+
+  const finishEdit = () => {
+    editing.current = false
+    onEnd()
+  }
 
   return (
-    <Context.Provider value={{ state, setState, onEnd }}>
+    <Context.Provider value={{ state, changeColor, onEnd: finishEdit }}>
       <G className={cx(cls(), className)}>
         <SquareComp />
         <G
@@ -73,14 +80,26 @@ export const ColorPicker: FC<{
   )
 })
 
+const dragHandlers = (
+  change: (x: number, y: number) => void,
+  commit: () => void,
+) => ({
+  onPointerDown: (event: PointerEvent) => {
+    event.currentTarget.setPointerCapture(event.pointerId)
+    change(event.clientX, event.clientY)
+  },
+  onPointerMove: (event: PointerEvent) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      change(event.clientX, event.clientY)
+    }
+  },
+  onLostPointerCapture: commit,
+})
+
 const SquareComp: FC<{}> = observer(({}) => {
-  const { state, setState, onEnd } = useContext(Context)
+  const { state, changeColor, onEnd } = useContext(Context)
   const { hue, saturation, value } = state
 
-  const [x, setX] = useState(saturation / 100)
-  const [y, setY] = useState(1 - value / 100)
-  const [lastXY] = useState(() => XY.$(0, 0))
-  const [dragger] = useState(() => new Dragger())
   const ref = useRef<HTMLDivElement>(null)
 
   const backgroundGradient = useMemo(() => {
@@ -89,48 +108,24 @@ const SquareComp: FC<{}> = observer(({}) => {
             hsl(${hue}, 100%, 50%)`
   }, [hue])
 
-  const onPointerDown = (x: number, y: number) => {
+  const changePoint = (x: number, y: number) => {
     const { left, top, width, height } = ref.current!.getBoundingClientRect()
     x = max(0, min(1, (x - left) / width))
     y = max(0, min(1, (y - top) / height))
-    setState((state) => ({ ...state, saturation: x * 100, value: (1 - y) * 100 }))
-    setX(x)
-    setY(y)
-  }
-
-  useEffect(() => {
-    setX(saturation / 100)
-    setY(1 - value / 100)
-  }, [saturation, value])
-
-  const handleMove = (e: React.MouseEvent) => {
-    onPointerDown(...XY.client(e).tuple())
-    dragger
-      .onMove(({ current }) => {
-        onPointerDown(current.x, current.y)
-      })
-      .onDestroy(({ current, moved }) => {
-        if (equal(lastXY, current) && !moved) return
-        lastXY.x = current.x
-        lastXY.y = current.y
-        onEnd()
-      })
-      .start(e)
+    changeColor({ ...state, saturation: x * 100, value: (1 - y) * 100 })
   }
 
   return (
-    <G ref={ref} className={cls('square')}>
+    <G ref={ref} className={cls('square')} {...dragHandlers(changePoint, onEnd)}>
       <G
         className={cls('square-background')}
         style={{ background: backgroundGradient }}
-        onMouseDown={handleMove}
       />
       <G
         className={cls('pointer')}
-        onMouseDown={handleMove}
         style={{
-          left: `${x * 100}%`,
-          top: `${y * 100}%`,
+          left: `${saturation}%`,
+          top: `${100 - value}%`,
           backgroundColor: Color.hsv(hue, saturation, value).string(),
           transform: `translate(-50%, -50%)`,
         }}
@@ -139,58 +134,28 @@ const SquareComp: FC<{}> = observer(({}) => {
   )
 })
 
-function useSlider(
-  ref: RefObject<HTMLDivElement>,
-  init: number,
-  onValueChange: (value: number) => void,
-  onEnd: () => void,
-) {
-  const [x, setX] = useState(init)
-  const lastValue = useRef(init)
-  const [dragger] = useState(() => new Dragger())
-
-  useEffect(() => setX(init), [init])
+const useSlider = (onValueChange: (value: number) => void, onEnd: () => void) => {
+  const ref = useRef<HTMLDivElement>(null)
 
   const handleSetX = (x: number) => {
     const { left, width } = ref.current!.getBoundingClientRect()
     x = max(0, min(1, (x - left) / width))
-    setX(Math.max(Math.min(x, 1), 0))
     onValueChange(x)
   }
 
-  const handleMove = (e: React.MouseEvent) => {
-    handleSetX(e.clientX)
-    dragger
-      .onMove(({ current }) => {
-        handleSetX(current.x)
-      })
-      .onDestroy(({ current }) => {
-        if (lastValue.current === current.x) return
-        lastValue.current = current.x
-        onEnd()
-      })
-      .start(e)
-  }
-
-  return { value: x, handleMove }
+  return { ref, ...dragHandlers(handleSetX, onEnd) }
 }
 
 const HueComp: FC<{}> = observer(({}) => {
-  const { state, setState, onEnd } = useContext(Context)
+  const { state, changeColor, onEnd } = useContext(Context)
   const { hue } = state
-  const ref = useRef<HTMLDivElement>(null)
-  const { value, handleMove } = useSlider(
-    ref,
-    hue / 360,
-    (x) => setState((state) => ({ ...state, hue: x * 360 })),
-    onEnd,
-  )
+  const slider = useSlider((x) => changeColor({ ...state, hue: x * 360 }), onEnd)
   return (
-    <G className={cls('hue')} ref={ref} onMouseDown={handleMove}>
+    <G className={cls('hue')} {...slider}>
       <G
         className={cls('pointer')}
         style={{
-          left: `${value * 100}%`,
+          left: `${(hue / 360) * 100}%`,
           transform: `translate(-50%, -3px)`,
           backgroundColor: Color.hsl(hue, 100, 50).string(),
         }}
@@ -200,21 +165,15 @@ const HueComp: FC<{}> = observer(({}) => {
 })
 
 const AlphaComp: FC<{}> = observer(({}) => {
-  const ref = useRef<HTMLDivElement>(null)
-  const { state, setState, onEnd } = useContext(Context)
+  const { state, changeColor, onEnd } = useContext(Context)
   const { alpha } = state
-  const { value, handleMove } = useSlider(
-    ref,
-    alpha,
-    (alpha) => setState((state) => ({ ...state, alpha })),
-    onEnd,
-  )
+  const slider = useSlider((alpha) => changeColor({ ...state, alpha }), onEnd)
   return (
-    <G className={cls('alpha')} ref={ref} onMouseDown={handleMove}>
+    <G className={cls('alpha')} {...slider}>
       <G
         className={cls('pointer')}
         style={{
-          left: `${value * 100}%`,
+          left: `${alpha * 100}%`,
           transform: `translate(-50%, -3px)`,
           backgroundColor: Color.hsl(0, 0, 50, alpha).string(),
         }}
@@ -224,17 +183,24 @@ const AlphaComp: FC<{}> = observer(({}) => {
 })
 
 const EyeDropperComp: FC<{}> = observer(({}) => {
-  const { setState } = useContext(Context)
+  const { changeColor, onEnd } = useContext(Context)
+  const request = useRef<AbortController>()
+  useEffect(() => () => request.current?.abort(), [])
+
   const handleEyeDropper = async () => {
+    let hex: string
     try {
       // @ts-expect-error - EyeDropper API is experimental
       const eyeDropper = new EyeDropper()
-      const result = await eyeDropper.open()
-      const color = Color(result.sRGBHex)
-      const [h, s, l] = color.hsl().array()
+      request.current = new AbortController()
+      const result = await eyeDropper.open({ signal: request.current.signal })
+      hex = result.sRGBHex
+    } catch {
+      return
+    }
 
-      setState({ hue: h, saturation: s, value: l, alpha: 1 })
-    } catch (error) {}
+    changeColor(createColorState(hex))
+    onEnd()
   }
   return (
     <Btn
@@ -250,6 +216,7 @@ const cls = classes(css`
   @layer local-components {
     width: 216px;
     row-gap: 8px;
+    touch-action: none;
     &-pointer {
       width: 14px;
       height: 14px;

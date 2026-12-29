@@ -5,7 +5,6 @@ import { t } from 'src/shared/i18n'
 import { Assets } from 'src/view/assets/assets'
 import { G } from 'src/view/component/primitive/grid'
 import { classes } from 'src/view/styles/classes'
-import { clamp } from 'es-toolkit'
 import { Minus, Plus } from 'lucide-react'
 import { type FC, Fragment, type ReactNode, useRef, useState } from 'react'
 import { Btn } from 'src/view/component/primitive/btn'
@@ -95,16 +94,8 @@ const joinOptions = [
 ]
 
 export const DesignStrokeComp: FC<{}> = observer(({}) => {
-  const { designStroke, fillPicker, undo, stageViewport } = useEditorServices()
-  const { stroke, addFill, deleteFill } = designStroke
-
-  const setStroke = (
-    label: string,
-    setter: (stroke: S.Stroke) => S.Stroke | void,
-  ) => {
-    designStroke.setStroke(setter)
-    undo.track('state', label)
-  }
+  const { selectionProjection, styleAction } = useEditorServices()
+  const { stroke } = selectionProjection
 
   return (
     <DesignFieldComp>
@@ -117,7 +108,7 @@ export const DesignStrokeComp: FC<{}> = observer(({}) => {
               size='sm'
               title={t('add stroke fill')}
               icon={<Lucide icon={Plus} />}
-              onClick={addFill}
+              onClick={() => styleAction.addStrokeFill()}
             />
           </Fragment>
         }
@@ -126,22 +117,10 @@ export const DesignStrokeComp: FC<{}> = observer(({}) => {
         <DesignFieldContentComp>
           <G vertical gap={8} className={cls('body')}>
             <G horizontal='minmax(0, 1fr) minmax(0, 1fr) 30px' gap={8}>
-              <InputNum
+              <StrokeNumberInput
+                field='width'
                 value={stroke.width}
-                min={0}
-                max={1000}
-                slideRate={1 / stageViewport.zoom}
-                prefix={<Icon src={Assets.editor.design.stroke.strokeWidth} />}
-                onSlide={(delta) =>
-                  designStroke.setStroke((stroke) => {
-                    stroke.width = clamp(stroke.width + delta, 0, 1000)
-                  })
-                }
-                onCommit={(value) =>
-                  setStroke(t('change stroke width'), (stroke) => {
-                    stroke.width = Math.max(0, Number(value ?? 0))
-                  })
-                }
+                onCommit={(width) => styleAction.setStrokeField('width', width)}
               />
               <Select
                 className={cls('align')}
@@ -151,30 +130,21 @@ export const DesignStrokeComp: FC<{}> = observer(({}) => {
                 }))}
                 value={stroke.align}
                 onChange={(value) =>
-                  setStroke(t('change stroke alignment'), (stroke) => {
-                    stroke.align = value as S.Stroke['align']
-                  })
+                  styleAction.setStrokeField('align', value as S.Stroke['align'])
                 }
               />
-              <StrokeSettingsPanel
-                stroke={stroke}
-                designStroke={designStroke}
-                setStroke={setStroke}
-              />
+              <StrokeSettingsPanel stroke={stroke} />
             </G>
 
             <G vertical gap={8}>
               {stroke.fills.map((fill, index) => (
                 <G horizontal='1fr auto' center gap={8} key={index}>
-                  <DesignFillItemComp fill={fill} index={index} target='stroke' />
+                  <DesignFillItemComp fill={fill} index={index} channel='stroke' />
                   <Btn
                     size='sm'
                     title={t('delete stroke fill')}
                     icon={<Lucide icon={Minus} />}
-                    onClick={() => {
-                      fillPicker.hidePicker()
-                      deleteFill(index)
-                    }}
+                    onClick={() => styleAction.deleteFill('stroke', index)}
                   />
                 </G>
               ))}
@@ -191,9 +161,37 @@ export const DesignStrokeComp: FC<{}> = observer(({}) => {
   )
 })
 
+const StrokeNumberInput: FC<{
+  field: 'width' | 'dash' | 'gap'
+  value: number
+  onCommit: (value: number) => void
+}> = observer(({ field, value, onCommit }) => {
+  const { stageViewport, styleAction } = useEditorServices()
+  const slide = useRef<ReturnType<typeof styleAction.startStrokeSlide>>()
+
+  return (
+    <InputNum<never>
+      value={value}
+      min={0}
+      max={1000}
+      slideRate={1 / stageViewport.zoom}
+      prefix={<Icon src={Assets.editor.design.stroke.strokeWidth} />}
+      beforeSlide={() => {
+        slide.current = styleAction.startStrokeSlide(field)
+      }}
+      onSlide={(delta) => slide.current?.update(delta)}
+      afterSlide={() => {
+        slide.current?.commit()
+        slide.current = undefined
+      }}
+      onCommit={(value) => onCommit(value ?? 0)}
+    />
+  )
+})
+
 const StrokeSideSelect: FC<{}> = observer(({}) => {
-  const { designStroke } = useEditorServices()
-  const { strokeSide } = designStroke
+  const { selectionProjection, styleAction } = useEditorServices()
+  const { strokeSide } = selectionProjection
   if (!strokeSide) return null
   const selectedOption =
     strokeSideOptions.find((option) => option.value === strokeSide?.type) ??
@@ -203,7 +201,7 @@ const StrokeSideSelect: FC<{}> = observer(({}) => {
       ...strokeSideOptions.map((option) => ({
         name: t(option.label),
         checked: strokeSide?.type === option.value,
-        onChecked: () => designStroke.setStrokeSide(option.value),
+        onChecked: () => styleAction.setStrokeSide(option.value),
       })),
     ],
   ]
@@ -222,152 +220,121 @@ const StrokeSideSelect: FC<{}> = observer(({}) => {
   )
 })
 
-interface StrokeSettingsPanelProps {
-  stroke: S.Stroke
-  designStroke: ReturnType<typeof useEditorServices>['designStroke']
-  setStroke: (label: string, setter: (stroke: S.Stroke) => S.Stroke | void) => void
-}
+const StrokeSettingsPanel: FC<{ stroke: S.Stroke }> = observer(({ stroke }) => {
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [show, setShow] = useState(false)
+  const [panelXY, setPanelXY] = useState<IXY>()
 
-const StrokeSettingsPanel: FC<StrokeSettingsPanelProps> = observer(
-  ({ stroke, designStroke, setStroke }) => {
-    const { stageViewport } = useEditorServices()
-    const triggerRef = useRef<HTMLButtonElement>(null)
-    const [show, setShow] = useState(false)
-    const [panelXY, setPanelXY] = useState<IXY>()
-
-    const togglePanel = () => {
-      if (show) {
-        setShow(false)
-        return
-      }
-
-      const bounds = triggerRef.current!.getBoundingClientRect()
-      setPanelXY(
-        XY.$(
-          Math.max(8, bounds.left - strokeSettingsPanelWidth - 8),
-          Math.max(8, Math.min(bounds.top, innerHeight - 320)),
-        ),
-      )
-      setShow(true)
+  const togglePanel = () => {
+    if (show) {
+      setShow(false)
+      return
     }
 
-    return (
-      <>
-        <Btn
-          ref={triggerRef}
-          size='sm'
-          title={t('stroke settings')}
-          active={show}
-          icon={<Icon src={Assets.editor.design.misc.config} />}
-          onClick={togglePanel}
-        />
-        <EditorPanel
-          show={show}
-          title={t('stroke settings')}
-          width={strokeSettingsPanelWidth}
-          xy={panelXY}
-          clickAwayClose
-          className={cls('settings-panel')}
-          onShow={setShow}>
-          <G vertical gap={8} className={cls('settings-body')}>
-            <StrokeSettingRow label={t('style')}>
-              <Select
-                options={styleOptions.map((option) => ({
-                  ...option,
-                  label: t(option.label),
-                }))}
-                value={stroke.style}
-                onChange={(value) =>
-                  setStroke(t('change stroke style'), (stroke) => {
-                    stroke.style = value as S.Stroke['style']
-                  })
-                }
-              />
-            </StrokeSettingRow>
-
-            {stroke.style === 'dashed' && (
-              <>
-                <StrokeSettingRow label={t('dash')}>
-                  <InputNum
-                    value={stroke.dash}
-                    min={0}
-                    max={1000}
-                    slideRate={1 / stageViewport.zoom}
-                    prefix={<Icon src={Assets.editor.design.stroke.strokeWidth} />}
-                    onSlide={(delta) =>
-                      designStroke.setStroke((stroke) => {
-                        stroke.dash = clamp(stroke.dash + delta, 0, 1000)
-                      })
-                    }
-                    onCommit={(value) =>
-                      setStroke(t('change stroke dash'), (stroke) => {
-                        stroke.dash = Math.max(0, Number(value ?? 0))
-                      })
-                    }
-                  />
-                </StrokeSettingRow>
-
-                <StrokeSettingRow label={t('gap')}>
-                  <InputNum
-                    value={stroke.gap}
-                    min={0}
-                    max={1000}
-                    slideRate={1 / stageViewport.zoom}
-                    prefix={<Icon src={Assets.editor.design.stroke.strokeWidth} />}
-                    onSlide={(delta) =>
-                      designStroke.setStroke((stroke) => {
-                        stroke.gap = clamp(stroke.gap + delta, 0, 1000)
-                      })
-                    }
-                    onCommit={(value) =>
-                      setStroke(t('change stroke gap'), (stroke) => {
-                        stroke.gap = Math.max(0, Number(value ?? 0))
-                      })
-                    }
-                  />
-                </StrokeSettingRow>
-              </>
-            )}
-
-            <StrokeSettingRow label={t('cap')}>
-              <Segments
-                className={cls('segments')}
-                options={capOptions.map((option) => ({
-                  ...option,
-                  title: t(option.title),
-                }))}
-                itemWidth={32}
-                value={stroke.cap}
-                onChange={(value) =>
-                  setStroke(t('change stroke cap'), (stroke) => {
-                    stroke.cap = value as S.Stroke['cap']
-                  })
-                }
-              />
-            </StrokeSettingRow>
-
-            <StrokeSettingRow label={t('join')}>
-              <Segments
-                className={cls('segments')}
-                options={joinOptions.map((option) => ({
-                  ...option,
-                  title: t(option.title),
-                }))}
-                itemWidth={32}
-                value={stroke.join}
-                onChange={(value) =>
-                  setStroke(t('change stroke join'), (stroke) => {
-                    stroke.join = value as S.Stroke['join']
-                  })
-                }
-              />
-            </StrokeSettingRow>
-          </G>
-        </EditorPanel>
-      </>
+    const bounds = triggerRef.current!.getBoundingClientRect()
+    setPanelXY(
+      XY.$(
+        Math.max(8, bounds.left - strokeSettingsPanelWidth - 8),
+        Math.max(8, Math.min(bounds.top, innerHeight - 320)),
+      ),
     )
-  },
-)
+    setShow(true)
+  }
+
+  return (
+    <>
+      <Btn
+        ref={triggerRef}
+        size='sm'
+        title={t('stroke settings')}
+        active={show}
+        icon={<Icon src={Assets.editor.design.misc.config} />}
+        onClick={togglePanel}
+      />
+      <EditorPanel
+        show={show}
+        title={t('stroke settings')}
+        width={strokeSettingsPanelWidth}
+        xy={panelXY}
+        clickAwayClose
+        className={cls('settings-panel')}
+        onShow={setShow}>
+        <StrokeSettings stroke={stroke} />
+      </EditorPanel>
+    </>
+  )
+})
+
+const StrokeSettings: FC<{ stroke: S.Stroke }> = observer(({ stroke }) => {
+  const { styleAction } = useEditorServices()
+
+  return (
+    <G vertical gap={8} className={cls('settings-body')}>
+      <StrokeSettingRow label={t('style')}>
+        <Select
+          options={styleOptions.map((option) => ({
+            ...option,
+            label: t(option.label),
+          }))}
+          value={stroke.style}
+          onChange={(value) =>
+            styleAction.setStrokeField('style', value as S.Stroke['style'])
+          }
+        />
+      </StrokeSettingRow>
+
+      {stroke.style === 'dashed' && (
+        <>
+          <StrokeSettingRow label={t('dash')}>
+            <StrokeNumberInput
+              field='dash'
+              value={stroke.dash}
+              onCommit={(dash) => styleAction.setStrokeField('dash', dash)}
+            />
+          </StrokeSettingRow>
+
+          <StrokeSettingRow label={t('gap')}>
+            <StrokeNumberInput
+              field='gap'
+              value={stroke.gap}
+              onCommit={(gap) => styleAction.setStrokeField('gap', gap)}
+            />
+          </StrokeSettingRow>
+        </>
+      )}
+
+      <StrokeSettingRow label={t('cap')}>
+        <Segments
+          className={cls('segments')}
+          options={capOptions.map((option) => ({
+            ...option,
+            title: t(option.title),
+          }))}
+          itemWidth={32}
+          value={stroke.cap}
+          onChange={(value) =>
+            styleAction.setStrokeField('cap', value as S.Stroke['cap'])
+          }
+        />
+      </StrokeSettingRow>
+
+      <StrokeSettingRow label={t('join')}>
+        <Segments
+          className={cls('segments')}
+          options={joinOptions.map((option) => ({
+            ...option,
+            title: t(option.title),
+          }))}
+          itemWidth={32}
+          value={stroke.join}
+          onChange={(value) =>
+            styleAction.setStrokeField('join', value as S.Stroke['join'])
+          }
+        />
+      </StrokeSettingRow>
+    </G>
+  )
+})
 
 const StrokeSettingRow: FC<{ label: string; children: ReactNode }> = ({
   label,

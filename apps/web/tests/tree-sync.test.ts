@@ -7,7 +7,8 @@ import { DocFinder } from 'src/editor/doc/finder'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { OrderKey } from 'src/editor/doc/order-key'
-import { EditorProjection } from 'src/editor/projection'
+import { EditorProjection } from 'src/editor/projection/sync'
+import { LayerNodeTree } from 'src/editor/projection/layer-tree'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
@@ -19,7 +20,6 @@ import { StageGuides } from 'src/editor/stage/guide-state'
 import { StagePen } from 'src/editor/stage/interact/pen'
 import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageViewport } from 'src/editor/stage/viewport'
-import { LayerNodeTree } from 'src/editor/workbench/layer/node-tree'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
@@ -233,7 +233,7 @@ describe('DocMutator', () => {
     ])
     let clonedFrameId = ''
     yDoc.transact(() => {
-      ;[clonedFrameId] = Object.keys(mutator.cloneNodes([first.id]))
+      ;[clonedFrameId] = mutator.cloneNodes([first.id])
     })
 
     expect(clonedFrameId).not.toBe(first.id)
