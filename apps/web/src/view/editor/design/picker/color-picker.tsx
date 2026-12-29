@@ -224,50 +224,52 @@ const EyeDropperComp: FC<{}> = observer(({}) => {
     <Btn
       size='sm'
       icon={<Lucide icon={PipetteIcon} />}
-      style={{ border: '1px solid var(--gray-border)' }}
+      style={{ border: '1px solid var(--border-color)' }}
       onClick={handleEyeDropper}
     />
   )
 })
 
 const cls = classes(css`
-  width: 216px;
-  row-gap: 8px;
-  &-pointer {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    border: 2px solid white;
-    position: absolute;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-    z-index: 3;
-    cursor: pointer;
-  }
-  &-square {
+  @layer local-components {
     width: 216px;
-    height: 172px;
-    z-index: 0;
-    &-background {
-      border-radius: 3px;
+    row-gap: 8px;
+    &-pointer {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid white;
+      position: absolute;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      z-index: 3;
+      cursor: pointer;
     }
-  }
-  &-hue {
-    height: 8px;
-    border-radius: 99px;
-    background: linear-gradient(
-      90deg,
-      #ff0000,
-      #ffff00,
-      #00ff00,
-      #00ffff,
-      #0000ff,
-      #ff00ff,
-      #ff0000
-    );
-  }
-  &-alpha {
-    height: 8px;
-    border-radius: 99px;
-    background: linear-gradient(to right, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.5));
+    &-square {
+      width: 216px;
+      height: 172px;
+      z-index: 0;
+      &-background {
+        border-radius: 3px;
+      }
+    }
+    &-hue {
+      height: 8px;
+      border-radius: 99px;
+      background: linear-gradient(
+        90deg,
+        #ff0000,
+        #ffff00,
+        #00ff00,
+        #00ffff,
+        #0000ff,
+        #ff00ff,
+        #ff0000
+      );
+    }
+    &-alpha {
+      height: 8px;
+      border-radius: 99px;
+      background: linear-gradient(to right, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.5));
+    }
   }
 `)

@@ -192,45 +192,47 @@ const VisibleComp: FC<{ fill: S.Fill; index: number; target: DesignFillTarget }>
   })
 
 const cls = classes(css`
-  width: 185px;
-  height: 30px;
-  border-radius: var(--radius-md);
-  background-color: var(--bg-subtle);
-  padding: 8px;
-  justify-content: space-between;
-  color: #2e2e2e;
-  &:has(input:focus) {
-    background-color: var(--bg-surface);
-    outline: var(--border-width) solid var(--color);
-  }
-  &-shower {
-    width: 18px;
-    height: 18px;
-    overflow: hidden;
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-md);
-    cursor: pointer;
-  }
-  &-hex {
-    width: 64px;
-    height: 24px;
-    font-size: var(--font-size-sm);
-    display: grid;
-    justify-items: center;
-    align-items: center;
-    opacity: 1;
-    & > input {
-      line-height: 0.8rem;
+  @layer local-components {
+    width: 185px;
+    height: 30px;
+    border-radius: var(--radius-md);
+    background-color: var(--bg-subtle);
+    padding: 8px;
+    justify-content: space-between;
+    color: #2e2e2e;
+    &:has(input:focus) {
+      background-color: var(--bg-surface);
+      outline: var(--border-width) solid var(--color);
     }
-  }
-  &-alpha {
-    width: 36px;
-    height: 24px;
-    font-size: var(--font-size-sm);
-    padding-inline: 0;
-    gap: 0;
-  }
-  &-mixed-fills {
-    opacity: 0.65;
+    &-shower {
+      width: 18px;
+      height: 18px;
+      overflow: hidden;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-md);
+      cursor: pointer;
+    }
+    &-hex {
+      width: 64px;
+      height: 24px;
+      font-size: var(--font-size-sm);
+      display: grid;
+      justify-items: center;
+      align-items: center;
+      opacity: 1;
+      & > input {
+        line-height: 0.8rem;
+      }
+    }
+    &-alpha {
+      width: 36px;
+      height: 24px;
+      font-size: var(--font-size-sm);
+      padding-inline: 0;
+      gap: 0;
+    }
+    &-mixed-fills {
+      opacity: 0.65;
+    }
   }
 `)

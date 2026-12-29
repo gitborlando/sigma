@@ -85,30 +85,32 @@ const StopsBar: FC<{
 }
 
 const cls = classes(css`
-  row-gap: 8px;
-  &-stopBar {
-    width: 216px;
-    height: 20px;
-    border-radius: 99px;
-    position: relative;
-    &-background {
-      height: 8px;
+  @layer local-components {
+    row-gap: 8px;
+    &-stopBar {
+      width: 216px;
+      height: 20px;
       border-radius: 99px;
-    }
-    &-track {
-      height: 8px;
-      width: calc(100% - 14px);
-    }
-    &-stop {
-      width: 14px;
-      height: 14px;
-      border-radius: 99px;
-      position: absolute;
-      border: 2px solid white;
-      cursor: pointer;
-      box-shadow:
-        0 0 3px 0px rgba(0, 0, 0, 0.7),
-        inset 0 0 5px -2px rgba(0, 0, 0, 0.7);
+      position: relative;
+      &-background {
+        height: 8px;
+        border-radius: 99px;
+      }
+      &-track {
+        height: 8px;
+        width: calc(100% - 14px);
+      }
+      &-stop {
+        width: 14px;
+        height: 14px;
+        border-radius: 99px;
+        position: absolute;
+        border: 2px solid white;
+        cursor: pointer;
+        box-shadow:
+          0 0 3px 0px rgba(0, 0, 0, 0.7),
+          inset 0 0 5px -2px rgba(0, 0, 0, 0.7);
+      }
     }
   }
 `)

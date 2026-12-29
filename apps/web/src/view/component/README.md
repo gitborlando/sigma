@@ -84,21 +84,18 @@ component/
 ## 3. Token 速查与组件清单
 
 唯一真相源：`src/view/styles/tokens.css`，在 `app.css` 中全局引入。
-`styles/color.ts` 将运行时主题变量写入 `document.documentElement`。
 
-| 类别     | Token                                         | 默认值 / 用途                              |
-| -------- | --------------------------------------------- | ------------------------------------------ |
-| 高度     | `--size-xs / sm / md / lg`                    | 24 / 28 / 32 / 36px                        |
-| 圆角     | `--radius-sm / md`                            | 3 / 6px                                    |
-| 阴影     | `--shadow-sm / md`                            | 细描边 / 浮层阴影                          |
-| 表面     | `--bg-surface / subtle / hover`               | 白底 / 浅底 / 悬停底                       |
-| 边框     | `--border-color`                              | 半透明灰色                                 |
-| 文字     | `--text-primary / secondary / muted`          | 主文字 / 次文字 / 弱化文字                 |
-| 强调     | `--color / color-danger`                      | 主题色 / 危险色                            |
-| 主题扩展 | `--color-light / color-bg / color-bg-half`    | 由 `color.ts` 注入                         |
-| 层级     | `--z-dropdown / popover / panel / tooltip`    | 1000 / 1100 / 100 / 1500                   |
-| 兼容别名 | `--gray-bg / gray-border`                     | 指向 `--bg-subtle / border-color`          |
-| 兼容别名 | `--border-radius / border-radius-sm / shadow` | 指向 `--radius-md / radius-sm / shadow-md` |
+| 类别     | Token                                      | 默认值 / 用途              |
+| -------- | ------------------------------------------ | -------------------------- |
+| 高度     | `--size-xs / sm / md / lg`                 | 24 / 28 / 32 / 36px        |
+| 圆角     | `--radius-sm / md`                         | 3 / 6px                    |
+| 阴影     | `--shadow-sm / md`                         | 细描边 / 浮层阴影          |
+| 表面     | `--bg-surface / subtle / hover`            | 白底 / 浅底 / 悬停底       |
+| 边框     | `--border-color`                           | 半透明灰色                 |
+| 文字     | `--text-primary / secondary / muted`       | 主文字 / 次文字 / 弱化文字 |
+| 强调     | `--color / color-danger`                   | 主题色 / 危险色            |
+| 主题扩展 | `--hue / --color-bg / --color-bg-half`     | 定义在 `tokens.css` 中     |
+| 层级     | `--z-dropdown / popover / panel / tooltip` | 1000 / 1100 / 100 / 1500   |
 
 以下列出全部组件，关键 Props 为**当前**接口。工具文件 `utils/field-box.ts` 提供共享输入壳样式，`utils/merge-refs.ts` 合并 ref。
 

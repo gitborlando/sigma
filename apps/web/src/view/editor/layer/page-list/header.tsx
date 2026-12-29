@@ -33,10 +33,12 @@ export const LayerPageListHeaderComp: FC<{}> = observer(({}) => {
 })
 
 const cls = classes(css`
-  padding-inline: 12px 6px;
-  height: 32px;
-  &-title {
-    font-size: var(--font-size-sm);
-    color: gray;
+  @layer local-components {
+    padding-inline: 12px 6px;
+    height: 32px;
+    &-title {
+      font-size: var(--font-size-sm);
+      color: gray;
+    }
   }
 `)

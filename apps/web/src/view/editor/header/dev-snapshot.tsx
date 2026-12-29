@@ -219,12 +219,14 @@ function getButtonTitle(
 }
 
 const cls = classes(css`
-  &-applied {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-  &-recording {
-    color: white !important;
-    background-color: #e5484d !important;
+  @layer local-components {
+    &-applied {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    &-recording {
+      color: white !important;
+      background-color: #e5484d !important;
+    }
   }
 `)

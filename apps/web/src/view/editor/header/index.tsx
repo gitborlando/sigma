@@ -195,56 +195,60 @@ const UndoGroup: FC<{}> = observer(() => {
 })
 
 const cls = classes(css`
-  padding-inline: 8px;
-  border-bottom: 1px solid var(--gray-border);
+  @layer local-components {
+    padding-inline: 8px;
+    border-bottom: 1px solid var(--border-color);
 
-  &-syncStatus {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-
-    &-icon {
-      position: absolute;
-      left: 50%;
-      top: 55%;
-      transform: translate(-50%, -50%);
-    }
-  }
-
-  &-centerGroup {
-    justify-content: center;
-    & > *:not(:last-child)::after {
-      content: '';
-      display: block;
-      width: 1px;
-      height: 20px;
-      background-color: var(--gray-border);
-      margin-top: 6px;
-      margin-left: 4px;
-      margin-right: 8px;
-    }
-    &-icon {
+    &-syncStatus {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       width: 20px;
       height: 20px;
+
+      &-icon {
+        position: absolute;
+        left: 50%;
+        top: 55%;
+        transform: translate(-50%, -50%);
+      }
+    }
+
+    &-centerGroup {
+      justify-content: center;
+      & > *:not(:last-child)::after {
+        content: '';
+        display: block;
+        width: 1px;
+        height: 20px;
+        background-color: var(--border-color);
+        margin-top: 6px;
+        margin-left: 4px;
+        margin-right: 8px;
+      }
+      &-icon {
+        width: 20px;
+        height: 20px;
+      }
     }
   }
 `)
 
 const docNameCls = classes(css`
-  & .div {
-    font-size: 14px;
-    line-height: 14px;
-    font-weight: 600;
-    transform: translateY(1px);
-  }
-  & .input {
-    height: 14px;
-    & input {
+  @layer local-components {
+    & .div {
       font-size: 14px;
       line-height: 14px;
+      font-weight: 600;
+      transform: translateY(1px);
+    }
+    & .input {
+      height: 14px;
+      & input {
+        font-size: 14px;
+        line-height: 14px;
+      }
     }
   }
 `)

@@ -39,28 +39,30 @@ const ImgComp: FC<{ id: string }> = observer(({ id }) => {
 })
 
 const cls = classes(css`
-  &:hover &-mask {
-    display: grid;
-  }
-  &-content {
-    width: 216px;
-    height: 184px;
-    overflow: hidden;
-    border: 1px solid var(--gray-border);
-    border-radius: var(--radius-md);
-  }
-  &-mask {
-    position: absolute;
-    background-color: rgba(0, 0, 0, 0.4);
-    display: none;
-    &-change {
-      width: 80px;
-      height: 32px;
-      border-radius: 5px;
-      border: 1px solid white;
-      color: white;
-      font-size: var(--font-size-sm);
-      cursor: pointer;
+  @layer local-components {
+    &:hover &-mask {
+      display: grid;
+    }
+    &-content {
+      width: 216px;
+      height: 184px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+    }
+    &-mask {
+      position: absolute;
+      background-color: rgba(0, 0, 0, 0.4);
+      display: none;
+      &-change {
+        width: 80px;
+        height: 32px;
+        border-radius: 5px;
+        border: 1px solid white;
+        color: white;
+        font-size: var(--font-size-sm);
+        cursor: pointer;
+      }
     }
   }
 `)

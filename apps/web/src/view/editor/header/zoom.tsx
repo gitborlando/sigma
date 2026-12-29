@@ -72,18 +72,22 @@ const OtherOptionsComp: FC<{}> = observer(({}) => {
 })
 
 const zoomCls = classes(css`
-  width: fit-content;
-  height: 32px;
-  padding: 8px;
-  cursor: pointer;
-  &:hover {
-    background-color: var(--bg-subtle);
+  @layer local-components {
+    width: fit-content;
+    height: 32px;
+    padding: 8px;
+    cursor: pointer;
+    &:hover {
+      background-color: var(--bg-subtle);
+    }
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-md);
   }
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-md);
 `)
 
 const inputZoomCls = css`
-  width: 100%;
-  border-radius: var(--radius-sm);
+  @layer local-components {
+    width: 100%;
+    border-radius: var(--radius-sm);
+  }
 `

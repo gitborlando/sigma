@@ -22,7 +22,9 @@ export const DesignAlignComp: FC<{}> = observer(({}) => {
 })
 
 const cls = classes(css`
-  height: 40px;
-  justify-items: center;
-  border-bottom: var(--border-width) solid var(--border-color);
+  @layer local-components {
+    height: 40px;
+    justify-items: center;
+    border-bottom: var(--border-width) solid var(--border-color);
+  }
 `)

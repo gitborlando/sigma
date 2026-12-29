@@ -44,19 +44,21 @@ export const AiPromptForm = observer(() => {
 })
 
 const cls = classes(css`
-  &-example {
-    display: block;
-    width: 100%;
-    text-align: left;
-    font-size: 12px;
-    line-height: 1.5;
-    padding: 5px;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-  }
-  &-example:hover {
-    background: var(--gray-bg);
+  @layer local-components {
+    &-example {
+      display: block;
+      width: 100%;
+      text-align: left;
+      font-size: 12px;
+      line-height: 1.5;
+      padding: 5px;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+    &-example:hover {
+      background: var(--bg-subtle);
+    }
   }
 `)

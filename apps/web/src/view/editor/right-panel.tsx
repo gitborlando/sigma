@@ -11,7 +11,9 @@ export const RightPanelComp: FC<{}> = observer(({}) => {
 })
 
 const cls = classes(css`
-  border-left: 1px solid var(--gray-border);
-  min-height: 0;
-  overflow: hidden;
+  @layer local-components {
+    border-left: 1px solid var(--border-color);
+    min-height: 0;
+    overflow: hidden;
+  }
 `)

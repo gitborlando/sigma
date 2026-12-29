@@ -44,14 +44,16 @@ export const LayerPageListComp: FC<{}> = observer(({}) => {
 })
 
 const cls = classes(css`
-  width: 240px;
-  height: 100%;
-  border-bottom: var(--border-width) solid var(--border-color);
-  &-content {
-    overflow: hidden;
-    align-content: start;
-  }
-  &-resize {
-    cursor: ns-resize;
+  @layer local-components {
+    width: 240px;
+    height: 100%;
+    border-bottom: var(--border-width) solid var(--border-color);
+    &-content {
+      overflow: hidden;
+      align-content: start;
+    }
+    &-resize {
+      cursor: ns-resize;
+    }
   }
 `)

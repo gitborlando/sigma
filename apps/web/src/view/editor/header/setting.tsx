@@ -118,28 +118,32 @@ const SwitchComp: FC<{ value: boolean; onChange: (value: boolean) => void }> = (
 }
 
 export const settingCls = classes(css`
-  padding: 12px;
-  height: fit-content;
+  @layer local-components {
+    padding: 12px;
+    height: fit-content;
+  }
 `)
 
 export const switchCls = classes(css`
-  width: 36px;
-  height: 18px;
-  border-radius: 99px;
-  padding: 3px;
-  cursor: pointer;
-  outline: 1px solid var(--gray-bg);
-
-  &-inner {
-    width: 12px;
-    height: 12px;
+  @layer local-components {
+    width: 36px;
+    height: 18px;
     border-radius: 99px;
-    background-color: #b8b8b8;
-    transition: all 0.3s ease;
+    padding: 3px;
+    cursor: pointer;
+    outline: 1px solid var(--bg-subtle);
 
-    &-checked {
-      background-color: hsl(var(--hue), 100%, 60%);
-      transform: translateX(calc(100% + 6px));
+    &-inner {
+      width: 12px;
+      height: 12px;
+      border-radius: 99px;
+      background-color: #b8b8b8;
+      transition: all 0.3s ease;
+
+      &-checked {
+        background-color: hsl(var(--hue), 100%, 60%);
+        transform: translateX(calc(100% + 6px));
+      }
     }
   }
 `)

@@ -34,11 +34,13 @@ export const FPSComp: FC<{}> = observer(({}) => {
 })
 
 const cls = classes(css`
-  width: fit-content;
-  height: fit-content;
-  position: absolute;
-  top: 20px;
-  right: 10px;
-  font-size: 20px;
-  pointer-events: none;
+  @layer local-components {
+    width: fit-content;
+    height: fit-content;
+    position: absolute;
+    top: 20px;
+    right: 10px;
+    font-size: 20px;
+    pointer-events: none;
+  }
 `)

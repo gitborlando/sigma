@@ -127,7 +127,7 @@ const CooperateObservingBorderComp = observer<{}>(({}) => {
 
 const surfaceCls = classes(css`
   @layer local-components {
-    background-color: var(--gray-bg);
+    background-color: var(--bg-subtle);
     &[data-image-drop]::after {
       content: '';
       position: absolute;

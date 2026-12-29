@@ -36,17 +36,19 @@ export const LayerPageListItemComp: FC<{ id: string }> = observer(({ id }) => {
 })
 
 const cls = classes(css`
-  justify-content: space-between;
-  width: 100%;
-  height: 32px;
-  cursor: pointer;
-  border: 1px solid transparent;
-  font-size: var(--font-size-sm);
-  padding-inline: 12px;
-  &:hover {
-    border: 1px solid var(--color);
-  }
-  &-check {
-    color: var(--color);
+  @layer local-components {
+    justify-content: space-between;
+    width: 100%;
+    height: 32px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    font-size: var(--font-size-sm);
+    padding-inline: 12px;
+    &:hover {
+      border: 1px solid var(--color);
+    }
+    &-check {
+      color: var(--color);
+    }
   }
 `)

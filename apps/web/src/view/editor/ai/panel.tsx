@@ -44,24 +44,26 @@ export const AiPanel = () => {
 }
 
 const cls = classes(css`
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-height: calc(100vh - 100px);
-  overflow-y: auto;
-  & label {
+  @layer local-components {
+    padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-  }
-  & input,
-  & textarea {
-    width: 100%;
-    padding: 7px;
-    border: 1px solid var(--gray-border);
-    border-radius: 4px;
-    background: transparent;
-    color: inherit;
+    gap: 10px;
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+    & label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    & input,
+    & textarea {
+      width: 100%;
+      padding: 7px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+    }
   }
 `)

@@ -97,34 +97,36 @@ const AuthComp: FC<AuthProps> = observer(({ user, onOpenLogin }) => {
 })
 
 const cls = classes(css`
-  height: 48px;
-  padding: 0 20px;
-  justify-content: space-between;
-  border-bottom: var(--border-width) solid var(--border-color);
-  &-title {
-    font-weight: 600;
-    font-size: 18px;
-    color: var(--color);
-    &-icon {
-      width: 80px;
-      height: 40px;
+  @layer local-components {
+    height: 48px;
+    padding: 0 20px;
+    justify-content: space-between;
+    border-bottom: var(--border-width) solid var(--border-color);
+    &-title {
+      font-weight: 600;
+      font-size: 18px;
       color: var(--color);
+      &-icon {
+        width: 80px;
+        height: 40px;
+        color: var(--color);
+      }
+      &-github {
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-content: center;
+        color: black;
+      }
     }
-    &-github {
-      width: 24px;
-      height: 24px;
-      display: grid;
-      place-content: center;
-      color: black;
+    &-right {
+      justify-content: flex-end;
     }
-  }
-  &-right {
-    justify-content: flex-end;
-  }
-  &-avatar {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    cursor: pointer;
+    &-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
   }
 `)

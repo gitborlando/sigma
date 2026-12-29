@@ -101,7 +101,9 @@ export const PickerSolidComp: FC<{ fill: S.FillColor; index: number }> = observe
 )
 
 const cls = classes(css`
-  &-content {
-    padding: 12px;
+  @layer local-components {
+    &-content {
+      padding: 12px;
+    }
   }
 `)

@@ -17,7 +17,9 @@ export const LayerNodeTreeComp: FC<{}> = observer(({}) => {
 })
 
 const cls = classes(css`
-  width: 100%;
-  height: 100%;
-  min-height: 0;
+  @layer local-components {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
 `)

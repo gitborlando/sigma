@@ -23,27 +23,29 @@
   }
 }
 
-#root {
-  width: 100vw;
-  height: 100vh;
-  overflow: hidden;
-  background-color: white;
-}
+@layer base {
+  #root {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background-color: white;
+  }
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
 
-::-webkit-scrollbar-thumb {
-  border-radius: 3px;
-  background: rgba(0, 0, 0, 0.2);
-}
+  ::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.2);
+  }
 
-::-webkit-scrollbar-button {
-  display: none;
-}
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
 
-body {
-  font-family: var(--font-sans);
+  body {
+    font-family: var(--font-sans);
+  }
 }

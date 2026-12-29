@@ -245,69 +245,75 @@ const GeomItem: FC<{
 )
 
 const designGeomCls = classes(css`
-  padding: 12px;
-  height: fit-content;
-  border-bottom: var(--border-width) solid var(--border-color);
+  @layer local-components {
+    padding: 12px;
+    height: fit-content;
+    border-bottom: var(--border-width) solid var(--border-color);
 
-  &-size {
-    grid-column: 1 / -1;
-  }
-  &-lock-aspect-ratio {
-    position: absolute;
-    z-index: 1;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    background: transparent;
-    color: rgba(0, 0, 0, 0.65);
-    &:hover,
-    &[data-active='true'] {
+    &-size {
+      grid-column: 1 / -1;
+    }
+    &-lock-aspect-ratio {
+      position: absolute;
+      z-index: 1;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
       background: transparent;
-      color: var(--color);
+      color: rgba(0, 0, 0, 0.65);
+      &:hover,
+      &[data-active='true'] {
+        background: transparent;
+        color: var(--color);
+      }
     }
   }
 `)
 
 const flipCls = classes(css`
-  overflow: hidden;
-  border-radius: var(--radius-md);
+  @layer local-components {
+    overflow: hidden;
+    border-radius: var(--radius-md);
 
-  &-button {
-    width: 100%;
-    border-radius: 0;
-    background: var(--gray-bg);
-    & + & {
-      border-left: 1px solid var(--gray-border);
+    &-button {
+      width: 100%;
+      border-radius: 0;
+      background: var(--bg-subtle);
+      & + & {
+        border-left: 1px solid var(--border-color);
+      }
     }
   }
 `)
 
 const arcGeomCls = classes(css`
-  grid-column: 1 / -1;
-  overflow: hidden;
-  background: var(--gray-bg);
-  border-radius: var(--radius-md);
-  &:focus-within {
-    background: white;
-    outline: 1px solid var(--color);
-    outline-offset: -1px;
-  }
-
-  &-input {
-    border-radius: 0;
-    background: transparent;
+  @layer local-components {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    background: var(--bg-subtle);
+    border-radius: var(--radius-md);
     &:focus-within {
-      position: relative;
-      z-index: 1;
-      outline: none;
+      background: white;
+      outline: 1px solid var(--color);
+      outline-offset: -1px;
+    }
+
+    &-input {
+      border-radius: 0;
       background: transparent;
+      &:focus-within {
+        position: relative;
+        z-index: 1;
+        outline: none;
+        background: transparent;
+      }
+      & + & {
+        border-left: 1px solid var(--border-color);
+      }
     }
-    & + & {
-      border-left: 1px solid var(--gray-border);
+    &-slide-handle {
+      width: 4px;
+      height: 16px;
     }
-  }
-  &-slide-handle {
-    width: 4px;
-    height: 16px;
   }
 `)

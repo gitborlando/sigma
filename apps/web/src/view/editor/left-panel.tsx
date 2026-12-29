@@ -15,5 +15,7 @@ export const LeftPanelComp: FC<{}> = observer(({}) => {
 })
 
 const cls = classes(css`
-  border-right: var(--border-width) solid var(--border-color);
+  @layer local-components {
+    border-right: var(--border-width) solid var(--border-color);
+  }
 `)

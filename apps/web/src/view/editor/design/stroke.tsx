@@ -373,33 +373,35 @@ const StrokeSettingRow: FC<{ label: string; children: ReactNode }> = ({
 )
 
 const cls = classes(css`
-  &-body {
-    width: 100%;
-  }
-  &-mixed-strokes {
-    opacity: 0.65;
-  }
-  &-align {
-    width: 100%;
-    height: 30px;
-  }
-  &-side-menu {
-    width: 120px;
-  }
-  &-segments {
-    width: fit-content;
-    height: 30px;
-    justify-self: end;
-  }
-  &-field-label {
-    color: rgba(0, 0, 0, 0.5);
-    font-size: 12px;
-  }
-  &-settings-panel {
-    max-height: calc(100vh - 16px);
-  }
-  &-settings-body {
-    padding: 12px;
-    overflow-y: auto;
+  @layer local-components {
+    &-body {
+      width: 100%;
+    }
+    &-mixed-strokes {
+      opacity: 0.65;
+    }
+    &-align {
+      width: 100%;
+      height: 30px;
+    }
+    &-side-menu {
+      width: 120px;
+    }
+    &-segments {
+      width: fit-content;
+      height: 30px;
+      justify-self: end;
+    }
+    &-field-label {
+      color: rgba(0, 0, 0, 0.5);
+      font-size: 12px;
+    }
+    &-settings-panel {
+      max-height: calc(100vh - 16px);
+    }
+    &-settings-body {
+      padding: 12px;
+      overflow-y: auto;
+    }
   }
 `)

@@ -31,25 +31,27 @@ export const DesignFieldContentComp: FC<{ children: ReactNode }> = observer(
 )
 
 const cls = classes(css`
-  padding-inline: 12px 6px;
-  padding-top: 6px;
-  height: fit-content;
-  border-bottom: var(--border-width) solid var(--border-color);
-  &-header {
-    height: 28px;
-    margin-bottom: 6px;
-    &-title {
-      font-size: var(--font-size-sm);
-      font-weight: var(--font-weight-heading);
-      line-height: var(--line-height-head);
-      color: #2e2e2e;
+  @layer local-components {
+    padding-inline: 12px 6px;
+    padding-top: 6px;
+    height: fit-content;
+    border-bottom: var(--border-width) solid var(--border-color);
+    &-header {
+      height: 28px;
+      margin-bottom: 6px;
+      &-title {
+        font-size: var(--font-size-sm);
+        font-weight: var(--font-weight-heading);
+        line-height: var(--line-height-head);
+        color: #2e2e2e;
+      }
+      &-slot {
+        justify-content: end;
+      }
     }
-    &-slot {
-      justify-content: end;
+    &-content {
+      align-content: start;
+      margin-bottom: 12px;
     }
-  }
-  &-content {
-    align-content: start;
-    margin-bottom: 12px;
   }
 `)

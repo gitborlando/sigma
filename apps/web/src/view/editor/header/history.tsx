@@ -99,23 +99,25 @@ const HistoryItemComp: FC<{ info: UndoInfo; active: boolean }> = observer(
 )
 
 const cls = classes(css`
-  &-item {
-    width: 100%;
-    height: 36px;
-    padding-inline: 12px 8px;
-    border-bottom: 1px solid var(--gray-border);
-    font-size: var(--font-size-sm);
-    &[data-active='true'] {
-      background-color: var(--color-bg-half);
-      color: var(--color);
+  @layer local-components {
+    &-item {
+      width: 100%;
+      height: 36px;
+      padding-inline: 12px 8px;
+      border-bottom: 1px solid var(--border-color);
+      font-size: var(--font-size-sm);
+      &[data-active='true'] {
+        background-color: var(--color-bg-half);
+        color: var(--color);
+      }
     }
-  }
-  &-copy {
-    opacity: 0;
-    pointer-events: none;
-  }
-  &-item:hover &-copy {
-    opacity: 1;
-    pointer-events: auto;
+    &-copy {
+      opacity: 0;
+      pointer-events: none;
+    }
+    &-item:hover &-copy {
+      opacity: 1;
+      pointer-events: auto;
+    }
   }
 `)

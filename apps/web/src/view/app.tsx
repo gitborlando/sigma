@@ -1,6 +1,5 @@
 import './app.css'
 import './i18n/config'
-import 'src/view/styles/color'
 
 import { preventDefault } from '@gitborlando/utils/browser'
 import { QueryClientContext } from '@tanstack/react-query'
