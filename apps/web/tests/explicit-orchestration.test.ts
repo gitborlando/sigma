@@ -334,7 +334,7 @@ describe('read-only commands', () => {
       'move to bottom',
       ...editor.create.createTypes,
       'pen',
-      '保存',
+      'save',
     ]
     const writeCommands = writes.map((name) => {
       const entry = commands.find((candidate) => candidate.name === name)
@@ -353,10 +353,10 @@ describe('read-only commands', () => {
         'move',
         'select all nodes',
         ...command.viewGroup.map(({ name }) => name),
-        '导出 PNG 1x',
-        '导出 PNG 2x',
-        '导出 SVG',
-        '导出 JSON',
+        'export PNG 1x',
+        'export PNG 2x',
+        'export SVG',
+        'export project JSON',
       ]),
     )
     for (const name of writes) expect(available).not.toContain(name)

@@ -360,26 +360,26 @@ export class Command extends Service {
   get viewGroup() {
     return [
       {
-        name: '适应全部',
+        name: t('zoom to fit all'),
         keywords: 'fit all zoom',
         shortcut: 'shift+1',
         callback: this.viewportAction.zoomToFitAll,
       },
       {
-        name: '适应选区',
+        name: t('zoom to fit selection'),
         keywords: 'fit selection zoom',
         shortcut: 'shift+2',
         when: () => !!this.select.selectIds.length,
         callback: this.viewportAction.zoomToFitSelection,
       },
       {
-        name: '缩放到 100%',
+        name: t('zoom to 100'),
         keywords: 'zoom actual size',
         shortcut: 'shift+0',
         callback: () => this.stageViewport.updateZoom(1),
       },
       {
-        name: '切换吸附网格',
+        name: t('toggle snap to grid'),
         keywords: 'toggle snap grid',
         callback: () =>
           (this.setting.values.snapToGrid = !this.setting.values.snapToGrid),
@@ -390,25 +390,29 @@ export class Command extends Service {
   get fileGroup() {
     return [
       {
-        name: '保存',
+        name: t('save'),
         keywords: 'save',
         shortcut: 'ctrl+s',
         when: () => this.session.mode === 'cloud' && !this.yDoc.saveBlocked,
         callback: this.session.saveCurrentFile,
       },
       {
-        name: '导出 PNG 1x',
+        name: t('export PNG 1x'),
         keywords: 'export',
         callback: () => this.docExporter.exportPng(1),
       },
       {
-        name: '导出 PNG 2x',
+        name: t('export PNG 2x'),
         keywords: 'export',
         callback: () => this.docExporter.exportPng(2),
       },
-      { name: '导出 SVG', keywords: 'export', callback: this.docExporter.exportSvg },
       {
-        name: '导出 JSON',
+        name: t('export SVG'),
+        keywords: 'export',
+        callback: this.docExporter.exportSvg,
+      },
+      {
+        name: t('export project JSON'),
         keywords: 'export',
         callback: this.docExporter.exportJson,
       },
@@ -428,7 +432,7 @@ export class Command extends Service {
       }))
 
     return [
-      ...categorize('工具 / Tools', this.createShapeGroup, [
+      ...categorize(t('tools'), this.createShapeGroup, [
         '选择 select',
         '抓手 hand pan move',
         '画板 frame',
@@ -438,7 +442,7 @@ export class Command extends Service {
         '文本 text',
       ]),
       ...categorize(
-        '编辑 / Edit',
+        t('edit'),
         [
           ...this.undoRedoGroup,
           ...this.copyPasteGroup,
@@ -455,14 +459,14 @@ export class Command extends Service {
           '删除 delete backspace',
         ],
       ),
-      ...categorize('图层 / Layers', this.nodeReHierarchyGroup, [
+      ...categorize(t('layers'), this.nodeReHierarchyGroup, [
         '上移 move up',
         '下移 move down',
         '置顶 move to top',
         '置底 move to bottom',
       ]),
-      ...categorize('视图 / View', this.viewGroup),
-      ...categorize('文件与导出 / File', this.fileGroup),
+      ...categorize(t('view'), this.viewGroup),
+      ...categorize(t('file and export'), this.fileGroup),
     ]
   }
 

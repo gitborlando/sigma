@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   type ComponentPropsWithoutRef,
+  type MouseEvent,
 } from 'react'
 import { Input } from 'src/view/component/control/input'
 import { mergeRefs } from 'src/view/component/utils/merge-refs'
@@ -14,7 +15,7 @@ type EditableTextProps = Omit<ComponentPropsWithoutRef<'div'>, 'onDoubleClick'> 
   value: string
   onCommit: (value: string) => void
   onCancel?: () => void
-  onDoubleClick?: () => void
+  onDoubleClick?: (event: MouseEvent<HTMLDivElement>) => void
 }
 
 export const EditableText = forwardRef<HTMLInputElement, EditableTextProps>(

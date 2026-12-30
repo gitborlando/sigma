@@ -116,13 +116,13 @@ export const DesignExportPanelComp = observer(() => {
             onClick={() => void exportFile(docExporter.exportSvg)}>
             SVG
           </Btn>
-          <Btn
-            size='xs'
-            disabled={busy}
-            onClick={() => void exportFile(docExporter.exportJson)}>
-            JSON
-          </Btn>
         </div>
+        <Btn
+          size='xs'
+          disabled={busy}
+          onClick={() => void exportFile(docExporter.exportJson)}>
+          {t('export project JSON')}
+        </Btn>
         {error && <Text role='alert'>{t('could not export file')}</Text>}
       </DesignFieldContentComp>
     </DesignFieldComp>
@@ -159,7 +159,7 @@ const presetCls = classes(css`
 const exportsCls = classes(css`
   @layer local-components {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-xs);
   }
 `)

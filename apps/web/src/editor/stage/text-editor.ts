@@ -1,12 +1,12 @@
 import autoBind from 'auto-bind'
-import { action, makeObservable, observable } from 'mobx'
+import { action, computed, makeObservable, observable } from 'mobx'
 import { Service, inject } from '@gitborlando/di-service'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 
 export class StageTextEditor extends Service {
   @observable editingNodeId = ''
   @observable draftContent = ''
-  private initialContent = ''
+  @observable private initialContent = ''
 
   constructor(private readonly yDoc = inject(YDoc)) {
     super()
@@ -28,6 +28,21 @@ export class StageTextEditor extends Service {
     this.draftContent = content
   }
 
+  @computed get hasRemoteConflict() {
+    if (!this.editingNodeId) return false
+
+    const node = this.yDoc.observedGraph(this.editingNodeId)
+    return (
+      node?.type === 'node' &&
+      node.variant === 'text' &&
+      node.content !== this.initialContent
+    )
+  }
+
+  @action adoptRemote() {
+    this.cancel()
+  }
+
   @action consumeDraft() {
     if (!this.editingNodeId) return
     if (this.yDoc.readOnly) {
@@ -38,8 +53,9 @@ export class StageTextEditor extends Service {
     const nodeId = this.editingNodeId
     const content = this.draftContent
     const changed = content !== this.initialContent
+    const remoteChanged = this.hasRemoteConflict
     this.cancel()
-    return { nodeId, content, changed }
+    return { nodeId, content, changed, remoteChanged }
   }
 
   cancelIfMissing(isValid: (id: string) => boolean) {

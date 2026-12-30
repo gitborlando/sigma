@@ -1,5 +1,6 @@
 import { css } from '@emotion/css'
 import { observer } from 'mobx-react-lite'
+import { t } from 'src/shared/i18n'
 import { type FC } from 'react'
 import type { PaintChannel } from 'src/editor/action/style'
 import { G } from 'src/view/component/primitive/grid'
@@ -27,7 +28,7 @@ export const PickerImageComp: FC<{
       <G center className={cls('content')}>
         <G center className={cls('mask')}>
           <G center className={cls('mask-change')} onClick={uploadImage}>
-            更换图片
+            {t('replace image')}
           </G>
         </G>
         <ImgComp id={fill.url} />

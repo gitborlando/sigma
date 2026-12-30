@@ -2,6 +2,7 @@ import { css } from '@emotion/css'
 import { observer } from 'mobx-react-lite'
 import { type FC } from 'react'
 import { Assets } from 'src/view/assets/assets'
+import { t } from 'src/shared/i18n'
 import { G } from 'src/view/component/primitive/grid'
 import { classes } from 'src/view/styles/classes'
 import { stopPropagation } from '@gitborlando/utils/browser'
@@ -86,12 +87,15 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
         {!isParent && <G style={{ width: 12, height: 12 }} />}
         <LayerNodeIcon node={node} />
         <EditableText
+          className={cls('name')}
           editing={!yDoc.readOnly && nodeAction.renamingNodeId === id}
-          value={name || '未命名'}
+          value={name || t('untitled')}
           onCommit={(name) => nodeAction.renameNode(id, name)}
           onCancel={() => (nodeAction.renamingNodeId = '')}
           onDoubleClick={
-            yDoc.readOnly ? undefined : () => (nodeAction.renamingNodeId = id)
+            yDoc.readOnly
+              ? undefined
+              : stopPropagation(() => (nodeAction.renamingNodeId = id))
           }
         />
       </G>
@@ -120,6 +124,10 @@ const cls = classes(css`
     cursor: pointer;
     border: var(--border-width) solid transparent;
     font-size: var(--font-size-sm);
+    &-name {
+      justify-self: start;
+      max-width: 100%;
+    }
     &:hover,
     &[data-hover='true'] {
       border-color: var(--color);

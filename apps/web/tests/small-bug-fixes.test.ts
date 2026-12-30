@@ -1,18 +1,29 @@
 import { ServiceContainer } from '@gitborlando/di-service'
 import { Dragger } from '@gitborlando/toolkit/browser'
 import { createTraverser } from '@gitborlando/toolkit/traverser'
+import { NodeAction } from 'src/editor/action/node'
+import { Undo } from 'src/editor/action/undo'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { DocFinder } from 'src/editor/doc/finder'
 import { DocHelper } from 'src/editor/doc/helper'
+import { DocMutator } from 'src/editor/doc/mutator'
+import { ElemDrawer } from 'src/editor/render/elem/drawer'
+import { RenderTree } from 'src/editor/render/tree'
 import type { RenderSurface } from 'src/editor/render/surface'
 import { Select } from 'src/editor/select'
+import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { Uploader } from 'src/global/resource/uploader'
-import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
+import en from 'src/shared/i18n/locales/en.json'
+import zh from 'src/shared/i18n/locales/zh.json'
+import { afterEach, assert, expect, it, onTestFinished, vi } from 'vitest'
+import * as Y from 'yjs'
 
 vi.mock('src/shared/i18n', () => ({ t: (key: string) => key }))
+vi.mock('src/editor/render/elem/drawer', () => ({ ElemDrawer: class {} }))
+vi.mock('src/editor/render/tree', () => ({ RenderTree: class {} }))
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -101,18 +112,106 @@ it.each(['mouseup', 'dispose'])('handles pending drag movement on %s', (ending) 
 })
 
 const setupEditor = () => {
-  const services = new ServiceContainer({
-    index: DocIndex,
-    finder: DocFinder,
-    yDoc: YDoc,
-    helper: DocHelper,
-    select: Select,
-    viewport: StageViewport,
-    creator: DocCreator,
-  })
+  const services = new ServiceContainer(
+    {
+      index: DocIndex,
+      finder: DocFinder,
+      yDoc: YDoc,
+      helper: DocHelper,
+      select: Select,
+      viewport: StageViewport,
+      creator: DocCreator,
+      undo: Undo,
+      mutator: DocMutator,
+      textEditor: StageTextEditor,
+      nodeAction: NodeAction,
+    },
+    {
+      providers: [
+        { provide: RenderTree, useValue: {} },
+        { provide: ElemDrawer, useValue: { textBreaker: { breakText: () => [] } } },
+      ],
+    },
+  )
   onTestFinished(() => services.dispose())
   return services
 }
+
+const setupText = () => {
+  const services = setupEditor()
+  const creator = services.resolve('creator')
+  const doc = creator.doc()
+  const page = doc.graphs[doc.meta.pageIds[0]]
+  assert(page.type === 'page')
+  const text = creator.text({ content: 'original' })
+  creator.addChild(doc, page, text)
+  creator.addPageToDoc(doc, creator.page())
+  const yDoc = services.resolve('yDoc')
+  yDoc.create(doc)
+  services.resolve('select').selectPage(page.id)
+  const undo = services.resolve('undo')
+  undo.setup()
+  return { services, yDoc, undo, textId: text.id }
+}
+
+it.each(['adopt', 'unchanged', 'commit', 'cancel', 'consume'])(
+  'handles remote text changes on %s',
+  async (choice) => {
+    const { services, yDoc, undo, textId } = setupText()
+    const editor = services.resolve('textEditor')
+    const action = services.resolve('nodeAction')
+    action.startTextEdit(textId)
+    if (choice !== 'unchanged') editor.updateDraft('mine')
+    expect(editor.hasRemoteConflict).toBe(false)
+
+    const peer = setupEditor()
+    const remote = peer.resolve('yDoc')
+    await remote.open('peer', { persist: false })
+    Y.applyUpdate(remote.yDoc, Y.encodeStateAsUpdate(yDoc.yDoc))
+    peer.resolve('mutator').setNodeFields<S.Text>(textId, { content: 'latest' })
+    Y.applyUpdate(yDoc.yDoc, Y.encodeStateAsUpdate(remote.yDoc), 'remote')
+    expect(editor.hasRemoteConflict).toBe(true)
+
+    if (choice === 'adopt') editor.adoptRemote()
+    else if (choice === 'cancel') editor.cancel()
+    else if (choice === 'consume')
+      expect(editor.consumeDraft()).toEqual({
+        nodeId: textId,
+        content: 'mine',
+        changed: true,
+        remoteChanged: true,
+      })
+    else action.commitTextEdit()
+
+    expect(editor.hasRemoteConflict).toBe(false)
+    expect(editor.editingNodeId).toBe('')
+    expect(editor.draftContent).toBe('')
+    if (choice === 'commit') {
+      expect(yDoc.doc.graphs[textId]).toMatchObject({ content: 'mine' })
+      undo.undo()
+    } else expect(undo.stack).toHaveLength(0)
+    expect(yDoc.doc.graphs[textId]).toMatchObject({ content: 'latest' })
+  },
+)
+
+it('round-trips the entire project through JSON without losing page or node fields', () => {
+  const { yDoc } = setupText()
+  expect(JSON.parse(JSON.stringify(yDoc.doc))).toStrictEqual(yDoc.doc)
+})
+
+it('keeps both locales symmetric and translates the missing editor keys', () => {
+  expect(Object.keys(en).sort()).toEqual(Object.keys(zh).sort())
+  for (const key of [
+    'print doc of one page',
+    'rename node',
+    'change image fill',
+    'moved nodes',
+    'lock aspect ratio',
+  ] as const) {
+    expect(en[key]).toBeTruthy()
+    expect(zh[key]).toBeTruthy()
+  }
+})
 
 it.each([
   [4, -7, false, -4, 7],

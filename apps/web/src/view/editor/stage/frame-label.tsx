@@ -1,6 +1,7 @@
 import { css } from '@emotion/css'
 import { AABB } from '@gitborlando/geo'
 import { observer } from 'mobx-react-lite'
+import { t } from 'src/shared/i18n'
 import { classes } from 'src/view/styles/classes'
 import { stopPropagation } from '@gitborlando/utils/browser'
 import { Matrix, MRect } from 'src/editor/geometry'
@@ -85,7 +86,7 @@ const FrameLabel = observer(({ id }: { id: ID }) => {
         if (!stageTransformer.isMoving && stageEvent.hintId === frame.id)
           stageEvent.hintId = undefined
       }}>
-      {frame.name || 'no name'}
+      {frame.name || t('untitled')}
     </Text>
   )
 })

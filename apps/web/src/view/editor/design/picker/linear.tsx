@@ -43,7 +43,7 @@ const StopsBar: FC<{
   index: number
   stopIndex: number
   setStopIndex: (index: number) => void
-}> = ({ fill, channel, index, stopIndex, setStopIndex }) => {
+}> = observer(({ fill, channel, index, stopIndex, setStopIndex }) => {
   const { edit, commit } = useFillEdit(channel, index, t('move gradient point'))
   const stopBarRef = useRef<HTMLDivElement>(null)
   const drag = useRef({ x: 0, offset: 0 })
@@ -84,7 +84,7 @@ const StopsBar: FC<{
       </G>
     </G>
   )
-}
+})
 
 const cls = classes(css`
   @layer local-components {

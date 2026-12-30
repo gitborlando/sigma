@@ -4,6 +4,7 @@ import { t } from 'src/shared/i18n'
 import { classes } from 'src/view/styles/classes'
 import type { KeyboardEvent } from 'react'
 import { Matrix } from 'src/editor/geometry'
+import { Btn } from 'src/view/component/primitive/btn'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const StageTextEditorComp = observer(() => {
@@ -46,33 +47,76 @@ export const StageTextEditorComp = observer(() => {
   }
 
   return (
-    <textarea
-      key={editingNodeId}
-      autoFocus
-      data-stage-overlay=''
-      aria-label={t('edit text')}
-      className={editorCls()}
-      style={{
-        transform: `matrix(${matrix.tuple().join(',')})`,
-        width: node.width,
-        minHeight: Math.max(node.height, lineHeight),
-        fontSize,
-        lineHeight: `${lineHeight}px`,
-        fontFamily: fontFamily.toString(),
-        fontWeight,
-        fontStyle,
-        letterSpacing,
-        textAlign: align,
-        color: fill?.type === 'color' ? fill.color : undefined,
-        opacity: node.opacity * (fill?.alpha ?? 1),
-      }}
-      value={draftContent}
-      onChange={(event) => updateDraft(event.currentTarget.value)}
-      onKeyDown={onKeyDown}
-      onBlur={nodeAction.commitTextEdit}
-    />
+    <>
+      {stageTextEditor.hasRemoteConflict && (
+        <TextConflictBar left={matrix.tx} top={matrix.ty} />
+      )}
+      <textarea
+        key={editingNodeId}
+        autoFocus
+        data-stage-overlay=''
+        aria-label={t('edit text')}
+        className={editorCls()}
+        style={{
+          transform: `matrix(${matrix.tuple().join(',')})`,
+          width: node.width,
+          minHeight: Math.max(node.height, lineHeight),
+          fontSize,
+          lineHeight: `${lineHeight}px`,
+          fontFamily: fontFamily.toString(),
+          fontWeight,
+          fontStyle,
+          letterSpacing,
+          textAlign: align,
+          color: fill?.type === 'color' ? fill.color : undefined,
+          opacity: node.opacity * (fill?.alpha ?? 1),
+        }}
+        value={draftContent}
+        onChange={(event) => updateDraft(event.currentTarget.value)}
+        onKeyDown={onKeyDown}
+        onBlur={nodeAction.commitTextEdit}
+      />
+    </>
   )
 })
+
+const TextConflictBar = observer(({ left, top }: { left: number; top: number }) => {
+  const { stageTextEditor, nodeAction } = useEditorServices()
+  return (
+    <div
+      className={conflictCls()}
+      data-stage-overlay=''
+      style={{ left, top }}
+      onMouseDown={(event) => event.preventDefault()}>
+      <span role='status'>{t('text updated by collaborator')}</span>
+      <Btn size='xs' variant='outline' onClick={stageTextEditor.adoptRemote}>
+        {t('use latest')}
+      </Btn>
+      <Btn size='xs' variant='solid' onClick={nodeAction.commitTextEdit}>
+        {t('keep mine')}
+      </Btn>
+    </div>
+  )
+})
+
+const conflictCls = classes(css`
+  @layer local-components {
+    position: absolute;
+    transform: translateY(calc(-100% - var(--space-xs)));
+    z-index: var(--z-panel);
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-xs) var(--space-sm);
+    width: max-content;
+    font-size: var(--font-size-sm);
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+  }
+`)
 
 const editorCls = classes(css`
   @layer local-components {
