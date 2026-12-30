@@ -2,8 +2,8 @@ import { css } from '@emotion/css'
 import { observer } from 'mobx-react-lite'
 import { useEffect, useId, useRef, useState } from 'react'
 import { classes } from 'src/view/styles/classes'
-import { Dialog } from '@ark-ui/react/dialog'
-import { Portal } from '@ark-ui/react/portal'
+import { Dialog } from 'src/view/component/control/dialog'
+import { t } from 'src/shared/i18n'
 import { Search } from 'lucide-react'
 import { formatShortcut, formatShortcutKeys, isMac } from 'src/shared/shortcut'
 import { Input } from 'src/view/component/control/input'
@@ -14,42 +14,36 @@ import { Lucide } from 'src/view/component/primitive/lucide'
 import { Text } from 'src/view/component/primitive/text'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
-export const CommandPaletteButton = () => {
+export const CommandPaletteButton = observer(() => {
   const { command } = useEditorServices()
   return (
     <Btn
       variant='ghost'
-      aria-label='搜索命令'
+      aria-label={t('search commands')}
       onClick={command.openPalette}
       icon={<Lucide icon={Search} />}>
       <Kbd keys={formatShortcutKeys('ctrl+k')} separator={isMac ? '' : '+'} />
     </Btn>
   )
-}
+})
 
 export const CommandPalette = observer(() => {
   const { command } = useEditorServices()
   const input = useRef<HTMLInputElement>(null)
 
   return (
-    <Dialog.Root
+    <Dialog
+      className={paletteCls('content')}
+      title={t('command palette')}
       open={command.paletteOpen}
-      onOpenChange={({ open }) => {
+      onOpenChange={(open) => {
         if (!open) command.closePalette()
       }}
       initialFocusEl={() => input.current}
       lazyMount
       unmountOnExit>
-      <Portal>
-        <Dialog.Backdrop className={paletteCls('backdrop')} />
-        <Dialog.Positioner className={paletteCls('positioner')}>
-          <Dialog.Content className={paletteCls('content')}>
-            <Dialog.Title>命令面板</Dialog.Title>
-            {command.paletteOpen && <PaletteSearch input={input} />}
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
+      {command.paletteOpen && <PaletteSearch input={input} />}
+    </Dialog>
   )
 })
 
@@ -102,16 +96,16 @@ const PaletteSearch = observer(
             setHighlight(0)
           }}
           role='combobox'
-          aria-label='搜索命令'
+          aria-label={t('search commands')}
           aria-expanded
           aria-controls={listId}
           aria-activedescendant={activeId}
-          placeholder='搜索工具、操作或快捷键…'
+          placeholder={t('search commands placeholder')}
           onKeyDown={handleKey}
           prefix={<Lucide icon={Search} />}
         />
         <ScrollArea className={paletteCls('results')}>
-          <div role='listbox' aria-label='搜索结果' id={listId}>
+          <div role='listbox' aria-label={t('search results')} id={listId}>
             {matches.map((entry, position) => (
               <Btn
                 key={entry.name}
@@ -138,7 +132,7 @@ const PaletteSearch = observer(
           </div>
           {!matches.length && (
             <Text className={paletteCls('empty')} tone='muted'>
-              没有匹配的命令
+              {t('no matching commands')}
             </Text>
           )}
         </ScrollArea>
@@ -149,33 +143,8 @@ const PaletteSearch = observer(
 
 const paletteCls = classes(css`
   @layer local-components {
-    &-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: var(--z-popover);
-      background: var(--bg-scrim);
-    }
-    &-positioner {
-      position: fixed;
-      inset: 0;
-      z-index: var(--z-popover);
-      display: grid;
-      align-items: start;
-      justify-items: center;
-      padding: max(var(--space-2xl), 12vh) var(--space-xl) var(--space-xl);
-    }
     &-content {
-      display: grid;
       width: min(100%, var(--palette-width));
-      gap: var(--space-md);
-      padding: var(--space-xl);
-      border-radius: var(--radius-md);
-      background: var(--bg-surface);
-      box-shadow: var(--shadow-md);
-      & h2 {
-        margin: 0;
-        font-size: var(--font-size-lg);
-      }
     }
     &-results {
       max-height: min(var(--palette-height), 60vh);

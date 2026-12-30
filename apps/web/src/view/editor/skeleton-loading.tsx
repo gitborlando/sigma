@@ -1,6 +1,6 @@
 import { css, keyframes } from '@emotion/css'
 import type { FC } from 'react'
-import { classes } from 'src/view/styles/classes'
+import { classes, withCssVars } from 'src/view/styles/classes'
 
 const pulseBar = keyframes`
   0%, 100% { opacity: 0.65; }
@@ -12,34 +12,44 @@ const pulseLogo = keyframes`
   50% { opacity: 0.85; transform: scale(1.03); }
 `
 
+const Bar = ({ width, height }: { width: number; height: number }) => (
+  <div
+    className={cls('bar')}
+    style={withCssVars(undefined, {
+      '--bar-width': `${width}px`,
+      '--bar-height': `${height}px`,
+    })}
+  />
+)
+
 const leftLayers = [112, 88, 130, 98]
 
 export const SkeletonLoading: FC = () => (
   <div className={cls()} role='status' aria-label='Loading editor'>
     <div className={cls('header')}>
       <div className={cls('header-bars')}>
-        <div className={cls('bar')} style={{ width: 232, height: 12 }} />
-        <div className={cls('bar')} style={{ width: 282, height: 12 }} />
+        <Bar width={232} height={12} />
+        <Bar width={282} height={12} />
       </div>
     </div>
 
     <div className={cls('body')}>
       <div className={cls('left')}>
         <div className={cls('left-group')}>
-          <div className={cls('bar')} style={{ width: 190, height: 10 }} />
+          <Bar width={190} height={10} />
           <div className={cls('row')}>
-            <div className={cls('bar')} style={{ width: 16, height: 16 }} />
-            <div className={cls('bar')} style={{ width: 86, height: 10 }} />
+            <Bar width={16} height={16} />
+            <Bar width={86} height={10} />
           </div>
         </div>
         <div className={cls('divider')} />
         <div className={cls('left-group')}>
-          <div className={cls('bar')} style={{ width: 56, height: 10 }} />
+          <Bar width={56} height={10} />
           <div className={cls('layer-list')}>
             {leftLayers.map((width, index) => (
               <div className={cls('row')} key={index}>
-                <div className={cls('bar')} style={{ width: 14, height: 14 }} />
-                <div className={cls('bar')} style={{ width, height: 10 }} />
+                <Bar width={14} height={14} />
+                <Bar width={width} height={10} />
               </div>
             ))}
           </div>
@@ -62,26 +72,26 @@ export const SkeletonLoading: FC = () => (
       <div className={cls('right')}>
         <div className={cls('right-group')}>
           <div className={cls('tabs')}>
-            <div className={cls('bar')} style={{ width: 46, height: 12 }} />
-            <div className={cls('bar')} style={{ width: 46, height: 12 }} />
-            <div className={cls('bar')} style={{ width: 46, height: 12 }} />
-            <div className={cls('bar')} style={{ width: 46, height: 12 }} />
+            <Bar width={46} height={12} />
+            <Bar width={46} height={12} />
+            <Bar width={46} height={12} />
+            <Bar width={46} height={12} />
           </div>
           <div className={cls('section')}>
-            <div className={cls('bar')} style={{ width: 62, height: 10 }} />
+            <Bar width={62} height={10} />
             <div className={cls('inputs')}>
-              <div className={cls('bar')} style={{ width: 96, height: 28 }} />
-              <div className={cls('bar')} style={{ width: 100, height: 28 }} />
+              <Bar width={96} height={28} />
+              <Bar width={100} height={28} />
             </div>
-            <div className={cls('bar')} style={{ width: 180, height: 9 }} />
+            <Bar width={180} height={9} />
           </div>
           <div className={cls('section')}>
-            <div className={cls('bar')} style={{ width: 62, height: 10 }} />
+            <Bar width={62} height={10} />
             <div className={cls('inputs')}>
-              <div className={cls('bar')} style={{ width: 96, height: 28 }} />
-              <div className={cls('bar')} style={{ width: 100, height: 28 }} />
+              <Bar width={96} height={28} />
+              <Bar width={100} height={28} />
             </div>
-            <div className={cls('bar')} style={{ width: 180, height: 9 }} />
+            <Bar width={180} height={9} />
           </div>
         </div>
       </div>
@@ -189,6 +199,8 @@ const cls = classes(css`
     }
 
     &-bar {
+      width: var(--bar-width);
+      height: var(--bar-height);
       border-radius: var(--radius-sm);
       background: var(--bg-hover);
     }

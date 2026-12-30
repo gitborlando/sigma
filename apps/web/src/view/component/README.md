@@ -13,6 +13,7 @@
 | 执行命令或打开右键菜单                 | [Menu](control/menu.tsx)                                                                                                                                                                                           | 菜单项在执行动作，而不是给表单选值；选值用 Select。                                                                                                           |
 | 调范围值、开关设置、勾选列表           | [Slider](control/slider.tsx)、[Switch](control/switch.tsx)、[Checkbox](control/checkbox.tsx)                                                                                                                       | 拖动选范围值用 Slider；立即开关一项功能用 Switch；勾选、批量选择或半选用 Checkbox。                                                                           |
 | 悬浮提示、可交互小浮层、可拖动面板     | [Tooltip](control/tooltip.tsx)、[Popover](control/popover.tsx)、[FloatingPanel](pattern/floating-panel.tsx)                                                                                                        | 纯提示用 Tooltip；需要点按钮或填表单用 Popover；可拖动用 FloatingPanel，编辑器里需要记住位置或自动弹出时用 [EditorPanel](../editor/common/editor-panel.tsx)。 |
+| 模态对话框                             | [Dialog](control/dialog.tsx)                                                                                                                                                                                       | 需要聚焦并阻止背景交互时使用。                                                                                                                                |
 | 让区域独立滚动                         | [ScrollArea](control/scroll-area.tsx)                                                                                                                                                                              | 用 orientation 设滚动方向，外层先给出可用尺寸。                                                                                                               |
 
 先在开发态 `/ui-kit` 看交互，再按组件文件路径显式导入。遇到新场景时，先确认能否用现有组件组合；确实缺失再新增组件，并同步更新本表和组件清单。
@@ -41,6 +42,7 @@ component/
 │   └── text.tsx
 ├── control/
 │   ├── checkbox.tsx
+│   ├── dialog.tsx
 │   ├── editable-text.tsx
 │   ├── input-num.tsx
 │   ├── input.tsx
@@ -106,7 +108,8 @@ component/
 | `control/input-num.tsx`      | InputNum                    | 数值输入                 | value、onChange（实时）、onCommit、variant、size、autoSelect、controls、specialValue                                                                     |
 | `control/select.tsx`         | Select                      | 下拉选择（已迁移）       | options、value/defaultValue、onChange、placeholder、disabled、size（xs/sm/md/lg）                                                                        |
 | `control/segments.tsx`       | Segments                    | 分段选择（已迁移）       | options、value/defaultValue、onChange、size（xs/sm/md/lg）、variant、fullWidth、itemWidth                                                                |
-| `control/menu.tsx`           | Menu / MenuPrimitives       | 菜单（已迁移）           | menus、triggerType（click/context/hover）、children、triggerProps；ref 指向 trigger，className 用于菜单内容                                              |
+| `control/dialog.tsx`         | Dialog                      | 模态对话框               | open/onOpenChange、title、initialFocusEl、lazyMount、unmountOnExit；ref 指向 content                                                                     |
+| `control/menu.tsx`           | Menu / MenuPrimitives       | 菜单（已迁移）           | menus、context、triggerType、可选 children、triggerProps；无触发器时用 open 和 positioning 定位                                                          |
 | `control/editable-text.tsx`  | EditableText                | 就地编辑                 | editing、value、onCommit、onCancel、onDoubleClick                                                                                                        |
 | `primitive/kbd.tsx`          | Kbd                         | 快捷键提示（已迁移）     | keys、separator、size（xs/sm/md/lg，默认 xs）                                                                                                            |
 | `primitive/svg-icon.tsx`     | Icon                        | SVG 图标（已迁移）       | src、strokeWidth、preserveColor（默认 false）；按需解析缓存                                                                                              |

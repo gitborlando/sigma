@@ -1,7 +1,17 @@
-import { css, cx } from '@emotion/css'
+import { css } from '@emotion/css'
 import { observer } from 'mobx-react-lite'
-import { type FC, useState } from 'react'
-import { G } from 'src/view/component/primitive/grid'
+import { useState } from 'react'
+import {
+  settingGroups,
+  settingSchema,
+  type SettingFieldSchema,
+  type SettingValues,
+} from 'src/editor/setting-schema'
+import { InputNum } from 'src/view/component/control/input-num'
+import { Select } from 'src/view/component/control/select'
+import { Switch } from 'src/view/component/control/switch'
+import { Tabs } from 'src/view/component/control/tabs'
+import { Text } from 'src/view/component/primitive/text'
 import { classes } from 'src/view/styles/classes'
 import { Settings } from 'lucide-react'
 import { FieldRow } from 'src/view/component/pattern/field-row'
@@ -12,12 +22,14 @@ import { Segments } from 'src/view/component/control/segments'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { getLanguage, setLanguage, t } from 'src/shared/i18n'
 
-export const EditorHeaderSettingComp: FC<{}> = observer(({}) => {
+export const EditorHeaderSettingComp = observer(() => {
+  const { setting } = useEditorServices()
   const [showSetting, setShowSetting] = useState(false)
   return (
     <>
       <Btn
         size='md'
+        aria-label={t('settings')}
         icon={<Lucide icon={Settings} size={20} />}
         onClick={() => setShowSetting(!showSetting)}
       />
@@ -28,127 +40,92 @@ export const EditorHeaderSettingComp: FC<{}> = observer(({}) => {
         center
         title={t('settings')}
         onShow={setShowSetting}>
-        <G className={settingCls()} gap={8}>
-          <CommonSettingComp />
-        </G>
+        <Tabs
+          className={cls()}
+          items={settingGroups.map((group) => ({
+            value: group,
+            label: t(`${group} settings`),
+            content: (
+              <div className={cls('fields')}>
+                {settingSchema
+                  .filter(
+                    (field) =>
+                      field.group === group &&
+                      (!field.when || field.when(setting.values)),
+                  )
+                  .map((field) => (
+                    <SettingField
+                      key={field.key}
+                      field={field}
+                      values={setting.values}
+                    />
+                  ))}
+              </div>
+            ),
+          }))}
+        />
       </EditorPanel>
     </>
   )
 })
 
-export const CommonSettingComp: FC<{}> = observer(({}) => {
-  const { setting } = useEditorServices()
-  const {
-    autosave,
-    showFPS,
-    devMode,
-    ignoreUnVisible,
-    needSliceRender,
-    showDirtyRect,
-    fullRender,
-  } = setting.values
-
-  return (
-    <G gap={8}>
-      <FieldRow label={t('language')}>
-        <Segments
-          options={[
-            { label: 'English', value: 'en' },
-            { label: '中文', value: 'zh' },
-          ]}
-          value={getLanguage()}
-          onChange={(value) => setLanguage(value as 'zh' | 'en')}
-        />
-      </FieldRow>
-      <BooleanSettingComp
-        label={t('auto save')}
-        value={autosave}
-        onChange={(value) => (setting.values.autosave = value)}
-      />
-      <BooleanSettingComp
-        label={t('dev mode')}
-        value={devMode}
-        onChange={(value) => (setting.values.devMode = value)}
-      />
-      <BooleanSettingComp
-        label={t('full render')}
-        value={fullRender}
-        onChange={(value) => (setting.values.fullRender = value)}
-      />
-      <BooleanSettingComp
-        label={t('show dirty rect')}
-        value={showDirtyRect}
-        onChange={(value) => (setting.values.showDirtyRect = value)}
-      />
-      <BooleanSettingComp
-        label={t('skip render unrecognizable node')}
-        value={ignoreUnVisible}
-        onChange={(value) => (setting.values.ignoreUnVisible = value)}
-      />
-      <BooleanSettingComp
-        label={t('slice render optimization when zoom')}
-        value={needSliceRender}
-        onChange={(value) => (setting.values.needSliceRender = value)}
-      />
-      <BooleanSettingComp
-        label={t('show FPS')}
-        value={showFPS}
-        onChange={(value) => (setting.values.showFPS = value)}
-      />
-    </G>
-  )
-})
-
-const BooleanSettingComp: FC<{
-  label: string
-  value: boolean
-  onChange: (value: boolean) => void
-}> = ({ label, value, onChange }) => {
-  return (
-    <FieldRow label={label}>
-      <SwitchComp value={value} onChange={onChange} />
-    </FieldRow>
-  )
-}
-
-const SwitchComp: FC<{ value: boolean; onChange: (value: boolean) => void }> = ({
-  value,
-  onChange,
-}) => {
-  return (
-    <G className={switchCls()} onClick={() => onChange(!value)}>
-      <G className={cx(switchCls('inner'), value && switchCls('inner-checked'))}></G>
-    </G>
-  )
-}
-
-export const settingCls = classes(css`
-  @layer local-components {
-    padding: 12px;
-    height: fit-content;
-  }
-`)
-
-export const switchCls = classes(css`
-  @layer local-components {
-    width: 36px;
-    height: 18px;
-    border-radius: 99px;
-    padding: 3px;
-    cursor: pointer;
-    outline: 1px solid var(--bg-subtle);
-
-    &-inner {
-      width: 12px;
-      height: 12px;
-      border-radius: 99px;
-      background-color: #b8b8b8;
-      transition: all 0.3s ease;
-
-      &-checked {
-        background-color: hsl(var(--hue), 100%, 60%);
-        transform: translateX(calc(100% + 6px));
+const SettingField = observer(
+  ({ field, values }: { field: SettingFieldSchema; values: SettingValues }) => {
+    const label = t(field.labelKey)
+    const control = () => {
+      switch (field.control) {
+        case 'switch':
+          return (
+            <Switch
+              aria-label={label}
+              checked={values[field.key]}
+              onChange={(checked) => (values[field.key] = checked)}
+            />
+          )
+        case 'segments':
+        case 'select': {
+          const Choice = field.control === 'segments' ? Segments : Select
+          const { key } = field
+          return (
+            <Choice
+              aria-label={label}
+              options={field.options}
+              value={key === 'language' ? getLanguage().split('-')[0] : values[key]}
+              onChange={(value) => {
+                if (key === 'language') return setLanguage(value)
+                Object.assign(values, { [key]: value })
+              }}
+            />
+          )
+        }
+        case 'number':
+          return (
+            <InputNum
+              aria-label={label}
+              value={values[field.key]}
+              onChange={(value) => {
+                if (value != null) Object.assign(values, { [field.key]: value })
+              }}
+            />
+          )
       }
+    }
+    return (
+      <div>
+        <FieldRow label={label}>{control()}</FieldRow>
+        {field.descriptionKey && <Text tone='muted'>{t(field.descriptionKey)}</Text>}
+      </div>
+    )
+  },
+)
+
+const cls = classes(css`
+  @layer local-components {
+    padding: var(--space-xl);
+    &-fields {
+      display: grid;
+      gap: var(--space-md);
+      padding-top: var(--space-md);
     }
   }
 `)

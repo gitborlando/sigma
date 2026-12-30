@@ -13,7 +13,7 @@ import { cardCls, gridCls, sectionCls } from 'src/view/pages/home/gallery-styles
 import { TemplateGallery } from 'src/view/pages/home/template-gallery'
 import { invalidateQuery, QUERY_KEY } from 'src/view/query'
 
-export const HomeFilesComp = () => {
+export const HomeFilesComp = observer(() => {
   const { fileAPI, authAPI } = useGlobalServices()
   const { data: user } = useQuery({
     queryKey: [QUERY_KEY.getUser],
@@ -29,16 +29,16 @@ export const HomeFilesComp = () => {
     enabled: !!user,
   })
 
-  let emptyMessage = '登录后查看文件，或选一个模板直接开始。'
-  if (user) emptyMessage = '还没有文件，可以新建文件或先试用设计模板。'
-  if (isFetching) emptyMessage = '正在加载文件…'
-  if (isError) emptyMessage = '暂时无法加载文件，仍可打开上方的模板。'
+  let emptyMessage = t('sign in to view files')
+  if (user) emptyMessage = t('no files')
+  if (isFetching) emptyMessage = t('loading files')
+  if (isError) emptyMessage = t('files unavailable')
 
   return (
     <ScrollArea>
       <TemplateGallery />
       <section className={sectionCls()} aria-labelledby='my-files'>
-        <h2 id='my-files'>我的文件</h2>
+        <h2 id='my-files'>{t('my files')}</h2>
         {user && files?.length ? (
           <div className={gridCls()}>
             {files.map((file) => (
@@ -51,7 +51,7 @@ export const HomeFilesComp = () => {
       </section>
     </ScrollArea>
   )
-}
+})
 
 const FileCard = observer(({ file }: { file: FileSchema['file'] }) => {
   const contextMenu = useContextMenu()
@@ -62,6 +62,7 @@ const FileCard = observer(({ file }: { file: FileSchema['file'] }) => {
   }, [file.id, thumbnailStore])
 
   const showMenu = (event: React.MouseEvent) => {
+    contextMenu.context = {}
     contextMenu.menus = [
       [
         {

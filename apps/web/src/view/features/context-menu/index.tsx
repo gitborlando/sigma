@@ -11,13 +11,21 @@ export const [ContextMenuProvider, useContextMenu] = createViewState(
 
 export const ContextMenuComp: FC<{}> = observer(({}) => {
   const contextMenu = useContextMenu()
+  const { anchor, openSeq } = contextMenu
 
   return (
     <Menu
-      triggerType='context'
-      positioning={{ placement: 'bottom-start' }}
-      menus={contextMenu.menus}>
-      <div style={{ position: 'fixed' }} ref={contextMenu.setRef} />
-    </Menu>
+      key={openSeq}
+      open={contextMenu.isOpen}
+      onOpenChange={({ open }) => {
+        if (!open) contextMenu.close()
+      }}
+      positioning={{
+        placement: 'bottom-start',
+        getAnchorRect: () => ({ ...anchor, width: 0, height: 0 }),
+      }}
+      menus={contextMenu.menus}
+      context={contextMenu.context}
+    />
   )
 })

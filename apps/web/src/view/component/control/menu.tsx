@@ -23,7 +23,8 @@ export type MenuItem = (
 ) & { name: string; when?: () => boolean; children?: MenuItem[][] }
 
 export interface MenuProps extends Omit<MenuRootProps, 'children'> {
-  children: ReactNode
+  children?: ReactNode
+  context?: unknown
   menus: MenuItem[][]
   triggerType?: 'click' | 'context' | 'hover'
   triggerProps?: ComponentPropsWithoutRef<typeof ArkMenu.Trigger>
@@ -32,7 +33,15 @@ export interface MenuProps extends Omit<MenuRootProps, 'children'> {
 
 export const Menu = forwardRef<HTMLElement, MenuProps>(
   (
-    { children, menus, triggerType = 'click', triggerProps, className, ...rest },
+    {
+      children,
+      menus,
+      context,
+      triggerType = 'click',
+      triggerProps,
+      className,
+      ...rest
+    },
     ref,
   ) => {
     const closeTimer = useRef<ReturnType<typeof setTimeout>>()
@@ -57,24 +66,30 @@ export const Menu = forwardRef<HTMLElement, MenuProps>(
 
             return (
               <>
-                {triggerType === 'context' ? (
-                  <ArkMenu.ContextTrigger
-                    {...triggerProps}
-                    ref={mergeRefs(ref)}
-                    asChild>
-                    {children}
-                  </ArkMenu.ContextTrigger>
-                ) : (
-                  <ArkMenu.Trigger
-                    {...triggerProps}
-                    {...hoverProps}
-                    ref={mergeRefs(ref)}
-                    asChild>
-                    {children}
-                  </ArkMenu.Trigger>
-                )}
+                {children != null &&
+                  (triggerType === 'context' ? (
+                    <ArkMenu.ContextTrigger
+                      {...triggerProps}
+                      ref={mergeRefs(ref)}
+                      asChild>
+                      {children}
+                    </ArkMenu.ContextTrigger>
+                  ) : (
+                    <ArkMenu.Trigger
+                      {...triggerProps}
+                      {...hoverProps}
+                      ref={mergeRefs(ref)}
+                      asChild>
+                      {children}
+                    </ArkMenu.Trigger>
+                  ))}
                 {!!menus.length && (
-                  <MenuContent className={className} menus={menus} {...hoverProps} />
+                  <MenuContent
+                    context={context}
+                    className={className}
+                    menus={menus}
+                    {...hoverProps}
+                  />
                 )}
               </>
             )
@@ -87,9 +102,10 @@ export const Menu = forwardRef<HTMLElement, MenuProps>(
 
 type MenuContentProps = ComponentPropsWithoutRef<typeof ArkMenu.Content> & {
   menus: MenuItem[][]
+  context?: unknown
 }
 
-const MenuContent = ({ menus, className, ...rest }: MenuContentProps) => (
+const MenuContent = ({ menus, context, className, ...rest }: MenuContentProps) => (
   <Portal>
     <ArkMenu.Positioner className={cls('positioner')}>
       <ArkMenu.Content {...rest} className={cx(cls(), 'menu-content', className)}>
@@ -117,7 +133,7 @@ const MenuContent = ({ menus, className, ...rest }: MenuContentProps) => (
                       <span>{item.name}</span>
                       <ChevronRight className={cls('icon')} />
                     </ArkMenu.TriggerItem>
-                    <MenuContent menus={item.children} {...rest} />
+                    <MenuContent context={context} menus={item.children} {...rest} />
                   </ArkMenu.Root>
                 )
               if ('render' in item)
@@ -150,7 +166,7 @@ const MenuContent = ({ menus, className, ...rest }: MenuContentProps) => (
                   key={item.name}
                   value={item.name}
                   disabled={disabled}
-                  onSelect={() => item.callback({})}
+                  onSelect={() => item.callback(context ?? {})}
                   className={cls('item')}>
                   <span>{item.name}</span>
                   {item.shortcut && (

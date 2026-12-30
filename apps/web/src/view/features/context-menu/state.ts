@@ -1,48 +1,33 @@
-import autoBind from 'auto-bind'
-import { makeObservable, observable, runInAction } from 'mobx'
-import { AnyObject } from '@gitborlando/utils'
+import { action, makeObservable, observable } from 'mobx'
 import { listen } from '@gitborlando/utils/browser'
-import { type MouseEvent } from 'react'
-
-export type ICommand = {
-  name: string
-  callback: (context: any) => any
-  shortcut?: string
-  when?: () => boolean
-}
-
-export type MenuItem = ICommand & { children?: MenuItem[][] }
+import type { MouseEvent } from 'react'
+import type { MenuItem } from 'src/view/component/control/menu'
 
 export class ContextMenuState {
-  constructor() {
-    autoBind(makeObservable(this))
-  }
-
+  @observable isOpen = false
+  @observable openSeq = 0
+  @observable.ref anchor = { x: 0, y: 0 }
   @observable.ref menus: MenuItem[][] = []
-  context = <AnyObject>{}
+  @observable.ref context: unknown = {}
 
-  private ref!: HTMLDivElement
-
-  setRef(ref: HTMLDivElement) {
-    this.ref = ref
+  constructor() {
+    makeObservable(this)
   }
 
-  open(e: MouseEvent) {
-    e.preventDefault()
-    this.ref.dispatchEvent(
-      new MouseEvent('contextmenu', {
-        bubbles: true,
-        clientX: e.clientX,
-        clientY: e.clientY,
-      }),
-    )
+  @action open(event: MouseEvent) {
+    event.preventDefault()
+    this.anchor = { x: event.clientX, y: event.clientY }
+    this.openSeq++
+    this.isOpen = true
+  }
+
+  @action.bound close() {
+    this.isOpen = false
+    this.menus = []
+    this.context = {}
   }
 
   mount() {
-    return listen('popstate', () => {
-      runInAction(() => {
-        this.menus = []
-      })
-    })
+    return listen('popstate', this.close)
   }
 }

@@ -3,7 +3,6 @@ import { XY } from '@gitborlando/geo'
 import { observer } from 'mobx-react-lite'
 import { type FC, useEffect, useState } from 'react'
 import { G } from 'src/view/component/primitive/grid'
-import { iife } from '@gitborlando/utils'
 import { GraphicAsset } from 'src/editor/io/graphic-asset'
 import { t } from 'src/shared/i18n'
 import { StageCursorsComp } from 'src/view/editor/stage/cursor'
@@ -104,28 +103,32 @@ const SurfaceComp: FC<{}> = observer(({}) => {
 })
 
 const useSurfaceContextMenu = () => {
-  const { docHelper, command, stageEvent, stageTransformer, stageViewport } =
+  const { docHelper, command, select, stageEvent, stageTransformer, stageViewport } =
     useEditorServices()
 
   const contextMenu = useContextMenu()
 
   return (e: React.MouseEvent) => {
-    const menus = iife(() => {
-      const { hoverId } = stageEvent
-      const { copyPasteGroup, undoRedoGroup, nodeGroup, nodeReHierarchyGroup } =
-        command
-      const baseMenus = [copyPasteGroup, undoRedoGroup]
+    const { hoverId } = stageEvent
+    const hoveredNodeId =
+      hoverId && !docHelper.isRootFrame(hoverId) ? hoverId : undefined
+    const baseMenus = [command.copyPasteGroup, command.undoRedoGroup]
 
-      if (
-        (!hoverId || docHelper.isRootFrame(hoverId)) &&
-        !stageTransformer.isPointIn(stageViewport.toSceneXY(XY.client(e)))
-      ) {
-        return baseMenus
-      }
-      return [...baseMenus, nodeGroup, nodeReHierarchyGroup]
-    })
-
-    contextMenu.menus = [...menus]
+    if (
+      hoveredNodeId ||
+      stageTransformer.isPointIn(stageViewport.toSceneXY(XY.client(e)))
+    ) {
+      const targetId = hoveredNodeId ?? select.selectIds[0]
+      contextMenu.context = targetId ? { id: targetId } : {}
+      contextMenu.menus = [
+        ...baseMenus,
+        command.nodeGroup,
+        command.nodeReHierarchyGroup,
+      ]
+    } else {
+      contextMenu.context = {}
+      contextMenu.menus = baseMenus
+    }
     contextMenu.open(e)
   }
 }

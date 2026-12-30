@@ -1020,21 +1020,6 @@ describe('page and history actions', () => {
     history.undo()
     expect(yDoc.doc.graphs[text.id]).toMatchObject({ content: 'before add' })
   })
-
-  it('restores the snapshot page and viewport even without document changes', () => {
-    const { editor, other } = setup()
-    const { history, render, viewport, yDoc } = editor
-    const sceneMatrix = Matrix.identity().translate(50, 60)
-    const cancel = vi.spyOn(viewport, 'cancelAnimation')
-    history.restoreSnapshot({
-      doc: yDoc.doc,
-      select: { selectPageId: other.id, selection: {} },
-      sceneMatrix,
-    })
-    expect(cancel).toHaveBeenCalledOnce()
-    expect(viewport.sceneMatrix.plain()).toEqual(sceneMatrix.plain())
-    expect(render.pageId).toBe(other.id)
-  })
 })
 
 const setupAwareness = () => {

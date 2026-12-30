@@ -27,7 +27,6 @@ import { Tooltip } from 'src/view/component/control/tooltip'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { Menu } from 'src/view/component/control/menu'
 import { Icon } from 'src/view/component/primitive/svg-icon'
-import { EditorHeaderDevSnapshotComp } from 'src/view/editor/header/dev-snapshot'
 import { EditorHeaderHistoryComp } from 'src/view/editor/header/history'
 import { EditorHeaderSettingComp } from 'src/view/editor/header/setting'
 import { EditorHeaderZoomComp } from 'src/view/editor/header/zoom'
@@ -72,7 +71,6 @@ export const EditorHeaderComp: FC<{}> = observer(({}) => {
       <G center horizontal gap='var(--space-md)' jc='flex-end'>
         <CommandPaletteButton />
         <Collaborators />
-        {import.meta.env.DEV && <EditorHeaderDevSnapshotComp />}
         <EditorHeaderHistoryComp />
         <EditorHeaderSettingComp />
         <EditorHeaderZoomComp />

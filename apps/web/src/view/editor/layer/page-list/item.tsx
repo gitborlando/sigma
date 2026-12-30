@@ -4,7 +4,6 @@ import { type FC } from 'react'
 import { G } from 'src/view/component/primitive/grid'
 import { classes } from 'src/view/styles/classes'
 import { Check } from 'lucide-react'
-import { Menu } from 'src/view/component/control/menu'
 import { useContextMenu } from 'src/view/features/context-menu'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
@@ -18,24 +17,23 @@ export const LayerPageListItemComp: FC<{ id: string }> = observer(({ id }) => {
     pageAction.switchPage(id, { animateViewport: true })
   }
   const handleContextMenu = (e: React.MouseEvent) => {
+    contextMenu.context = { id }
     contextMenu.menus = [command.pageGroup]
     contextMenu.open(e)
   }
 
   return (
-    <Menu menus={[command.pageGroup]} triggerType='context'>
-      <G
-        horizontal='1fr auto'
-        center
-        className={cls()}
-        onClick={selectPage}
-        onContextMenu={handleContextMenu}>
-        <G horizontal center>
-          {name}
-        </G>
-        {selected && <Check className={cls('check')} size={16} />}
+    <G
+      horizontal='1fr auto'
+      center
+      className={cls()}
+      onClick={selectPage}
+      onContextMenu={handleContextMenu}>
+      <G horizontal center>
+        {name}
       </G>
-    </Menu>
+      {selected && <Check className={cls('check')} size={16} />}
+    </G>
   )
 })
 

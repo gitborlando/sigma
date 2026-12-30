@@ -12,6 +12,8 @@ export const FPSComp: FC<{}> = observer(({}) => {
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    if (!showFPS) return
+
     let prevTime = performance.now()
     let frames = 0
 
@@ -30,10 +32,10 @@ export const FPSComp: FC<{}> = observer(({}) => {
       }
     }
 
-    loop()
+    raf = requestAnimationFrame(loop)
 
     return () => cancelAnimationFrame(raf)
-  }, [])
+  }, [showFPS])
 
   return showFPS && <G ref={ref} center className={cls()}></G>
 })
@@ -43,9 +45,10 @@ const cls = classes(css`
     width: fit-content;
     height: fit-content;
     position: absolute;
-    top: 20px;
-    right: 10px;
-    font-size: 20px;
+    top: var(--space-2xl);
+    right: var(--space-lg);
+    font-size: var(--font-size-section);
+    color: var(--text-primary);
     pointer-events: none;
   }
 `)
