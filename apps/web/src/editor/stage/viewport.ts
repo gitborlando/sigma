@@ -165,9 +165,9 @@ export class StageViewport extends Service {
     this.cancelAnimation()
 
     if (!(e.ctrlKey || e.metaKey)) {
-      let shift = XY.$(0, -e.deltaY)
-      if (e.shiftKey) shift = XY.$(e.deltaY, 0)
-      else if (e.deltaY === 0) shift = XY.$(-e.deltaX, 0)
+      const shift = e.shiftKey
+        ? XY.$(-(e.deltaX || e.deltaY), 0)
+        : XY.$(-e.deltaX, -e.deltaY)
       this.sceneMatrix = Matrix.of(this.sceneMatrix).shift(shift)
       return
     }

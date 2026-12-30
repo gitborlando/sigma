@@ -2,6 +2,8 @@ type BaseNode = Record<string, any>
 
 export interface TraverseBaseContext<TNode> {
   parent: TNode | undefined
+  stop: boolean
+  stopPropagation: () => void
   depth: number
   index: number
   forwardCtx: TraverseBaseContext<TNode> | undefined
@@ -56,12 +58,12 @@ export class Traverser<TNode extends BaseNode, TCtx = TraverseBaseContext<TNode>
 
           stack.push(node)
 
-          if (next.enter) next.enter(node, extendedCtx)
+          return next.enter?.(node, extendedCtx)
         },
         leave: (node: TNode, ctx: TCtx) => {
           const extendedCtx = ctx as TCtx & Extension
-          if (next.leave) next.leave(node, extendedCtx)
           stack.pop()
+          return next.leave?.(node, extendedCtx)
         },
       }
     }
@@ -77,7 +79,7 @@ export class Traverser<TNode extends BaseNode, TCtx = TraverseBaseContext<TNode>
         ...next,
         leave: next.leave
           ? (node: TNode, ctx: TCtx) => {
-              next.leave?.(node, ctx as TCtx & Extension)
+              return next.leave?.(node, ctx as TCtx & Extension)
             }
           : undefined,
         enter: (node: TNode, ctx: TCtx) => {
@@ -88,7 +90,7 @@ export class Traverser<TNode extends BaseNode, TCtx = TraverseBaseContext<TNode>
             },
           })
 
-          if (next.enter) next.enter(node, extendedCtx)
+          return next.enter?.(node, extendedCtx)
         },
       }
     }
@@ -107,10 +109,17 @@ export class Traverser<TNode extends BaseNode, TCtx = TraverseBaseContext<TNode>
     const enter = finalOptions.enter
     const leave = finalOptions.leave
 
-    const walk = (node: TNode, forwardCtx: any, depth: number, index: number) => {
-      if (!node) return
+    const walk = (
+      node: TNode,
+      parent: TNode | undefined,
+      forwardCtx: any,
+      depth: number,
+      index: number,
+    ): boolean => {
+      if (!node) return false
 
       const ctx = Object.create(forwardCtx || null)
+      ctx.parent = parent
       ctx.forwardCtx = forwardCtx
       ctx.index = index
       ctx.depth = depth
@@ -120,27 +129,24 @@ export class Traverser<TNode extends BaseNode, TCtx = TraverseBaseContext<TNode>
       }
       const typedCtx = ctx as TCtx
 
-      let isContinue: boolean | void = true
-      if (enter) {
-        isContinue = enter(node, typedCtx)
-      }
+      const isContinue = enter?.(node, typedCtx)
+      if (ctx.stop) return true
 
       if (isContinue !== false) {
         const children = node[childrenKey]
         if (Array.isArray(children)) {
           for (let i = 0; i < children.length; i++) {
-            walk(children[i], ctx, depth + 1, i)
+            if (walk(children[i], node, ctx, depth + 1, i)) return true
           }
         }
       }
 
-      if (leave) {
-        leave(node, typedCtx)
-      }
+      leave?.(node, typedCtx)
+      return ctx.stop
     }
 
     const rootBaseCtx = { ...initialContext }
-    nodes.forEach((node, index) => walk(node, rootBaseCtx, 0, index))
+    nodes.some((node, index) => walk(node, undefined, rootBaseCtx, 0, index))
   }
 }
 

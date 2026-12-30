@@ -75,29 +75,28 @@ export class Dragger {
 
       if (this.rafId !== undefined) return
 
-      const move = () => {
-        this.rafId = undefined
-
-        this.current = XY.of(this.current).plus(this.delta)
-        this.shift = XY.of(this.current).minus(this.origin)
-        this.marquee = this.calculateMarquee()
-
-        this.moveCallback?.({
-          current: XY.of(this.processXY(this.current)).$(),
-          start: XY.of(this.processXY(this.origin)).$(),
-          shift: XY.of(this.processShift(this.shift)).$(),
-          delta: XY.of(this.processShift(this.delta)).$(),
-          marquee: this.marquee,
-        })
-
-        this.delta = XY.$(0, 0)
-      }
-
-      if (this.needThrottle) this.rafId = requestAnimationFrame(move)
-      else move()
+      if (this.needThrottle) this.rafId = requestAnimationFrame(this.applyMove)
+      else this.applyMove()
     }
 
     return this
+  }
+
+  private applyMove = () => {
+    this.rafId = undefined
+    const delta = this.delta
+    this.delta = XY.$(0, 0)
+    this.current = XY.of(this.current).plus(delta)
+    this.shift = XY.of(this.current).minus(this.origin)
+    this.marquee = this.calculateMarquee()
+
+    this.moveCallback?.({
+      current: XY.of(this.processXY(this.current)).$(),
+      start: XY.of(this.processXY(this.origin)).$(),
+      shift: XY.of(this.processShift(this.shift)).$(),
+      delta: XY.of(this.processShift(delta)).$(),
+      marquee: this.marquee,
+    })
   }
 
   onDestroy = (callback?: (data: DragData & { moved: boolean }) => void) => {
@@ -105,6 +104,11 @@ export class Dragger {
 
     this.endHandler = () => {
       try {
+        if (this.rafId !== undefined) {
+          cancelAnimationFrame(this.rafId)
+          this.applyMove()
+        }
+
         this.marquee = this.calculateMarquee()
         callback?.({
           current: XY.of(this.processXY(this.current)).$(),

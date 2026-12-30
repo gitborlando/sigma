@@ -1,6 +1,7 @@
 import { Service, inject } from '@gitborlando/di-service'
-import { clone, getSet, miniId } from '@gitborlando/utils'
-import { Matrix, MRect } from 'src/editor/geometry'
+import { clone, miniId } from '@gitborlando/utils'
+import { lru } from 'tiny-lru'
+import { type IMRect, Matrix, MRect } from 'src/editor/geometry'
 import { getNodeRenderMatrix } from 'src/editor/geometry/matrix'
 import { mergeOverrideArray } from 'src/shared/export'
 import { DocFinder } from 'src/editor/doc/finder'
@@ -13,6 +14,7 @@ export class DocHelper extends Service {
     private readonly docIndex = inject(DocIndex),
   ) {
     super()
+    this.effect(() => this.mrectCache.clear())
   }
 
   static clone<T extends S.Graph>(item: T, option?: Partial<T>): T {
@@ -22,11 +24,24 @@ export class DocHelper extends Service {
     return mergeOverrideArray(newItem, option || {}) as T
   }
 
-  private mrectCache = new Map<ID, MRect>()
+  private readonly mrectCache = lru<IMRect & { mrect: MRect }>(2000)
 
   getMRect(node: S.Node) {
-    const compare = [node.width, node.height, node.matrix, node.aspectRatio]
-    return getSet(this.mrectCache, node.id, () => MRect.of(node), compare)
+    const { id, width, height, matrix, aspectRatio } = node
+    const cached = this.mrectCache.get(id)
+    if (
+      cached &&
+      cached.width === width &&
+      cached.height === height &&
+      cached.matrix === matrix &&
+      cached.aspectRatio === aspectRatio
+    ) {
+      return cached.mrect
+    }
+
+    const mrect = MRect.of(node)
+    this.mrectCache.set(id, { width, height, matrix, aspectRatio, mrect })
+    return mrect
   }
 
   isPageById(id: ID): boolean {
