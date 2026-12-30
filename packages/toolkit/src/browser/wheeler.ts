@@ -9,6 +9,15 @@ export class Wheeler {
 
   private wheelTimeOut?: ReturnType<typeof setTimeout>
   private curFrameTriggered = false
+  private rafId?: number
+
+  dispose() {
+    clearTimeout(this.wheelTimeOut)
+    this.wheelTimeOut = undefined
+    if (this.rafId !== undefined) cancelAnimationFrame(this.rafId)
+    this.rafId = undefined
+    this.curFrameTriggered = false
+  }
 
   onWheel = (e: WheelEvent) => {
     const direction = e.deltaY > 0 ? 1 : -1
@@ -22,7 +31,10 @@ export class Wheeler {
     if (!this.curFrameTriggered) {
       this.curFrameTriggered = true
       this.duringWheel.dispatch({ e, direction })
-      requestAnimationFrame(() => (this.curFrameTriggered = false))
+      this.rafId = requestAnimationFrame(() => {
+        this.rafId = undefined
+        this.curFrameTriggered = false
+      })
     }
 
     this.wheelTimeOut = setTimeout(() => {

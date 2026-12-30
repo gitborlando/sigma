@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router'
 import { EditorComp } from 'src/view/editor'
+import { ErrorPage } from 'src/view/editor/common/error-boundary'
 import { HomeComp } from 'src/view/pages/home'
 
 const UiKitPage = import.meta.env.DEV
@@ -14,7 +15,7 @@ const DemoRunner = import.meta.env.DEV
   ? lazy(() => import('src/view/pages/demo/runner'))
   : null
 
-const router = createBrowserRouter([
+const routes = [
   ...(DemoPage && DemoRunner
     ? [
         {
@@ -51,6 +52,10 @@ const router = createBrowserRouter([
   { path: '/fileId/:fileId', element: <EditorComp /> },
   { path: '/template/:templateId', element: <EditorComp /> },
   { path: '*', element: <Navigate to='/' /> },
+]
+
+const router = createBrowserRouter([
+  { errorElement: <ErrorPage />, children: routes },
 ])
 
 export default router

@@ -1,6 +1,8 @@
 import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
+import { Disposer } from '@gitborlando/toolkit/disposer'
 import { listen } from '@gitborlando/utils/browser'
+import { action, computed, makeObservable, observable } from 'mobx'
 import { Undo } from 'src/editor/action/undo'
 import { ViewportAction } from 'src/editor/action/viewport'
 import { DocGuards } from 'src/editor/doc/guards'
@@ -20,6 +22,18 @@ import { StageViewport } from 'src/editor/stage/viewport'
 import { YAware } from 'src/editor/y-adapter/y-aware'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YSync } from 'src/editor/y-adapter/y-sync'
+import { t } from 'src/shared/i18n'
+
+export type SessionMode = 'cloud' | 'draft' | 'ephemeral'
+export type SessionLoadState = 'idle' | 'loading' | 'ready' | 'error'
+export type SessionSaveState =
+  | 'ephemeral'
+  | 'local-saved'
+  | 'cloud-pending'
+  | 'cloud-syncing'
+  | 'cloud-synced'
+  | 'cloud-error'
+  | 'read-only'
 
 export class Session extends Service {
   constructor(
@@ -43,41 +57,118 @@ export class Session extends Service {
     private readonly viewportAction = inject(ViewportAction),
   ) {
     super()
-    autoBind(this)
+    autoBind(makeObservable(this))
+    this.effect(this.closeCover, this.docScope.dispose, () => {
+      this.disposed = true
+    })
   }
 
   sessionId = ''
-  private localOnly = true
+  @observable mode: SessionMode = 'ephemeral'
+  @observable loadState: SessionLoadState = 'idle'
+  @observable loadError = ''
+  private readonly docScope = new Disposer()
+  private disposed = false
+  private draftSeed?: () => S.Doc
+  private persistenceKey?: string
   private canvasReady = false
   private coverDirty = false
 
-  get isLocalOnly() {
-    return this.localOnly
+  @computed get canUploadAssets() {
+    return this.mode === 'cloud' && !this.yDoc.readOnly
   }
 
-  openLocalDoc(id: string, doc: S.Doc) {
-    if (id === this.sessionId) return
+  @computed get saveState(): SessionSaveState {
+    if (this.yDoc.readOnly) return 'read-only'
+    if (this.mode === 'ephemeral') return 'ephemeral'
+    if (this.mode === 'draft') return 'local-saved'
+    return `cloud-${this.ySync.status}`
+  }
 
+  @action private beginOpen(mode: SessionMode) {
+    this.docScope.dispose()
+    this.coverDirty = false
+    this.mode = mode
+    this.loadState = 'loading'
+    this.loadError = ''
+  }
+
+  openEphemeralDoc(id: string, doc: S.Doc) {
+    this.beginOpen('ephemeral')
     this.yDoc.create(doc)
-    return this.finishOpen(id, true)
+    return this.finishOpen(id)
+  }
+
+  async openLocalDraft(id: string, createSeed: () => S.Doc) {
+    this.beginOpen('draft')
+    try {
+      this.draftSeed = createSeed
+      this.persistenceKey = `draft:${id}`
+      await this.yDoc.open(this.persistenceKey, {
+        persist: true,
+        seed: createSeed(),
+      })
+      if (!this.disposed) return this.finishOpen(id)
+    } catch (error) {
+      return this.failOpen(error)
+    }
+  }
+
+  async resetDraft() {
+    if (this.mode !== 'draft' || !this.draftSeed || !this.persistenceKey) return
+    if (this.loadState !== 'ready') return
+
+    this.beginOpen('draft')
+    try {
+      await this.yDoc.clearPersistence()
+      if (this.disposed) return
+      await this.yDoc.open(this.persistenceKey, {
+        persist: true,
+        seed: this.draftSeed(),
+      })
+      if (this.disposed) return
+      this.finishOpen(this.sessionId)
+      if (!this.canvasReady) return
+
+      this.stageViewport.switchToPage(this.select.selectPageId, { animate: false })
+      this.editorProjection.resetForNewDoc()
+      this.stageInteract.setInteraction('select')
+      if (this.sessionId.startsWith('template:')) this.viewportAction.zoomToFitAll()
+    } catch (error) {
+      this.failOpen(error)
+    }
   }
 
   async openCloudFile(id: string) {
-    if (id === this.sessionId) return
+    this.beginOpen('cloud')
+    try {
+      await this.yDoc.open(id)
+      if (this.disposed) return
+      const loaded = await this.ySync.setup(id)
+      if (this.disposed) return
+      if (!loaded) return this.failOpen()
 
-    await this.yDoc.open(id)
-    await this.ySync.setup(id)
-    this.yAware.init({
-      clientId: this.yDoc.yDoc.clientID,
-      awareness: this.ySync.awareness,
-    })
-    this.effect(
-      this.yAware.onObservedViewChange(this.viewportAction.applyObservedView),
-    )
-    return this.finishOpen(id, false)
+      this.yAware.init({
+        clientId: this.yDoc.yDoc.clientID,
+        awareness: this.ySync.awareness,
+      })
+      this.docScope.register(
+        this.yAware.onObservedViewChange(this.viewportAction.applyObservedView),
+      )
+      return this.finishOpen(id)
+    } catch (error) {
+      this.failOpen(error)
+    }
   }
 
-  private finishOpen(id: string, localOnly: boolean) {
+  @action private failOpen(error?: unknown): undefined {
+    if (error) console.error('Failed to open document', error)
+    this.loadError = t('file load failed')
+    this.loadState = 'error'
+    return undefined
+  }
+
+  @action private finishOpen(id: string) {
     if (!this.yDoc.integrityReport) this.yDoc.checkIntegrity()
 
     const pageId = this.firstPageId()
@@ -85,22 +176,22 @@ export class Session extends Service {
     this.undo.setup()
 
     this.sessionId = id
-    this.localOnly = localOnly
 
     this.editorProjection.bindDoc()
-    const doc = this.yDoc.yDoc
-    doc.on('update', this.markCoverDirty)
-    this.effect(
-      () => doc.off('update', this.markCoverDirty),
+    if (this.mode === 'cloud') this.bindCover()
+    this.loadState = 'ready'
+    return this.yDoc.doc
+  }
+
+  private bindCover() {
+    this.docScope.register(
+      this.yDoc.onUpdate(this.markCoverDirty),
       this.ySync.saved$.hook((fileId) => {
         if (fileId === this.sessionId && this.canvasReady) void this.saveCover()
       }),
       this.yDoc.beforeDestroy$.hook(this.closeCover),
       listen('pagehide', this.closeCoverIfDirty),
-      this.closeCover,
     )
-
-    return this.yDoc.doc
   }
 
   private firstPageId() {
@@ -117,12 +208,9 @@ export class Session extends Service {
   }
 
   async saveCurrentFile() {
-    if (!this.canvasReady || this.yDoc.saveBlocked) return
+    if (!this.canvasReady || this.mode !== 'cloud' || this.yDoc.saveBlocked) return
 
-    await Promise.all([
-      this.localOnly ? undefined : this.ySync.saveNow(),
-      this.saveCover(),
-    ])
+    await Promise.all([this.ySync.saveNow(), this.saveCover()])
   }
 
   private markCoverDirty() {
@@ -130,7 +218,7 @@ export class Session extends Service {
   }
 
   private saveCover() {
-    if (this.yDoc.saveBlocked) return
+    if (this.mode !== 'cloud' || this.yDoc.saveBlocked) return
 
     this.coverDirty = false
     return this.docExporter.saveThumbnail(this.sessionId)

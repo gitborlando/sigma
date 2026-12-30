@@ -5,7 +5,7 @@ import { Service, inject } from '@gitborlando/di-service'
 import { type IXY, XY } from '@gitborlando/geo'
 import { Disposer } from '@gitborlando/toolkit'
 import { listen } from '@gitborlando/utils/browser'
-import hotkeys from 'hotkeys-js'
+import hotkeys, { type KeyHandler } from 'hotkeys-js'
 import { HistoryAction } from 'src/editor/action/history'
 import { NodeAction } from 'src/editor/action/node'
 import { PageAction } from 'src/editor/action/page'
@@ -164,7 +164,7 @@ export class Command extends Service {
         .find((elem) => elem.node.variant === 'frame')
     const frameId = hitFrame?.id
     const graphics = await this.graphicImporter.prepareFiles(images, {
-      allowUpload: !this.session.isLocalOnly,
+      allowUpload: this.session.canUploadAssets,
     })
     if (this.disposed || this.select.selectPageId !== pageId) return
 
@@ -463,13 +463,12 @@ export class Command extends Service {
   }
 
   private bindHotkeys() {
-    const bindings: string[] = []
+    const bindings: [string, KeyHandler][] = []
     this.categorizedCommands.forEach(({ shortcut, callback, when }) => {
       if (!shortcut || shortcut === 'ctrl+v') return
 
       const binding = toHotkeyBinding(shortcut)
-      bindings.push(binding)
-      hotkeys(binding, (event) => {
+      const listener: KeyHandler = (event) => {
         if (this.paletteOpen || this.stageTextEditor.editingNodeId) return
         if (this.stagePen.isActive && !shortcut.includes('+')) return
         if (when && !when()) return
@@ -477,11 +476,17 @@ export class Command extends Service {
         event.preventDefault()
         if (event.repeat && ['ctrl+c', 'ctrl+s'].includes(shortcut)) return
         void this.execute(callback)
-      })
+      }
+      bindings.push([binding, listener])
+      hotkeys(binding, listener)
     })
 
     return Disposer.combine(
-      ...bindings.map((binding) => () => hotkeys.unbind(binding)),
+      ...bindings.map(
+        ([binding, listener]) =>
+          () =>
+            hotkeys.unbind(binding, listener),
+      ),
       listen('paste', this.onPaste),
       listen('keydown', { capture: true }, this.onPenKey),
       listen('keydown', (event) => {

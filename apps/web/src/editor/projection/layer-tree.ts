@@ -30,11 +30,12 @@ export class LayerNodeTree extends Service {
     autoBind(makeObservable(this))
   }
 
+  reset() {
+    this.expandedNodeMap.clear()
+  }
+
   applyStructure(change: StructureChange) {
-    if (change.reset) {
-      this.expandedNodeMap.clear()
-      return
-    }
+    if (change.reset) return this.reset()
 
     change.removedIds.forEach((id) => this.expandedNodeMap.delete(id))
     for (const id of [...change.addedIds, ...change.movedIds]) {

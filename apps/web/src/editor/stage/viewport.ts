@@ -181,6 +181,7 @@ export class StageViewport extends Service {
 
   onWheelZoom(renderSurface: RenderSurface) {
     this.effect(
+      () => this.wheeler.dispose(),
       this.wheeler.beforeWheel.hook(() => (this.isZooming = true)),
       this.wheeler.duringWheel.hook(({ e }) => this.handleWheelZoom(e)),
       this.wheeler.afterWheel.hook(() => (this.isZooming = false)),

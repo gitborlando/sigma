@@ -4,9 +4,10 @@ import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
 import { AuthAPI, FileAPI, RealtimeAPI } from '@sigma/api'
 import { DocIntegrity } from 'src/editor/doc/integrity'
+import { Setting } from 'src/editor/setting'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YRealtime } from 'src/editor/y-adapter/y-realtime'
-import { DOC_MAP_KEY, Y_CLOUD_ORIGIN, Y_REALTIME_ORIGIN } from 'src/shared/constant'
+import { DOC_MAP_KEY, Y_CLOUD_ORIGIN } from 'src/shared/constant'
 import * as Y from 'yjs'
 
 const SAVE_INTERVAL = 10_000
@@ -21,7 +22,8 @@ class FileSync {
   private requested = false
   private running?: Promise<void>
   private closed = false
-  readonly ready: Promise<void>
+  private loadFailed = false
+  readonly ready: Promise<boolean>
   private readonly timer: ReturnType<typeof setInterval>
   private readonly unregister: () => void
   private readonly document: Y.Doc
@@ -32,6 +34,7 @@ class FileSync {
     private readonly yDoc: YDoc,
     private readonly setStatus: (status: SyncStatus) => void,
     private readonly onSaved: (fileId: string) => void,
+    shouldAutoSave: () => boolean,
   ) {
     this.document = yDoc.yDoc
 
@@ -39,14 +42,14 @@ class FileSync {
     window.addEventListener('pagehide', this.onPageHide)
     this.unregister = yDoc.beforeDestroy$.hook(this.close)
     this.timer = setInterval(() => {
-      if (!this.yDoc.saveBlocked) this.requestSync()
+      if (shouldAutoSave() && !this.yDoc.saveBlocked) this.requestSync()
     }, SAVE_INTERVAL)
 
     this.ready = this.load()
   }
 
   private onUpdate = (_update: Uint8Array, origin: unknown) => {
-    if (origin === Y_CLOUD_ORIGIN || origin === Y_REALTIME_ORIGIN) return
+    if (origin === Y_CLOUD_ORIGIN) return
 
     this.dirty = true
     this.generation++
@@ -56,7 +59,7 @@ class FileSync {
   private async load() {
     try {
       const { content, revision } = await this.fileAPI.getContent(this.fileId)
-      if (this.closed) return
+      if (this.closed) return false
 
       const remote = new Y.Doc()
       try {
@@ -67,7 +70,7 @@ class FileSync {
         if (report.status === 'corrupted') {
           this.setStatus('error')
           console.error('Corrupted cloud file', this.fileId, report.issues)
-          return
+          return true
         }
 
         this.dirty = !Y.equalSnapshots(Y.snapshot(this.document), Y.snapshot(remote))
@@ -78,10 +81,13 @@ class FileSync {
       this.revision = revision
       this.setStatus(this.dirty ? 'pending' : 'synced')
     } catch (error) {
+      if (this.closed) return false
       console.error('Failed to load cloud file', error)
-      this.dirty = this.document.getMap(DOC_MAP_KEY).size > 0
+      this.loadFailed = this.document.getMap(DOC_MAP_KEY).size === 0
+      this.dirty = !this.loadFailed
       this.setStatus('error')
     }
+    return !this.loadFailed
   }
 
   private canSave() {
@@ -90,7 +96,7 @@ class FileSync {
       : DocIntegrity.inspect(this.yDoc.doc)
     if (report?.status !== 'corrupted') return true
 
-    this.yDoc.integrityReport = report
+    runInAction(() => (this.yDoc.integrityReport = report))
     this.setStatus('error')
     console.error('Blocked saving corrupted document', this.fileId, report.issues)
     return false
@@ -219,6 +225,7 @@ export class YSync extends Service {
     private readonly yDoc = inject(YDoc),
     private readonly realtimeAPI = inject(RealtimeAPI),
     private readonly authAPI = inject(AuthAPI),
+    private readonly setting = inject(Setting),
   ) {
     super()
     autoBind(makeObservable(this))
@@ -228,8 +235,8 @@ export class YSync extends Service {
     })
   }
 
-  async setup(fileId: string) {
-    if (this.disposed) return
+  async setup(fileId: string): Promise<boolean> {
+    if (this.disposed) return false
     this.close()
 
     const sync = new FileSync(
@@ -240,11 +247,18 @@ export class YSync extends Service {
         if (this.current === sync) runInAction(() => (this.status = status))
       },
       (savedFileId) => this.saved$.dispatch(savedFileId),
+      () => this.setting.values.autosave,
     )
 
     this.current = sync
-    await sync.ready
-    if (this.current === sync) void this.connectRealtime(fileId)
+    const loaded = await sync.ready
+    if (this.current !== sync) return false
+    if (!loaded) {
+      this.close()
+      return false
+    }
+    void this.connectRealtime(fileId)
+    return true
   }
 
   saveNow() {

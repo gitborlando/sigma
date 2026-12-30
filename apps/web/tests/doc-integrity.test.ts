@@ -1,6 +1,4 @@
-import { ServiceContainer } from '@gitborlando/di-service'
-import { AuthAPI, FileAPI, RealtimeAPI } from '@sigma/api'
-import { Undo } from 'src/editor/action/undo'
+import { setupCloud, snapshots } from './session-fixture'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { DocFinder } from 'src/editor/doc/finder'
@@ -8,44 +6,15 @@ import { DocHelper } from 'src/editor/doc/helper'
 import { DocIntegrity } from 'src/editor/doc/integrity'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
-import { EditorProjection } from 'src/editor/projection/sync'
-import { Select } from 'src/editor/select'
-import { Session } from 'src/editor/session'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
-import { YSync } from 'src/editor/y-adapter/y-sync'
 import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
-
-vi.mock('src/shared/i18n', () => ({ t: (key: string) => key }))
-
-// Session runs the real open/save lifecycle without mounting a browser canvas.
-const { CanvasStub } = vi.hoisted(() => ({ CanvasStub: class {} }))
-vi.mock('src/editor/io/exporter', () => ({ DocExporter: CanvasStub }))
-vi.mock('src/editor/action/viewport', () => ({ ViewportAction: CanvasStub }))
-vi.mock('src/editor/render/surface', () => ({ RenderSurface: CanvasStub }))
-vi.mock('src/editor/render/pipeline', () => ({ RenderPipeline: CanvasStub }))
-vi.mock('src/editor/render/top-overlay', () => ({ TopOverlay: CanvasStub }))
-vi.mock('src/editor/render/tree', () => ({ RenderTree: CanvasStub }))
-vi.mock('src/editor/stage/interact/interact', () => ({ StageInteract: CanvasStub }))
-vi.mock('src/editor/stage/interact/move', () => ({ StageMove: CanvasStub }))
-vi.mock('src/editor/stage/interact/pen', () => ({ StagePen: CanvasStub }))
-vi.mock('src/editor/stage/text-editor', () => ({ StageTextEditor: CanvasStub }))
-vi.mock('src/editor/stage/viewport', () => ({ StageViewport: CanvasStub }))
-vi.mock('src/editor/stage/cursor', () => ({ StageCursor: CanvasStub }))
-vi.mock('src/editor/stage/event', () => ({ StageEvent: CanvasStub }))
-vi.mock('src/editor/stage/guide-state', () => ({ StageGuides: CanvasStub }))
-vi.mock('src/editor/stage/transformer', () => ({ StageTransformer: CanvasStub }))
-vi.mock('src/editor/projection/layer-tree', () => ({ LayerNodeTree: CanvasStub }))
-vi.mock('src/editor/y-adapter/y-aware', () => ({ YAware: CanvasStub }))
 
 const cleanup: (() => void)[] = []
 
 afterEach(() => {
   for (const dispose of cleanup.splice(0).reverse()) dispose()
-  vi.restoreAllMocks()
-  vi.unstubAllGlobals()
-  vi.useRealTimers()
 })
 
 const creator = new DocCreator()
@@ -239,79 +208,6 @@ it('visits each graph and ancestor once despite a parent cycle', () => {
   expect(helper.getRootMatrix(rect).tx).toBe(20)
 })
 
-const setupCloud = (doc: S.Doc) => {
-  vi.stubGlobal('window', new EventTarget())
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-  const file = {
-    getContent: vi
-      .fn<FileAPI['getContent']>()
-      .mockResolvedValue({ content: YDocCodec.encode(doc), revision: 1 }),
-    getRevision: vi.fn<FileAPI['getRevision']>().mockResolvedValue(1),
-    saveContent: vi.fn<FileAPI['saveContent']>().mockResolvedValue(true),
-  }
-
-  const channel = {
-    onBroadcast: vi.fn(),
-    onPresenceLeave: vi.fn(),
-    send: vi.fn(),
-    subscribe: vi.fn(),
-    track: vi.fn(),
-    close: vi.fn(),
-  }
-
-  const canvas = {
-    init: vi.fn(),
-    onObservedViewChange: vi.fn(() => vi.fn()),
-    applyObservedView: vi.fn(),
-    cancelIfMissing: vi.fn(),
-    clearMoveGuides: vi.fn(),
-    switchToPage: vi.fn(),
-    onCanvasInited: vi.fn(),
-    clearSurface: vi.fn(),
-    pageFirstRender: vi.fn(),
-    requestFullRender: vi.fn(),
-    requestRenderTopCanvas: vi.fn(),
-    applyStructure: vi.fn(),
-    applyChange: vi.fn(),
-    pruneMissing: vi.fn(),
-    onInteract: vi.fn(),
-    setCursor: vi.fn(),
-    saveThumbnail: vi.fn(),
-  }
-
-  const container = new ServiceContainer(
-    {
-      yDoc: YDoc,
-      index: DocIndex,
-      finder: DocFinder,
-      select: Select,
-      undo: Undo,
-      sync: YSync,
-      editorProjection: EditorProjection,
-      session: Session,
-    },
-    {
-      providers: [
-        { provide: FileAPI, useValue: file },
-        { provide: RealtimeAPI, useValue: { joinFileRoom: () => channel } },
-        { provide: AuthAPI, useValue: { getUser: async () => null } },
-        { provide: CanvasStub, useValue: canvas },
-      ],
-    },
-  )
-  cleanup.push(() => container.dispose())
-
-  const yDoc = container.resolve('yDoc')
-  const sync = container.resolve('sync')
-  const session = container.resolve('session')
-  const select = container.resolve('select')
-
-  const open = yDoc.open
-  vi.spyOn(yDoc, 'open').mockImplementation((id) => open(id, { persist: false }))
-  return { yDoc, sync, session, select, canvas, file, error }
-}
-
 const expectBlocked = ({ yDoc, sync, file }: ReturnType<typeof setupCloud>) => {
   expect(file.saveContent).not.toHaveBeenCalled()
   expect(sync.status).toBe('error')
@@ -390,19 +286,31 @@ describe('YSync save gates', () => {
 })
 
 describe('Session', () => {
+  it('opens a cached file when the cloud is unavailable', async () => {
+    const doc = creator.doc()
+    snapshots.set('file', YDocCodec.encode(doc))
+    const { session, file } = setupCloud(doc)
+    file.getContent.mockRejectedValue(new Error('offline'))
+    expect(await session.openCloudFile('file')).toEqual(doc)
+    expect(session.loadState).toBe('ready')
+    expect(session.saveState).toBe('cloud-error')
+  })
+
   it('initializes the viewport and switches it when the current page disappears', () => {
     const { doc, page } = fixture()
     const other = creator.page()
     creator.addPageToDoc(doc, other)
-    const { session, yDoc, canvas } = setupCloud(doc)
-    session.openLocalDoc('local', doc)
+    const { session, yDoc, canvas, text } = setupCloud(doc)
+    const cancelTextIfMissing = vi.spyOn(text, 'cancelIfMissing')
+    session.openEphemeralDoc('local', doc)
     session.onCanvasInited()
     expect(canvas.switchToPage).toHaveBeenCalledWith(page.id, { animate: false })
     expect(canvas.switchToPage).toHaveBeenCalledBefore(canvas.clearSurface)
     expect(canvas.pageFirstRender).toHaveBeenCalledTimes(1)
 
     yDoc.transact(() => yDoc.delete(['graphs', page.id]), 'remote')
-    expect(canvas.cancelIfMissing).toHaveBeenCalledTimes(2)
+    expect(cancelTextIfMissing).toHaveBeenCalledOnce()
+    expect(canvas.cancelIfMissing).toHaveBeenCalledOnce()
     expect(canvas.clearMoveGuides).toHaveBeenCalledOnce()
     expect(canvas.switchToPage).toHaveBeenLastCalledWith(other.id, {
       animate: false,
@@ -417,7 +325,7 @@ describe('Session', () => {
     const { doc, expected } = repairableFixture()
     const { session, select, yDoc } = setupCloud(doc)
 
-    expect(session.openLocalDoc('local', doc)).toEqual(expected)
+    expect(session.openEphemeralDoc('local', doc)).toEqual(expected)
     expect(select.selectPageId).toBe(expected.meta.pageIds[0])
     expect(yDoc.readOnly).toBe(false)
   })
@@ -450,7 +358,7 @@ describe('Session', () => {
     doc.meta.pageIds = ['missing']
     const { session, select, yDoc } = setupCloud(doc)
 
-    session.openLocalDoc('local', doc)
+    session.openEphemeralDoc('local', doc)
     expect(select.selectPageId).toBe(page.id)
     expect(yDoc.doc).toEqual(doc)
     expect(yDoc.saveBlocked).toBe(true)
@@ -462,7 +370,7 @@ describe('Session', () => {
     const { session, select, yDoc } = setupCloud(doc)
     const selectPage = vi.spyOn(select, 'selectPage')
 
-    session.openLocalDoc('local', doc)
+    session.openEphemeralDoc('local', doc)
     expect(selectPage).not.toHaveBeenCalled()
     expect(yDoc.saveBlocked).toBe(true)
   })

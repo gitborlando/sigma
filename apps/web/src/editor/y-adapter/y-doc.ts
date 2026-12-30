@@ -3,7 +3,14 @@ import { Service, inject } from '@gitborlando/di-service'
 import { Signal } from '@gitborlando/signal'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import type { YPlain, YPlainChange, YPlainPatch } from '@gitborlando/y-plain'
-import { createAtom, runInAction, type IAtom } from 'mobx'
+import {
+  action,
+  createAtom,
+  makeObservable,
+  observable,
+  runInAction,
+  type IAtom,
+} from 'mobx'
 import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import type { StructureChange } from 'src/editor/doc/graph-index'
@@ -24,9 +31,10 @@ export type DocumentProjection = (change: DocumentChange) => void
 
 export class YDoc extends Service {
   yDoc!: Y.Doc
-  plain!: YPlain<S.Doc>
+  @observable.ref plain!: YPlain<S.Doc>
   persistence?: IndexeddbPersistence
-  integrityReport?: DocIntegrityReport
+  @observable.ref integrityReport?: DocIntegrityReport
+  private disposed = false
 
   beforeDestroy$ = Signal.create()
   private readonly docScope = new Disposer()
@@ -40,7 +48,7 @@ export class YDoc extends Service {
 
   constructor(private readonly docIndex = inject(DocIndex)) {
     super()
-    autoBind(this)
+    autoBind(makeObservable(this))
   }
 
   private observeKey<Key extends string>(
@@ -105,7 +113,7 @@ export class YDoc extends Service {
     return this.readOnly
   }
 
-  checkIntegrity() {
+  @action checkIntegrity() {
     let report = DocIntegrity.inspect(this.doc)
     if (report.status === 'repairable') {
       const { repairedPageIds } = report
@@ -145,19 +153,31 @@ export class YDoc extends Service {
     const yDoc = new Y.Doc()
     const persistence = persist ? new IndexeddbPersistence(id, yDoc) : undefined
     if (persistence) await persistence.whenSynced
+    if (this.disposed) {
+      void persistence?.destroy()
+      yDoc.destroy()
+      return
+    }
 
     this.bind(yDoc, YDocCodec.open(yDoc, seed))
     this.persistence = persistence
   }
 
+  async clearPersistence() {
+    const persistence = this.persistence
+    this.persistence = undefined
+    await persistence?.clearData()
+  }
+
   override dispose() {
+    this.disposed = true
     this.projection = undefined
     this.pendingChanges = undefined
     this.docScope.dispose()
     super.dispose()
   }
 
-  private bind(yDoc: Y.Doc, plain: YPlain<S.Doc>) {
+  @action private bind(yDoc: Y.Doc, plain: YPlain<S.Doc>) {
     this.docScope.dispose()
     this.integrityReport = undefined
     this.yDoc = yDoc

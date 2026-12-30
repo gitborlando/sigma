@@ -16,7 +16,7 @@ export class Dragger {
   private shift = XY.$(0, 0)
   private delta = XY.$(0, 0)
   private marquee = { x: 0, y: 0, width: 0, height: 0 }
-  private movePending = false
+  private rafId?: number
   private isInfinity = false
   private needThrottle = false
   private processXY = (xy: IXY) => xy
@@ -26,7 +26,7 @@ export class Dragger {
     this.origin = XY.client(e)
   }
   private defaultMoveHandler = (e: MouseEvent) => {}
-  private defaultEndHandler = (e: MouseEventLike) => this.destroy()
+  private defaultEndHandler = () => this.destroy()
   private startHandler = this.defaultStartHandler
   private moveHandler = this.defaultMoveHandler
   private endHandler = this.defaultEndHandler
@@ -73,11 +73,10 @@ export class Dragger {
     this.moveHandler = (e) => {
       this.delta = XY.of(this.delta).plus(XY.$(e.movementX, e.movementY))
 
-      if (this.movePending) return
-      this.movePending = true
+      if (this.rafId !== undefined) return
 
       const move = () => {
-        this.movePending = false
+        this.rafId = undefined
 
         this.current = XY.of(this.current).plus(this.delta)
         this.shift = XY.of(this.current).minus(this.origin)
@@ -94,7 +93,8 @@ export class Dragger {
         this.delta = XY.$(0, 0)
       }
 
-      this.needThrottle ? requestAnimationFrame(move) : move()
+      if (this.needThrottle) this.rafId = requestAnimationFrame(move)
+      else move()
     }
 
     return this
@@ -104,17 +104,18 @@ export class Dragger {
     if (this.endHandler !== this.defaultEndHandler) return this
 
     this.endHandler = () => {
-      this.marquee = this.calculateMarquee()
-
-      callback?.({
-        current: XY.of(this.processXY(this.current)).$(),
-        start: XY.of(this.processXY(this.origin)).$(),
-        shift: XY.of(this.processShift(this.shift)).$(),
-        marquee: this.marquee,
-        moved: this.shift.x !== 0 || this.shift.y !== 0,
-      })
-
-      this.destroy()
+      try {
+        this.marquee = this.calculateMarquee()
+        callback?.({
+          current: XY.of(this.processXY(this.current)).$(),
+          start: XY.of(this.processXY(this.origin)).$(),
+          shift: XY.of(this.processShift(this.shift)).$(),
+          marquee: this.marquee,
+          moved: this.shift.x !== 0 || this.shift.y !== 0,
+        })
+      } finally {
+        this.destroy()
+      }
     }
 
     return this
@@ -128,13 +129,19 @@ export class Dragger {
     }
     window.addEventListener('mousemove', this.moveHandler)
     window.addEventListener('mouseup', this.endHandler)
+    window.addEventListener('blur', this.endHandler)
     return this
   }
 
+  dispose = () => this.destroy()
+
   private destroy = () => {
+    if (this.rafId !== undefined) cancelAnimationFrame(this.rafId)
+    this.rafId = undefined
     window.removeEventListener('mousedown', this.startHandler)
     window.removeEventListener('mousemove', this.moveHandler)
     window.removeEventListener('mouseup', this.endHandler)
+    window.removeEventListener('blur', this.endHandler)
     this.setDataToDefault()
   }
 
@@ -158,7 +165,6 @@ export class Dragger {
     this.shift = XY.$(0, 0)
     this.delta = XY.$(0, 0)
     this.marquee = { x: 0, y: 0, width: 0, height: 0 }
-    this.movePending = false
     this.isInfinity = false
     this.moveCallback = undefined
     this.startHandler = this.defaultStartHandler

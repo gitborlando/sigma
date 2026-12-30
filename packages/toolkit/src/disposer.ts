@@ -16,7 +16,16 @@ export class Disposer {
   }
 
   private static flushDisposers(disposers: Set<DisposerFunc>) {
-    disposers.forEach((dispose) => dispose())
+    const pending = [...disposers]
     disposers.clear()
+    const errors: unknown[] = []
+    for (const dispose of pending) {
+      try {
+        dispose()
+      } catch (error) {
+        errors.push(error)
+      }
+    }
+    if (errors.length) throw new AggregateError(errors, '清理失败')
   }
 }

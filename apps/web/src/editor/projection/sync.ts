@@ -47,6 +47,15 @@ export class EditorProjection extends Service {
     this.showPage()
   }
 
+  resetForNewDoc() {
+    this.layerNodeTree.reset()
+    this.stageEvent.pruneMissing(() => false)
+    this.stageTextEditor.cancel()
+    this.stagePen.cancelIfMissing(() => false)
+    this.stageGuides.clearMoveGuides()
+    this.showPage()
+  }
+
   showPage() {
     if (this.canvasReady) this.renderSurface.clearSurface()
     this.renderTree.pageFirstRender()

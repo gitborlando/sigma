@@ -7,6 +7,7 @@ import { G } from 'src/view/component/primitive/grid'
 import { preventDefault } from '@gitborlando/utils/browser'
 import { QueryClientContext } from '@tanstack/react-query'
 import { RouterProvider } from 'react-router'
+import { ErrorBoundary } from 'src/view/editor/common/error-boundary'
 import { UploaderComp } from 'src/view/editor/common/uploader'
 import { ContextMenuComp, ContextMenuProvider } from 'src/view/features/context-menu'
 import router from 'src/view/router'
@@ -17,9 +18,11 @@ export const App = observer(() => {
     <G onContextMenuCapture={preventDefault()}>
       <QueryClientContext.Provider value={queryClient}>
         <ContextMenuProvider>
-          <RouterProvider router={router} />
-          <ContextMenuComp />
-          <UploaderComp />
+          <ErrorBoundary>
+            <RouterProvider router={router} />
+            <ContextMenuComp />
+            <UploaderComp />
+          </ErrorBoundary>
         </ContextMenuProvider>
       </QueryClientContext.Provider>
     </G>

@@ -1,6 +1,9 @@
 import { css } from '@emotion/css'
 import { observer } from 'mobx-react-lite'
 import { type FC, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { Popover } from 'src/view/component/control/popover'
+import { Text } from 'src/view/component/primitive/text'
 import { t } from 'src/shared/i18n'
 import { Assets } from 'src/view/assets/assets'
 import { G } from 'src/view/component/primitive/grid'
@@ -13,6 +16,7 @@ import {
   Menu as MenuIcon,
   PenTool,
   Redo,
+  RotateCcw,
   Undo,
   X,
 } from 'lucide-react'
@@ -33,6 +37,7 @@ import { Collaborators } from 'src/view/editor/header/collaborators'
 
 export const EditorHeaderComp: FC<{}> = observer(({}) => {
   const { stageViewport, stageCreate } = useEditorServices()
+  const navigate = useNavigate()
 
   return (
     <G
@@ -41,7 +46,7 @@ export const EditorHeaderComp: FC<{}> = observer(({}) => {
       className={cls()}
       style={{ height: stageViewport.bound.top }}>
       <G center horizontal gap={4} jc='flex-start'>
-        <Menu menus={[[{ name: '返回', callback: () => history.back() }]]}>
+        <Menu menus={[[{ name: t('return home'), callback: () => navigate('/') }]]}>
           <Btn
             icon={<Lucide size={20} icon={MenuIcon} />}
             size='md'
@@ -49,7 +54,7 @@ export const EditorHeaderComp: FC<{}> = observer(({}) => {
           />
         </Menu>
         <DocNameComp />
-        <SyncStatusComp />
+        <SessionStatusComp />
       </G>
       <G center horizontal className={cls('centerGroup')}>
         <UndoGroup />
@@ -76,19 +81,35 @@ export const EditorHeaderComp: FC<{}> = observer(({}) => {
   )
 })
 
-const SyncStatusComp: FC<{}> = observer(() => {
-  const { ySync } = useEditorServices()
-  const StatusIcon = match(ySync.status, {
-    pending: null,
-    syncing: () => ArrowUp,
-    synced: () => Check,
-    error: () => X,
+const SessionStatusComp = observer(() => {
+  const { session } = useEditorServices()
+  const state = session.saveState
+  if (state === 'local-saved' || state === 'ephemeral' || state === 'read-only') {
+    const label = match(state, {
+      'local-saved': t('local draft'),
+      ephemeral: t('demo mode'),
+      'read-only': t('read only'),
+    })
+    return (
+      <G fit horizontal ai='center' gap='var(--space-xs)'>
+        <Text role='status' tone='secondary' className={cls('badge')}>
+          {label}
+        </Text>
+        {state === 'local-saved' && <ResetDraft />}
+      </G>
+    )
+  }
+  const StatusIcon = match(state, {
+    'cloud-pending': null,
+    'cloud-syncing': () => ArrowUp,
+    'cloud-synced': () => Check,
+    'cloud-error': () => X,
   })
-  const label = match(ySync.status, {
-    pending: t('sync pending'),
-    syncing: t('syncing'),
-    synced: t('synced'),
-    error: t('sync failed'),
+  const label = match(state, {
+    'cloud-pending': t('sync pending'),
+    'cloud-syncing': t('syncing'),
+    'cloud-synced': t('synced'),
+    'cloud-error': t('sync failed'),
   })
   return (
     <span
@@ -101,6 +122,40 @@ const SyncStatusComp: FC<{}> = observer(() => {
         <StatusIcon className={cls('syncStatus-icon')} size={8} strokeWidth={2} />
       )}
     </span>
+  )
+})
+
+const ResetDraft = observer(() => {
+  const { session } = useEditorServices()
+  const [open, setOpen] = useState(false)
+  const confirm = () => {
+    setOpen(false)
+    void session.resetDraft()
+  }
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <Btn
+          title={t('reset template')}
+          aria-label={t('reset template')}
+          disabled={session.loadState === 'loading'}
+          icon={<Lucide icon={RotateCcw} />}
+        />
+      }>
+      <G vertical gap='var(--space-lg)' className={cls('confirm')}>
+        <Text>{t('reset template confirm')}</Text>
+        <G horizontal jc='end' gap='var(--space-sm)'>
+          <Btn size='sm' onClick={() => setOpen(false)}>
+            {t('cancel')}
+          </Btn>
+          <Btn size='sm' variant='danger' onClick={confirm}>
+            {t('confirm reset')}
+          </Btn>
+        </G>
+      </G>
+    </Popover>
   )
 })
 
@@ -201,6 +256,15 @@ const cls = classes(css`
     padding-inline: 8px;
     border-bottom: 1px solid var(--border-color);
 
+    &-badge {
+      padding: var(--space-xs) var(--space-md);
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+    }
+    &-confirm {
+      max-width: var(--floating-panel-width);
+    }
     &-syncStatus {
       position: relative;
       display: inline-flex;
