@@ -25,8 +25,6 @@ export class Undo extends Service {
   @observable.shallow stack: UndoInfo[] = []
   @observable next = 0
   private yUndo?: Y.UndoManager
-  private lastSelect!: SelectState
-  private docDepth = 0
   private stepSeq = 0
   private shouldTrack = true
   private activeGesture?: StepStart
@@ -63,8 +61,6 @@ export class Undo extends Service {
 
     this.stack = []
     this.next = 0
-    this.docDepth = 0
-    this.lastSelect = this.select.getSnapshot()
   }
 
   @action runStep<T>(
@@ -109,17 +105,6 @@ export class Undo extends Service {
     this.recordStep(this.yUndo, gesture)
   }
 
-  @action track(type: UndoInfo['type'], description: string) {
-    if (!this.shouldTrack || !this.yUndo) return
-
-    this.recordStep(this.yUndo, {
-      type,
-      description,
-      beforeSelect: this.lastSelect,
-      beforeDocDepth: this.docDepth,
-    })
-  }
-
   undo() {
     this.finishGesture()
     if (this.canUndo) this.replay('undo')
@@ -160,7 +145,6 @@ export class Undo extends Service {
     manager.stopCapturing()
     // Yjs commits on throw. Never replay that group as an older step.
     manager.undoStack.splice(beforeDocDepth)
-    this.docDepth = manager.undoStack.length
     this.stack.splice(this.next)
   }
 
@@ -168,7 +152,6 @@ export class Undo extends Service {
     const stepId = ++this.stepSeq
     manager.undoStack.at(-1)?.meta.set('stepId', stepId)
     manager.stopCapturing()
-    this.docDepth = manager.undoStack.length
     return stepId
   }
 
@@ -191,7 +174,6 @@ export class Undo extends Service {
       afterSelect,
     })
     this.next = this.stack.length
-    this.lastSelect = afterSelect
   }
 
   private replay(direction: 'undo' | 'redo') {
@@ -211,7 +193,6 @@ export class Undo extends Service {
         this.select.restoreSnapshot(undoing ? step.beforeSelect : step.afterSelect)
         this.next = undoing ? index : index + 1
       }
-      this.lastSelect = this.select.getSnapshot()
     })
   }
 
@@ -222,7 +203,6 @@ export class Undo extends Service {
   ) {
     const undoing = direction === 'undo'
     const popped = manager[direction]()
-    this.docDepth = manager.undoStack.length
     const appliedId = popped?.meta.get('stepId')
     if (popped) {
       const opposite = undoing ? manager.redoStack : manager.undoStack

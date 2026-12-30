@@ -2,7 +2,6 @@ import autoBind from 'auto-bind'
 import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
 import { AABB, Angle, type IXY, XY } from '@gitborlando/geo'
-import { Dragger } from '@gitborlando/toolkit/browser'
 import { iife } from '@gitborlando/utils'
 import { listen } from '@gitborlando/utils/browser'
 import hotkeys from 'hotkeys-js'
@@ -13,6 +12,9 @@ import { DocGuards } from 'src/editor/doc/guards'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { HitTest, IMRect, Matrix, MRect } from 'src/editor/geometry'
+import { ElemDrawer } from 'src/editor/render/elem/drawer'
+import type { Elem } from 'src/editor/render/elem/elem'
+import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { Setting } from 'src/editor/setting'
 import { StageCursor } from 'src/editor/stage/cursor'
@@ -21,10 +23,8 @@ import { StageEvent } from 'src/editor/stage/event'
 import { StageGuides } from 'src/editor/stage/guide-state'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { snapGridRoundXY, TRBL } from 'src/editor/utils'
-import { YDoc } from 'src/editor/y-adapter/y-doc'
-import { GRAPHS } from 'src/shared/constant'
 
-type TransformerAction = 'move' | 'resize' | 'rotate' | 'flip'
+type TransformerAction = 'move' | 'resize' | 'rotate'
 
 interface ResizeResult {
   mrect: MRect
@@ -88,12 +88,12 @@ export class StageTransformer extends Service {
   private resizeStartMRect = MRect.identity()
   private resizeDirections: TRBL[] = []
 
-  private dragger!: Dragger
   private stopReleaseCapture?: () => void
 
   constructor(
     private readonly docHelper = inject(DocHelper),
-    private readonly yDoc = inject(YDoc),
+    private readonly renderTree = inject(RenderTree),
+    private readonly elemDrawer = inject(ElemDrawer),
     private readonly undo = inject(Undo),
     private readonly stageViewport = inject(StageViewport),
     private readonly setting = inject(Setting),
@@ -106,7 +106,6 @@ export class StageTransformer extends Service {
   ) {
     super()
     autoBind(makeObservable(this))
-    this.dragger = createStageDragger(this.stageViewport)
     this.effect(() => this.stopReleaseCapture?.())
   }
 
@@ -138,20 +137,6 @@ export class StageTransformer extends Service {
     return HitTest.hitRoundRect(width, height, 0)(xy)
   }
 
-  flip(axis: 'x' | 'y') {
-    if (this.select.selectIds.length < 2) return
-
-    const { startMRect } = this.onStartTransform()
-    const { center } = startMRect
-    this.action = 'flip'
-    this.diffMatrix = Matrix.identity().set(
-      axis === 'x' ? { a: -1, tx: center.x * 2 } : { d: -1, ty: center.y * 2 },
-    )
-
-    this.transform()
-    this.onEndTransform()
-  }
-
   onMove({ hostEvent, globalXY }: { hostEvent: MouseEvent; globalXY: IXY }) {
     this.setup(this.select.getSelectedNodes())
     const { startMRect, startMatrix } = this.onStartTransform()
@@ -168,7 +153,7 @@ export class StageTransformer extends Service {
       },
     )
 
-    this.dragger
+    createStageDragger(this.stageViewport)
       .onStart(this.startMove)
       .onMove(({ current, shift }) => {
         previousMatrix = this.moveNodes(
@@ -178,7 +163,8 @@ export class StageTransformer extends Service {
           shift,
         )
         sceneXY = current
-        this.nodeAction.previewDropFrame(sceneXY)
+        const dropFrame = this.findDropFrame(this.renderTree.sceneRoot, sceneXY)
+        this.stageEvent.hintId = dropFrame?.id
       })
       .onDestroy(({ moved, shift }) => {
         this.stopReleaseCapture?.()
@@ -200,12 +186,23 @@ export class StageTransformer extends Service {
   }
 
   private startMove() {
-    this.isMoving = true
-    if (!hotkeys.alt) return
+    const altCopy = hotkeys.alt
+    this.undo.beginGesture(t('moved nodes'), { type: altCopy ? 'all' : 'state' })
+    if (altCopy) {
+      try {
+        this.nodeAction.altCopy()
+      } catch (error) {
+        this.stopReleaseCapture?.()
+        this.stopReleaseCapture = undefined
+        this.onEndTransform()
+        this.undo.finishGesture()
+        throw error
+      }
+      this.stageCursor.setCursor('copy').upReset()
+      this.cacheSelectedRects()
+    }
 
-    this.stageCursor.setCursor('copy').upReset()
-    this.nodeAction.altCopy()
-    this.cacheSelectedRects()
+    this.isMoving = true
   }
 
   private moveNodes(
@@ -237,16 +234,35 @@ export class StageTransformer extends Service {
     this.stageEvent.hintId = undefined
     this.isMoving = false
     this.onEndTransform()
-    if (!moved) return
+    if (!moved) return this.undo.finishGesture()
 
-    const reparented = this.nodeAction.reparentSelectedNodes(sceneXY)
-    this.undo.track(
-      'state',
+    const dropParent =
+      this.findDropFrame(this.renderTree.sceneRoot, sceneXY) ??
+      this.select.getSelectedPage()
+    const reparented = this.nodeAction.reparentSelectedNodes(dropParent)
+    this.undo.finishGesture(
       t(reparented ? 'moved nodes in or out frame' : 'moved nodes'),
     )
   }
 
+  private findDropFrame(elem: Elem, sceneXY: IXY): S.Frame | undefined {
+    if (elem.hidden || this.select.selection[elem.id]) return
+
+    const { node } = elem
+    if (node?.variant === 'frame') {
+      const localXY = Matrix.getLocalXY(sceneXY, elem.globalMatrix)
+      if (!this.elemDrawer.isPointInFrame(node, localXY)) return
+    }
+
+    for (let i = elem.children.length - 1; i >= 0; i--) {
+      const frame = this.findDropFrame(elem.children[i], sceneXY)
+      if (frame) return frame
+    }
+    if (node?.variant === 'frame') return node
+  }
+
   onResize(directions: TRBL[], options?: { e?: MouseEvent; shiftKey?: boolean }) {
+    this.undo.beginGesture(t('resize nodes'), { type: 'state' })
     this.isResizing = true
     const { startMRect, startMatrix } = this.onStartTransform()
     const node = this.select.getSelectedNodes()[0]
@@ -260,7 +276,7 @@ export class StageTransformer extends Service {
     this.resizeDirections = [...directions]
     const endMatrix = Matrix.of(startMatrix)
 
-    this.dragger
+    createStageDragger(this.stageViewport)
       .onMove(({ shift }) => {
         this.action = 'resize'
         shift = Matrix.of(startMRect.matrix).applyShift(shift, true)
@@ -326,11 +342,9 @@ export class StageTransformer extends Service {
 
         this.transform()
       })
-      .onDestroy(({ moved }) => {
+      .onDestroy(() => {
         this.onEndTransform()
-        if (moved) {
-          this.undo.track('state', t('resize nodes'))
-        }
+        this.undo.finishGesture()
       })
       .start(options?.e)
   }
@@ -348,7 +362,7 @@ export class StageTransformer extends Service {
     const forwardMatrix = this.docHelper.getAncestorMatrix(node)
     const [startPoint, endPoint] = node.points
 
-    this.dragger
+    createStageDragger(this.stageViewport)
       .onMove(({ shift }) => {
         this.action = 'resize'
 
@@ -371,33 +385,30 @@ export class StageTransformer extends Service {
         }
 
         this.mrect = new MRect(width, 0, sceneMatrix.plain())
-        this.yDoc.transact(() =>
-          this.applyNodeMRect(node, result.mrect, result.points),
-        )
+        this.applyNodeMRect(node, result.mrect, result.points)
       })
-      .onDestroy(({ moved }) => {
+      .onDestroy(() => {
         this.onEndTransform()
-        if (moved) this.undo.track('state', t('resize nodes'))
+        this.undo.finishGesture()
       })
       .start(e)
   }
 
   onRotate(e: MouseEvent) {
+    this.undo.beginGesture(t('rotate nodes'), { type: 'state' })
     this.isRotating = true
     const { startMRect } = this.onStartTransform()
     const { center } = startMRect
 
-    this.dragger
+    createStageDragger(this.stageViewport)
       .onMove(({ current, start }) => {
         this.action = 'rotate'
         this.diffMatrix = this.getRotationDelta(center, current, start)
         this.transform()
       })
-      .onDestroy(({ moved }) => {
+      .onDestroy(() => {
         this.onEndTransform()
-        if (moved) {
-          this.undo.track('state', t('rotate nodes'))
-        }
+        this.undo.finishGesture()
       })
       .start(e)
   }
@@ -441,7 +452,7 @@ export class StageTransformer extends Service {
   }
 
   private transform() {
-    this.yDoc.transact(() => {
+    this.docMutator.batch(() => {
       this.select.getSelectedNodes().forEach(this.applyToNode)
     })
   }
@@ -460,9 +471,7 @@ export class StageTransformer extends Service {
         .invert()
         .append(this.diffMatrix)
         .append(ancestorsMatrix)
-      if (this.action === 'flip') {
-        startMRect.matrix = Matrix.of(startMRect.matrix).prepend(localDiff).plain()
-      } else if (this.action === 'resize' && startMRect.aspectRatio > 0) {
+      if (this.action === 'resize' && startMRect.aspectRatio > 0) {
         const startSceneMRect = MRect.of(mrect)
         startSceneMRect.matrix = Matrix.of(mrect.matrix)
           .prepend(ancestorsMatrix)
@@ -531,13 +540,7 @@ export class StageTransformer extends Service {
   }
 
   private applyNodeMRect(node: S.Node, mrect: MRect, points?: S.Point[]) {
-    if (points) {
-      this.yDoc.set<S.Line>([GRAPHS, node.id, 'points'], points)
-      this.yDoc.set<S.Node>([GRAPHS, node.id, 'width'], mrect.width)
-      this.yDoc.set<S.Node>([GRAPHS, node.id, 'height'], mrect.height)
-    } else {
-      this.docMutator.setNodeSize(node, mrect.width, mrect.height)
-    }
-    this.yDoc.set<S.Node>([GRAPHS, node.id, 'matrix'], mrect.matrix)
+    const { width, height, matrix } = mrect
+    this.docMutator.setNodeGeometry(node, { width, height, matrix, points })
   }
 }

@@ -10,7 +10,7 @@ import { EditorProjection } from 'src/editor/projection/sync'
 import { Select } from 'src/editor/select'
 import { StageGuides } from 'src/editor/stage/guide-state'
 import { StagePen } from 'src/editor/stage/interact/pen'
-import { StageTextEditor } from 'src/editor/stage/text-editor'
+import { NodeAction } from 'src/editor/action/node'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { encodeBase64, YRealtime } from 'src/editor/y-adapter/y-realtime'
@@ -21,7 +21,7 @@ vi.mock('src/shared/i18n', () => ({ t: (key: string) => key }))
 vi.mock('src/editor/projection/sync', () => ({ EditorProjection: class {} }))
 vi.mock('src/editor/stage/guide-state', () => ({ StageGuides: class {} }))
 vi.mock('src/editor/stage/interact/pen', () => ({ StagePen: class {} }))
-vi.mock('src/editor/stage/text-editor', () => ({ StageTextEditor: class {} }))
+vi.mock('src/editor/action/node', () => ({ NodeAction: class {} }))
 vi.mock('src/editor/stage/viewport', () => ({ StageViewport: class {} }))
 
 const setup = () => {
@@ -37,7 +37,7 @@ const setup = () => {
     projection: EditorProjection,
     guides: StageGuides,
     pen: StagePen,
-    textEditor: StageTextEditor,
+    nodeAction: NodeAction,
     viewport: StageViewport,
   })
   onTestFinished(() => container.dispose())
@@ -243,7 +243,7 @@ describe('explicit undo boundaries', () => {
     expect(finder.findNode(path.id).matrix.tx).toBe(20)
   })
 
-  it('isolates partial writes on throw from both legacy and explicit history', () => {
+  it('isolates partial writes on throw from earlier and later steps', () => {
     const { editor, path } = setup()
     const { undo, mutator, finder, yDoc } = editor
     const error = new Error('failed after writing')
@@ -254,9 +254,9 @@ describe('explicit undo boundaries', () => {
         throw error
       }),
     ).toThrow(error)
-    undo.track('state', 'empty')
-    mutator.setNodeFields(path.id, { name: 'later' })
-    undo.track('state', 'later')
+    undo.beginGesture('empty')
+    undo.finishGesture()
+    undo.runStep('later', () => mutator.setNodeFields(path.id, { name: 'later' }))
     expect(undo.stack.map((step) => step.description)).toEqual(['earlier', 'later'])
     undo.undo()
     expect(finder.findNode(path.id)).toMatchObject({ lock: true, name: path.name })

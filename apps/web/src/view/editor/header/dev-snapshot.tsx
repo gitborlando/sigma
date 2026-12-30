@@ -97,8 +97,7 @@ export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
       window.clearTimeout(timer)
       timer = window.setTimeout(saveSnapshot, 300)
     }
-    const doc = yDoc.yDoc
-    doc.on('update', scheduleSave)
+    const unsubscribe = yDoc.onUpdate(scheduleSave)
     const disposeSelectionReaction = reaction(
       () => [select.selection, select.selectPageId],
       scheduleSave,
@@ -111,7 +110,7 @@ export const EditorHeaderDevSnapshotComp: FC<{}> = observer(({}) => {
     return () => {
       window.clearTimeout(timer)
       saveSnapshot()
-      doc.off('update', scheduleSave)
+      unsubscribe()
       disposeSelectionReaction()
       disposeSceneMatrixReaction()
     }

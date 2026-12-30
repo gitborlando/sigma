@@ -185,6 +185,12 @@ export class YDoc extends Service {
     this.plain.transact(origin, callback)
   }
 
+  onUpdate(listener: () => void) {
+    const doc = this.yDoc
+    doc.on('update', listener)
+    return () => doc.off('update', listener)
+  }
+
   attachProjection(projection: DocumentProjection): () => void {
     if (this.projection) throw new Error('Document projection already attached')
 

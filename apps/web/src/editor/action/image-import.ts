@@ -158,17 +158,18 @@ export class ImageImport extends Service {
       roots.push(node)
       allChildren.push(...children)
     })
-    this.yDoc.transact(() => {
-      this.docMutator.insertNodes(parent.id, roots)
-      this.docMutator.addNodes(allChildren)
+    const description = graphics.some((graphic) => graphic.svg)
+      ? t('insert svg')
+      : t('insert image')
+    this.undo.runStep(description, () => {
+      this.docMutator.batch(() => {
+        this.docMutator.insertNodes(parent.id, roots)
+        this.docMutator.addNodes(allChildren)
+      })
+      this.select.replaceSelection(
+        Object.fromEntries(graphics.map(({ root }) => [root.id, true])),
+      )
     })
-    this.select.replaceSelection(
-      Object.fromEntries(graphics.map(({ root }) => [root.id, true])),
-    )
-    this.undo.track(
-      'all',
-      graphics.some((graphic) => graphic.svg) ? t('insert svg') : t('insert image'),
-    )
   }
 
   private async prepareGraphic(

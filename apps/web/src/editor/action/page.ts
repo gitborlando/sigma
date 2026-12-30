@@ -10,7 +10,7 @@ import { EditorProjection } from 'src/editor/projection/sync'
 import { Select } from 'src/editor/select'
 import { StageGuides } from 'src/editor/stage/guide-state'
 import { StagePen } from 'src/editor/stage/interact/pen'
-import { StageTextEditor } from 'src/editor/stage/text-editor'
+import { NodeAction } from 'src/editor/action/node'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { DocIndex } from 'src/editor/doc/doc-index'
@@ -24,7 +24,7 @@ export class PageAction extends Service {
     private readonly docMutator = inject(DocMutator),
     private readonly undo = inject(Undo),
     private readonly select = inject(Select),
-    private readonly stageTextEditor = inject(StageTextEditor),
+    private readonly nodeAction = inject(NodeAction),
     private readonly stagePen = inject(StagePen),
     private readonly stageGuides = inject(StageGuides),
     private readonly stageViewport = inject(StageViewport),
@@ -51,17 +51,22 @@ export class PageAction extends Service {
       return
 
     if (options?.commitEdit !== false) {
-      this.stageTextEditor.commit()
+      this.nodeAction.commitTextEdit()
       this.stagePen.commitActiveEdit()
     }
-    this.stageGuides.clearMoveGuides()
-    const hasPrevPage = !!this.select.selectPageId
-    this.select.selectPage(pageId)
-    this.stageViewport.switchToPage(pageId, {
-      animate: options?.animateViewport ?? hasPrevPage,
-    })
-    this.editorProjection.showPage()
-    if (options?.trackUndo) this.undo.track('client', t('select page'))
+
+    const switchPage = () => {
+      this.stageGuides.clearMoveGuides()
+      const hasPrevPage = !!this.select.selectPageId
+      this.select.selectPage(pageId)
+      this.stageViewport.switchToPage(pageId, {
+        animate: options?.animateViewport ?? hasPrevPage,
+      })
+      this.editorProjection.showPage()
+    }
+    if (options?.trackUndo)
+      this.undo.runStep(t('select page'), switchPage, { type: 'client' })
+    else switchPage()
   }
 
   renameDoc(name: string) {
@@ -80,7 +85,7 @@ export class PageAction extends Service {
   }
 
   addPage(page = this.docCreator.page()) {
-    this.stageTextEditor.commit()
+    this.nodeAction.commitTextEdit()
     this.stagePen.commitActiveEdit()
     this.undo.runStep(t('add and select page'), () => {
       this.docMutator.addPage(page)
@@ -103,7 +108,7 @@ export class PageAction extends Service {
       return
 
     const nextPageId = pageIndex === 0 ? pageIds[1] : pageIds[0]
-    this.stageTextEditor.commit()
+    this.nodeAction.commitTextEdit()
     this.stagePen.commitActiveEdit()
     this.undo.runStep(t('delete page'), () => {
       this.switchPage(nextPageId, {

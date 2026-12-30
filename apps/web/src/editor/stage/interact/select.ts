@@ -5,8 +5,8 @@ import { AABB, XY, type IRect } from '@gitborlando/geo'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { clone, firstOne } from '@gitborlando/utils'
 import { isLeftMouse } from '@gitborlando/utils/browser'
-import equal from 'fast-deep-equal'
 import hotkeys from 'hotkeys-js'
+import { NodeAction } from 'src/editor/action/node'
 import { SelectAction } from 'src/editor/action/select'
 import { DocHelper } from 'src/editor/doc/helper'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
@@ -19,7 +19,6 @@ import { createStageDragger } from 'src/editor/stage/dragger'
 import { StageEvent } from 'src/editor/stage/event'
 import { StagePen } from 'src/editor/stage/interact/pen'
 import { isStageOverlayEvent } from 'src/editor/stage/overlay-event'
-import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageTransformer } from 'src/editor/stage/transformer'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
@@ -48,7 +47,7 @@ export class StageSelect extends Service {
     private readonly yDoc = inject(YDoc),
     private readonly docIndex = inject(DocIndex),
     private readonly stageViewport = inject(StageViewport),
-    private readonly stageTextEditor = inject(StageTextEditor),
+    private readonly nodeAction = inject(NodeAction),
     private readonly stagePen = inject(StagePen),
   ) {
     super()
@@ -104,10 +103,7 @@ export class StageSelect extends Service {
     }
 
     if (!this.hoverId || this.docHelper.isRootFrame(this.hoverId)) {
-      if (leftMouse) {
-        this.selectAction.clearSelect()
-        this.onMarqueeSelect()
-      }
+      if (leftMouse) this.onMarqueeSelect()
       return
     }
 
@@ -116,6 +112,10 @@ export class StageSelect extends Service {
   }
 
   private onMarqueeSelect() {
+    this.selectAction.commitActiveEdits()
+    this.undo.beginGesture('clear selection', { type: 'client' })
+    this.selectAction.clearSelect()
+
     const marqueeAABB = new AABB(0, 0, 0, 0)
     let marqueeSelection = <Selection>{}
 
@@ -179,18 +179,15 @@ export class StageSelect extends Service {
       .onDestroy(({ moved }) => {
         this.marquee = { x: 0, y: 0, width: 0, height: 0 }
 
-        if (!equal(this.select.selection, this.lastSelection)) {
-          this.undo.track(
-            'client',
-            moved ? t('select nodes with marquee') : 'clear selection',
-          )
-        }
+        this.undo.finishGesture(
+          moved ? t('select nodes with marquee') : 'clear selection',
+        )
       })
       .start()
   }
 
   private onEditText(hoverNode: S.Text) {
     this.selectAction.onStageSelect(hoverNode.id)
-    this.stageTextEditor.start(hoverNode.id)
+    this.nodeAction.startTextEdit(hoverNode.id)
   }
 }

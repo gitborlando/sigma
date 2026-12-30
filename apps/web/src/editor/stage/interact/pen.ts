@@ -3,7 +3,6 @@ import autoBind from 'auto-bind'
 import { action, makeObservable, observable } from 'mobx'
 import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
-import { Signal } from '@gitborlando/signal'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { listen } from '@gitborlando/utils/browser'
 import { Undo } from 'src/editor/action/undo'
@@ -26,7 +25,6 @@ import {
 } from 'src/editor/stage/interact/pen-points'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
-import { GRAPHS } from 'src/shared/constant'
 
 const closeDistance = 8
 const dragDistance = 3
@@ -40,7 +38,7 @@ export class StagePen extends Service {
   @observable drawing = false
   @observable private drawingAnchor = false
 
-  readonly finishDrawing$ = Signal.create<void>()
+  private onFinish?: () => void
   private parentId = ''
   private originalPoints?: S.Point[]
   private stopDrag?: () => void
@@ -83,7 +81,11 @@ export class StagePen extends Service {
     ]
   }
 
-  @action startDrawing(findParent: (event: MouseEvent) => S.Parent) {
+  @action startDrawing(
+    findParent: (event: MouseEvent) => S.Parent,
+    onFinish?: () => void,
+  ) {
+    this.onFinish = onFinish
     if (!this.drawing) {
       this.commitEdit()
       this.select.clearSelect()
@@ -109,6 +111,7 @@ export class StagePen extends Service {
   }
 
   @action leaveTool() {
+    this.onFinish = undefined
     if (this.drawing) this.finishDrawing(false)
     else this.commitEdit()
   }
@@ -128,7 +131,13 @@ export class StagePen extends Service {
 
     this.resetDraft()
     this.drawing = false
-    this.finishDrawing$.dispatch()
+    this.notifyFinish()
+  }
+
+  private notifyFinish() {
+    const onFinish = this.onFinish
+    this.onFinish = undefined
+    onFinish?.()
   }
 
   private pointerScene(event: MouseEvent) {
@@ -221,13 +230,16 @@ export class StagePen extends Service {
 
     if (points.length >= 2 && parent && DocGuards.isParent(parent)) {
       const node = this.makePath(points, parent)
-      this.yDoc.transact(() => {
-        this.docMutator.insertNodes(parent.id, [node])
-        if (selectNode) this.select.replaceSelection({ [node.id]: true })
-      })
-      this.undo.track('all', t('create path'))
+      this.undo.runStep(
+        t('create path'),
+        () => {
+          this.docMutator.insertNodes(parent.id, [node])
+          if (selectNode) this.select.replaceSelection({ [node.id]: true })
+        },
+        { type: 'all' },
+      )
     }
-    if (returnToSelect) this.finishDrawing$.dispatch()
+    if (returnToSelect) this.notifyFinish()
   }
 
   private makePath(points: S.Point[], parent: S.Parent) {
@@ -278,13 +290,11 @@ export class StagePen extends Service {
 
     if (!changed || node?.type !== 'node' || node.variant !== 'path') return
     const patch = this.editGeometry(node, points)
-    this.yDoc.transact(() => {
-      this.yDoc.set<S.Path>([GRAPHS, node.id, 'points'], patch.points)
-      this.yDoc.set<S.Path>([GRAPHS, node.id, 'width'], patch.width)
-      this.yDoc.set<S.Path>([GRAPHS, node.id, 'height'], patch.height)
-      this.docMutator.setMatrix(node, patch.matrix)
-    })
-    this.undo.track('state', t('edit path'))
+    this.undo.runStep(
+      t('edit path'),
+      () => this.docMutator.setNodeGeometry(node, patch),
+      { type: 'state' },
+    )
   }
 
   private editGeometry(node: S.Path, points: S.Point[]) {

@@ -7,9 +7,9 @@ import { Matrix } from 'src/editor/geometry'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const StageTextEditorComp = observer(() => {
-  const { stageTextEditor, stageViewport, docHelper, yDoc } = useEditorServices()
-  const { editingNodeId, draftContent, commit, cancel, updateDraft } =
-    stageTextEditor
+  const { stageTextEditor, stageViewport, docHelper, yDoc, nodeAction } =
+    useEditorServices()
+  const { editingNodeId, draftContent, cancel, updateDraft } = stageTextEditor
   const node = editingNodeId && yDoc.observedGraph(editingNodeId)
   if (!node || node.type !== 'node' || node.variant !== 'text') return null
 
@@ -37,7 +37,8 @@ export const StageTextEditorComp = observer(() => {
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === 'Escape') cancel()
-    else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) commit()
+    else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey))
+      nodeAction.commitTextEdit()
     else return
 
     event.preventDefault()
@@ -68,7 +69,7 @@ export const StageTextEditorComp = observer(() => {
       value={draftContent}
       onChange={(event) => updateDraft(event.currentTarget.value)}
       onKeyDown={onKeyDown}
-      onBlur={commit}
+      onBlur={nodeAction.commitTextEdit}
     />
   )
 })

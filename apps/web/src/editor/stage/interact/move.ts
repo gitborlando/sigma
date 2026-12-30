@@ -13,6 +13,7 @@ import { StageViewport } from 'src/editor/stage/viewport'
 export class StageMove extends Service {
   @observable isMoving = false
   private offDrag?: () => void
+  private onMoveEnd?: () => void
 
   constructor(
     private readonly renderSurface = inject(RenderSurface),
@@ -24,7 +25,8 @@ export class StageMove extends Service {
     autoBind(makeObservable(this))
   }
 
-  startInteract() {
+  startInteract(onMoveEnd?: () => void) {
+    this.onMoveEnd = onMoveEnd
     const disposer = Disposer.combine(
       this.renderSurface.addEvent('mousedown', this.onMoveStage),
       this.stageEvent.disablePointEvent(false),
@@ -33,7 +35,8 @@ export class StageMove extends Service {
 
     return () => {
       disposer()
-      this.endDrag()
+      this.onMoveEnd = undefined
+      this.endDrag(false)
       this.stageCursor.unlock().setCursor('select', 0)
     }
   }
@@ -46,7 +49,7 @@ export class StageMove extends Service {
     this.stageCursor.unlock().setCursor('grab').lock()
     this.offDrag = Disposer.combine(
       listen('mousemove', (moveEvent) => {
-        if (!(moveEvent.buttons & 1)) return this.endDrag()
+        if (!(moveEvent.buttons & 1)) return this.endDrag(true)
 
         const client = XY.client(moveEvent)
         const delta = XY.of(client).minus(lastClient)
@@ -60,18 +63,19 @@ export class StageMove extends Service {
         })
       }),
       listen('mouseup', (upEvent) => {
-        if (isLeftMouse(upEvent)) this.endDrag()
+        if (isLeftMouse(upEvent)) this.endDrag(true)
       }),
     )
     runInAction(() => (this.isMoving = true))
   }
 
-  private endDrag() {
+  private endDrag(notify: boolean) {
     if (!this.offDrag) return
 
     this.offDrag()
     this.offDrag = undefined
     this.stageCursor.unlock().setCursor('hand').lock()
     runInAction(() => (this.isMoving = false))
+    if (notify) this.onMoveEnd?.()
   }
 }

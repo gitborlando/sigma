@@ -1,10 +1,11 @@
 import { XY } from '@gitborlando/geo'
 import autoBind from 'auto-bind'
-import { makeObservable, observable, reaction } from 'mobx'
+import { action, makeObservable, observable } from 'mobx'
 import { match, NoopFunc } from '@gitborlando/utils'
 import { listen } from '@gitborlando/utils/browser'
 import { Service, inject } from '@gitborlando/di-service'
-import { StageCreate } from 'src/editor/stage/interact/create'
+import { NodeAction } from 'src/editor/action/node'
+import { StageCreate, type IStageCreateType } from 'src/editor/stage/interact/create'
 import { StageMove } from 'src/editor/stage/interact/move'
 import { StagePen } from 'src/editor/stage/interact/pen'
 import { StageSelect } from 'src/editor/stage/interact/select'
@@ -14,7 +15,8 @@ import { StageEvent } from 'src/editor/stage/event'
 export type IStageInteraction = 'select' | 'move' | 'create' | 'pen'
 
 export class StageInteract extends Service {
-  @observable interaction: IStageInteraction = 'select'
+  @observable private currentInteraction: IStageInteraction = 'select'
+  private active = false
   private offInteract?: NoopFunc
   private previousInteraction?: IStageInteraction
   private spacePressed = false
@@ -26,46 +28,68 @@ export class StageInteract extends Service {
     private readonly stagePen = inject(StagePen),
     private readonly stageEvent = inject(StageEvent),
     private readonly select = inject(Select),
+    private readonly nodeAction = inject(NodeAction),
   ) {
     super()
     autoBind(makeObservable(this))
-    this.effect(this.onFinishCreate())
-    this.effect(
-      this.stagePen.finishDrawing$.hook(() => (this.interaction = 'select')),
-    )
+  }
+
+  get interaction() {
+    return this.currentInteraction
+  }
+
+  @action setInteraction(interaction: IStageInteraction) {
+    if (interaction === this.interaction && !this.previousInteraction) return
+
+    this.previousInteraction = undefined
+    this.switchTool(interaction)
+  }
+
+  @action startCreate(type: IStageCreateType) {
+    this.stageCreate.setCreateType(type)
+    this.setInteraction('create')
   }
 
   onInteract() {
-    const dispose = reaction(() => this.interaction, this.switchTool, {
-      fireImmediately: true,
-    })
+    this.active = true
+    this.startTool()
     this.effect(
-      dispose,
-      () => this.offInteract?.(),
+      () => {
+        this.active = false
+        this.offInteract?.()
+        this.offInteract = undefined
+      },
       listen('keydown', this.onSpaceDown),
       listen('keyup', (event) => {
         if (event.code === 'Space') this.releaseSpace()
       }),
       listen('blur', this.releaseSpace),
-      reaction(() => this.stageMove.isMoving, this.restoreInteraction),
     )
   }
 
-  private switchTool(interaction: IStageInteraction) {
-    this.offInteract?.()
-    if (
-      interaction !== 'pen' &&
-      !(interaction === 'move' && this.previousInteraction)
-    ) {
-      this.previousInteraction = undefined
+  @action private switchTool(
+    interaction: IStageInteraction,
+    { preservePen = false } = {},
+  ) {
+    if (!preservePen) {
+      this.nodeAction.commitTextEdit()
       this.stagePen.leaveTool()
     }
+    if (interaction === this.interaction) return
 
-    this.offInteract = match(interaction, {
+    this.offInteract?.()
+    this.offInteract = undefined
+    this.currentInteraction = interaction
+    if (this.active) this.startTool()
+  }
+
+  private startTool() {
+    const finish = () => this.setInteraction('select')
+    this.offInteract = match(this.interaction, {
       select: () => this.stageSelect.startInteract(),
-      move: () => this.stageMove.startInteract(),
-      create: () => this.stageCreate.startInteract(),
-      pen: () => this.stagePen.startDrawing(this.findDrawParent),
+      move: () => this.stageMove.startInteract(this.restoreInteraction),
+      create: () => this.stageCreate.startInteract(finish),
+      pen: () => this.stagePen.startDrawing(this.findDrawParent, finish),
     })
   }
 
@@ -96,7 +120,7 @@ export class StageInteract extends Service {
     if (this.interaction === 'move') return
 
     this.previousInteraction = this.interaction
-    this.interaction = 'move'
+    this.switchTool('move', { preservePen: true })
   }
 
   private releaseSpace() {
@@ -108,13 +132,8 @@ export class StageInteract extends Service {
     if (this.spacePressed || this.stageMove.isMoving || !this.previousInteraction)
       return
 
-    if (this.interaction === 'move') this.interaction = this.previousInteraction
+    const previous = this.previousInteraction
     this.previousInteraction = undefined
-  }
-
-  private onFinishCreate() {
-    return this.stageCreate.finishCreate$.hook(() => {
-      this.interaction = 'select'
-    })
+    this.switchTool(previous, { preservePen: true })
   }
 }

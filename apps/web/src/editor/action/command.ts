@@ -257,26 +257,23 @@ export class Command extends Service {
       {
         name: t('select'),
         shortcut: 'v',
-        callback: () => (this.stageInteract.interaction = 'select'),
+        callback: () => this.stageInteract.setInteraction('select'),
       },
       {
         name: t('move'),
         shortcut: 'h',
-        callback: () => (this.stageInteract.interaction = 'move'),
+        callback: () => this.stageInteract.setInteraction('move'),
       },
       ...this.stageCreate.createTypes.map((shape) => ({
         name: t(shape),
         shortcut: createShortcuts[shape],
-        callback: () => {
-          this.stageCreate.createType = shape
-          this.stageInteract.interaction = 'create'
-        },
+        callback: () => this.stageInteract.startCreate(shape),
       })),
       {
         name: t('pen'),
         shortcut: 'p',
         keywords: '钢笔 路径 pen path',
-        callback: () => (this.stageInteract.interaction = 'pen'),
+        callback: () => this.stageInteract.setInteraction('pen'),
       },
     ]
   }

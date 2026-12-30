@@ -8,7 +8,7 @@ import { RenderTree } from 'src/editor/render/tree'
 import { Select, type SelectState } from 'src/editor/select'
 import { StageGuides } from 'src/editor/stage/guide-state'
 import { StagePen } from 'src/editor/stage/interact/pen'
-import { StageTextEditor } from 'src/editor/stage/text-editor'
+import { NodeAction } from 'src/editor/action/node'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 
@@ -17,7 +17,7 @@ export class HistoryAction extends Service {
     private readonly history = inject(Undo),
     private readonly select = inject(Select),
     private readonly renderTree = inject(RenderTree),
-    private readonly stageTextEditor = inject(StageTextEditor),
+    private readonly nodeAction = inject(NodeAction),
     private readonly stagePen = inject(StagePen),
     private readonly stageGuides = inject(StageGuides),
     private readonly stageViewport = inject(StageViewport),
@@ -60,7 +60,7 @@ export class HistoryAction extends Service {
   }
 
   private replay(direction: 'undo' | 'redo') {
-    this.stageTextEditor.commit()
+    this.nodeAction.commitTextEdit()
     this.stagePen.commitActiveEdit()
     const prevPageId = this.select.selectPageId
     this.history[direction]()

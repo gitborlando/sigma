@@ -1,5 +1,4 @@
 import { css } from '@emotion/css'
-import { action } from 'mobx'
 import { observer } from 'mobx-react-lite'
 import { type FC, useState } from 'react'
 import { t } from 'src/shared/i18n'
@@ -138,7 +137,7 @@ const StageOperateIcon: FC<{ type: 'select' | 'move' }> = observer(({ type }) =>
       icon={
         <Icon className={cls('centerGroup-icon')} src={Assets.editor.header[type]} />
       }
-      onClick={() => (stageInteract.interaction = type)}
+      onClick={() => stageInteract.setInteraction(type)}
     />
   )
 })
@@ -155,10 +154,7 @@ const CreateShapeIcon: FC<{ type: IStageCreateType }> = observer(({ type }) => {
         <Icon className={cls('centerGroup-icon')} src={Assets.editor.node[type]} />
       }
       active={isActive}
-      onClick={action(() => {
-        stageInteract.interaction = 'create'
-        stageCreate.createType = type
-      })}
+      onClick={() => stageInteract.startCreate(type)}
     />
   )
 })
@@ -174,7 +170,7 @@ const PenToolButton = observer(() => {
         aria-label={label}
         active={stageInteract.interaction === 'pen'}
         icon={<Lucide icon={PenTool} />}
-        onClick={action(() => (stageInteract.interaction = 'pen'))}
+        onClick={() => stageInteract.setInteraction('pen')}
       />
     </Tooltip>
   )

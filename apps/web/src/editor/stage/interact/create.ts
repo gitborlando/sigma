@@ -2,10 +2,9 @@ import autoBind from 'auto-bind'
 import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
 import { Angle, IRect, type IXY, XY } from '@gitborlando/geo'
-import { Signal } from '@gitborlando/signal'
 import type { DragData } from '@gitborlando/toolkit/browser'
 import { clone } from '@gitborlando/utils'
-import { makeObservable, observable } from 'mobx'
+import { action, makeObservable, observable } from 'mobx'
 import { SelectAction } from 'src/editor/action/select'
 import { Undo } from 'src/editor/action/undo'
 import { DocCreator } from 'src/editor/doc/creator'
@@ -22,8 +21,6 @@ import { createStageDragger } from 'src/editor/stage/dragger'
 import { StageEvent } from 'src/editor/stage/event'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { snapGridRoundRect, snapGridRoundXY } from 'src/editor/utils'
-import { YDoc } from 'src/editor/y-adapter/y-doc'
-import { GRAPHS } from 'src/shared/constant'
 
 const createTypes = ['frame', 'rect', 'ellipse', 'line', 'text'] as const
 export type IStageCreateType = (typeof createTypes)[number]
@@ -37,8 +34,6 @@ export class StageCreate extends Service {
   private node!: S.Node
   private parent!: S.Parent
 
-  finishCreate$ = Signal.create<void>()
-
   constructor(
     private readonly docFinder = inject(DocFinder),
     private readonly docHelper = inject(DocHelper),
@@ -48,7 +43,6 @@ export class StageCreate extends Service {
     private readonly docMutator = inject(DocMutator),
     private readonly undo = inject(Undo),
     private readonly docCreator = inject(DocCreator),
-    private readonly yDoc = inject(YDoc),
     private readonly select = inject(Select),
     private readonly stageViewport = inject(StageViewport),
     private readonly setting = inject(Setting),
@@ -58,21 +52,32 @@ export class StageCreate extends Service {
     autoBind(makeObservable(this))
   }
 
-  startInteract() {
-    const disposer = this.renderTree.sceneRoot.addEvent('mousedown', this.create)
+  @action setCreateType(type: IStageCreateType) {
+    this.createType = type
+  }
+
+  startInteract(onFinish?: () => void) {
+    let active = true
+    const finish = () => {
+      if (active) onFinish?.()
+    }
+    const disposer = this.renderTree.sceneRoot.addEvent('mousedown', () =>
+      this.create(finish),
+    )
     this.stageCursor.setCursor('add').lock()
 
     return () => {
+      active = false
       disposer()
       this.stageCursor.unlock().setCursor('select')
     }
   }
 
-  private create() {
+  private create(onFinish: () => void) {
     createStageDragger(this.stageViewport)
       .onStart(this.onCreateStart)
       .onMove(this.onCreateMove)
-      .onDestroy(this.onCreateEnd)
+      .onDestroy(({ moved }) => this.onCreateEnd(moved, onFinish))
       .start()
   }
 
@@ -87,9 +92,8 @@ export class StageCreate extends Service {
     this.parent = this.findParent()
     this.node = this.createNode(dragData)
 
-    this.yDoc.transact(() => {
-      this.docMutator.insertNodes(this.parent.id, [this.node])
-    })
+    this.undo.beginGesture(t('create node'), { type: 'all' })
+    this.docMutator.insertNodes(this.parent.id, [this.node])
 
     this.selectAction.onCreateSelect(this.node.id)
     this.stageEvent.disablePointEvent()
@@ -100,19 +104,13 @@ export class StageCreate extends Service {
   }
 
   private onCreateMove(dragData: DragData) {
-    this.yDoc.transact(() => {
-      this.updateNodeMRect(this.node, this.calcCreateMRect(dragData))
-    })
+    this.updateNodeMRect(this.node, this.calcCreateMRect(dragData))
   }
 
-  private onCreateEnd({ moved }: DragData & { moved: boolean }) {
-    if (!moved) {
-      this.yDoc.transact(() => {
-        this.updateNodeMRect(this.node, this.calcDefaultMRect())
-      })
-    }
-    this.finishCreate$.dispatch()
-    this.undo.track('all', t('create node'))
+  private onCreateEnd(moved: boolean, onFinish: () => void) {
+    if (!moved) this.updateNodeMRect(this.node, this.calcDefaultMRect())
+    this.undo.finishGesture()
+    onFinish()
   }
 
   private createNode(dragData: DragData) {
@@ -166,12 +164,10 @@ export class StageCreate extends Service {
   }
 
   private updateNodeMRect(node: S.Node, mrect: MRect) {
-    this.yDoc.set<S.Node>([GRAPHS, node.id, 'width'], mrect.width)
-    this.yDoc.set<S.Node>([GRAPHS, node.id, 'height'], mrect.height)
-    this.yDoc.set<S.Node>([GRAPHS, node.id, 'matrix'], mrect.matrix)
-
-    const points = this.createNodePoints(node, mrect)
-    if (points) this.yDoc.set<S.Vector>([GRAPHS, node.id, 'points'], points)
+    this.docMutator.setNodeGeometry(node, {
+      ...mrect.plain(),
+      points: this.createNodePoints(node, mrect),
+    })
   }
 
   private createNodePoints(node: S.Node, mrect: MRect) {
