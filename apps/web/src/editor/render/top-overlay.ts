@@ -1,7 +1,7 @@
 import { Service, inject } from '@gitborlando/di-service'
 import { XY } from '@gitborlando/geo'
 import { comparer, reaction, toJS } from 'mobx'
-import { drawGuides } from 'src/editor/render/draw-guides'
+import { GuideRenderer } from 'src/editor/render/draw-guides'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderTree } from 'src/editor/render/tree'
@@ -99,7 +99,7 @@ export class TopOverlay extends Service {
     ctx.transform(...sceneMatrix.invert().tuple())
     const { alignLines, spacingGuides, measureGuides, measureExtensions } =
       this.stageGuides
-    drawGuides(
+    GuideRenderer.draw(
       ctx,
       (position, axis) =>
         position * sceneMatrix.a + (axis === 'x' ? sceneMatrix.tx : sceneMatrix.ty),

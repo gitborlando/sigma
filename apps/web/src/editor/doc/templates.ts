@@ -1,8 +1,11 @@
 import type { DocCreator } from 'src/editor/doc/creator'
-import { templateLayout } from 'src/editor/doc/template-layout'
+import {
+  TemplateBuilder,
+  type TemplateBoardBuilder,
+} from 'src/editor/doc/template-layout'
 
 function landingHero(creator: DocCreator) {
-  const layout = templateLayout(creator, 'Orbit · SaaS Landing', '#e8ecfa')
+  const layout = new TemplateBuilder(creator, 'Orbit · SaaS Landing', '#e8ecfa')
   const board = layout.board('Landing page', [0, 0, 960, 570], '#f8f9fe')
   const { rect, text } = board
   const ink = '#141c42'
@@ -31,9 +34,7 @@ function landingHero(creator: DocCreator) {
   return layout.doc
 }
 
-type TemplateBoard = ReturnType<ReturnType<typeof templateLayout>['board']>
-
-function landingDashboard({ rect, text }: TemplateBoard) {
+function landingDashboard({ rect, text }: TemplateBoardBuilder) {
   rect('Analytics gradient', [540, 129, 374, 377], ['#4530ba', '#746cf6'], 28, true)
   text('WORKSPACE  /  OVERVIEW', [572, 164, 315, 24], 13, '#eeeaff', 700)
   text('24.8k', [572, 205, 300, 75], 64, '#fff', 800)
@@ -49,7 +50,7 @@ function landingDashboard({ rect, text }: TemplateBoard) {
 }
 
 function mobileApp(creator: DocCreator) {
-  const layout = templateLayout(creator, 'Mint · Mobile Banking', '#dbe8df')
+  const layout = new TemplateBuilder(creator, 'Mint · Mobile Banking', '#dbe8df')
   const home = layout.board('Wallet · Home', [0, 0, 312, 568], '#f5f9f5', 28)
   const activity = layout.board(
     'Wallet · Activity',
@@ -81,7 +82,11 @@ function mobileApp(creator: DocCreator) {
   return layout.doc
 }
 
-function mobileRows({ rect, text }: TemplateBoard, top: number, count: number) {
+function mobileRows(
+  { rect, text }: TemplateBoardBuilder,
+  top: number,
+  count: number,
+) {
   const transactions = [
     ['Studio North', '+$840.00'],
     ['Market Lane', '−$42.50'],
@@ -98,7 +103,7 @@ function mobileRows({ rect, text }: TemplateBoard, top: number, count: number) {
 }
 
 function designSystem(creator: DocCreator) {
-  const layout = templateLayout(creator, 'Forma · Brand System', '#f5e9d6')
+  const layout = new TemplateBuilder(creator, 'Forma · Brand System', '#f5e9d6')
   const board = layout.board('Brand foundations', [0, 0, 910, 566], '#fffaf1')
   const { rect, text } = board
   text('FORMA  /  DESIGN SYSTEM', [42, 36, 450, 26], 16, '#a74730', 800)
@@ -118,7 +123,7 @@ function designSystem(creator: DocCreator) {
   return layout.doc
 }
 
-function designSpecimens({ rect, text }: TemplateBoard) {
+function designSpecimens({ rect, text }: TemplateBoardBuilder) {
   text('01  /  TYPE SCALE', [42, 348, 410, 20], 14, '#a74730', 800)
   text('Display Aa', [42, 384, 390, 66], 48, '#2b241e', 800)
   text('Heading / Semibold', [42, 457, 390, 36], 24, '#2b241e', 600)
@@ -137,7 +142,7 @@ function designSpecimens({ rect, text }: TemplateBoard) {
 }
 
 function promoPoster(creator: DocCreator) {
-  const layout = templateLayout(creator, 'Afterlight · Event Poster', '#161632')
+  const layout = new TemplateBuilder(creator, 'Afterlight · Event Poster', '#161632')
   const { rect, text, circle } = layout.board(
     'Afterlight Live',
     [0, 0, 686, 576],

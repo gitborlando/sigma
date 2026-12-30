@@ -1,8 +1,5 @@
 import { clone } from '@gitborlando/utils'
-import {
-  createGraphTraverse,
-  type GraphTraverseContext,
-} from 'src/editor/doc/traverse'
+import { GraphTraverser, type GraphTraverseContext } from 'src/editor/doc/traverse'
 
 type Migration = {
   version: number
@@ -16,11 +13,11 @@ export function migrateDoc(doc: any) {
   const newDoc = clone(doc) as S.Doc
   const migrations = migrationList.slice(version)
 
-  const traverse = createGraphTraverse({
+  const traverser = new GraphTraverser({
     getDoc: () => newDoc,
     enter: (ctx) => migrations.forEach((m) => m.transform(ctx)),
   })
-  traverse(newDoc.meta.pageIds)
+  traverser.traverse(newDoc.meta.pageIds)
 
   newDoc.meta.version = migrationList.length
   return newDoc

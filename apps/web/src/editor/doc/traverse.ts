@@ -22,19 +22,25 @@ export type GraphTraverseContext<ExtendCtx extends AnyObject = {}> = {
   forwardCtx?: GraphTraverseContext<ExtendCtx>
 } & ExtendCtx
 
-export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
-  options: GraphTraverseOptions<ExtendCtx>,
-) {
-  const { enter, leave } = options
+export class GraphTraverser<ExtendCtx extends AnyObject = {}> {
+  constructor(private readonly options: GraphTraverseOptions<ExtendCtx>) {}
 
-  const traverse = (
+  traverse(ids: readonly string[]) {
+    const { getDoc, getChildIds } = this.options
+    const index = getChildIds ? undefined : GraphIndex.fromGraphs(getDoc().graphs)
+    const children = getChildIds ?? index!.childIds.bind(index)
+    this.walk(undefined, ids, 0, new Set(), children)
+  }
+
+  private walk(
     parent: S.Parent | undefined,
     childIds: readonly string[],
     depth: number,
     visited: Set<string>,
+    getChildIds: (parentId: string) => readonly string[],
     forwardCtx?: GraphTraverseContext<ExtendCtx>,
-    getChildIds?: (parentId: string) => readonly string[],
-  ) => {
+  ) {
+    const { enter, leave } = this.options
     let stopped = false
     const stopPropagation = () => (stopped = true)
 
@@ -42,12 +48,12 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
       if (stopped || visited.has(id)) return
       visited.add(id)
 
-      const doc = options.getDoc()
+      const doc = this.options.getDoc()
       const graph = doc.graphs[id]
       if (!graph) return
 
       const graphChildren = DocGuards.isParent(graph)
-        ? getChildIds?.(graph.id)
+        ? getChildIds(graph.id)
         : undefined
 
       let ctxParent = parent
@@ -74,20 +80,10 @@ export function createGraphTraverse<ExtendCtx extends AnyObject = {}>(
       }
 
       if (enter?.(ctx) !== false && graphChildren && DocGuards.isParent(graph)) {
-        traverse(graph, graphChildren, depth + 1, visited, ctx, getChildIds)
+        this.walk(graph, graphChildren, depth + 1, visited, getChildIds, ctx)
       }
 
       leave?.(ctx)
     })
-  }
-
-  return (ids: readonly string[]) => {
-    const fallbackIndex = options.getChildIds
-      ? undefined
-      : GraphIndex.fromGraphs(options.getDoc().graphs)
-    const getChildIds =
-      options.getChildIds ?? fallbackIndex!.childIds.bind(fallbackIndex)
-
-    traverse(undefined, ids, 0, new Set(), undefined, getChildIds)
   }
 }

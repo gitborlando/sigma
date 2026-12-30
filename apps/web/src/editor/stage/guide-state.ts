@@ -8,8 +8,7 @@ import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { StageEvent } from 'src/editor/stage/event'
 import {
-  computeAltMeasure,
-  computeSmartGuides,
+  SmartGuides,
   type GuideLine,
   type SpacingGuide,
 } from 'src/editor/stage/guides'
@@ -73,7 +72,7 @@ export class StageGuides extends Service {
       )
     }
 
-    const { snapDelta, alignLines, spacingGuides } = computeSmartGuides(
+    const { snapDelta, alignLines, spacingGuides } = SmartGuides.computeSmartGuides(
       movingBounds,
       candidates,
       6 / this.stageViewport.zoom,
@@ -129,7 +128,7 @@ export class StageGuides extends Service {
     if (!hoverId && shareFrame) reference = parent
     if (!reference) return
 
-    return computeAltMeasure(
+    return SmartGuides.computeAltMeasure(
       AABB.merge(selection.map(this.observeBounds)),
       this.observeBounds(reference),
     )

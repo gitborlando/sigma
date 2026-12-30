@@ -5,7 +5,6 @@ import { t } from 'src/shared/i18n'
 import { G } from 'src/view/component/primitive/grid'
 import { classes } from 'src/view/styles/classes'
 import type { PaintChannel } from 'src/editor/action/style'
-import { max, min } from 'src/editor/geometry'
 import { makeLinearGradientCss, rgbaFromObject } from 'src/shared/color'
 import { ColorPicker } from 'src/view/editor/design/picker/color-picker'
 import { useFillEdit } from 'src/view/editor/design/picker/state'
@@ -53,7 +52,7 @@ const StopsBar: FC<{
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
 
     const delta = (e.clientX - drag.current.x) / stopBarRef.current!.clientWidth
-    const offset = min(max(drag.current.offset + delta, 0), 1)
+    const offset = Math.min(Math.max(drag.current.offset + delta, 0), 1)
     edit().setGradientStopOffset(pointIndex, offset)
   }
 

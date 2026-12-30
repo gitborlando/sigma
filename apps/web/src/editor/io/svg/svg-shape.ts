@@ -1,6 +1,6 @@
 import { Angle } from '@gitborlando/geo'
 import { clamp, escape } from 'es-toolkit'
-import { vectorPathToSvgD } from 'src/editor/geometry/path'
+import { VectorPath } from 'src/editor/geometry/path'
 
 export class SvgShape {
   static escapeAttribute(value: string | number) {
@@ -47,7 +47,7 @@ export class SvgShape {
         return `<path d="${SvgShape.ellipseArc(node)}" ${attributes}/>`
       case 'line':
       case 'path':
-        return `<path d="${vectorPathToSvgD(node.points)}" ${attributes}/>`
+        return `<path d="${VectorPath.toSvgD(node.points)}" ${attributes}/>`
       default:
         return ''
     }

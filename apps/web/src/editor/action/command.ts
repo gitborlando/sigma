@@ -27,6 +27,7 @@ import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { toHotkeyBinding } from 'src/shared/shortcut'
+import { isEditableElement } from 'src/shared/dom'
 
 export type ICommand = {
   name: string
@@ -103,13 +104,10 @@ export class Command extends Service {
   }
 
   private onPenKey(event: KeyboardEvent) {
-    const focused = document.activeElement
     if (
       this.paletteOpen ||
       this.stageTextEditor.editingNodeId ||
-      (focused instanceof HTMLElement &&
-        (focused.isContentEditable ||
-          ['INPUT', 'TEXTAREA', 'SELECT'].includes(focused.tagName)))
+      isEditableElement(document.activeElement)
     )
       return
 
@@ -123,9 +121,7 @@ export class Command extends Service {
       this.yDoc.readOnly ||
       event.defaultPrevented ||
       !this.select.selectPageId ||
-      document.activeElement?.closest(
-        'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
-      )
+      isEditableElement(document.activeElement)
     )
       return
 

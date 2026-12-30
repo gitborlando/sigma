@@ -11,18 +11,12 @@ import { DocGuards } from 'src/editor/doc/guards'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { Matrix } from 'src/editor/geometry'
-import { mapVectorPoint, normalizeVectorPath } from 'src/editor/geometry/path'
+import { VectorPath } from 'src/editor/geometry/path'
 import { RenderSurface } from 'src/editor/render/surface'
 import { Select } from 'src/editor/select'
 import { StageCursor } from 'src/editor/stage/cursor'
 import { isStageOverlayEvent } from 'src/editor/stage/overlay-event'
-import {
-  constrainPenAngle,
-  movePenAnchor,
-  penAnchorHandles,
-  reflectPenHandle,
-  removePenAnchor,
-} from 'src/editor/stage/interact/pen-points'
+import { PenPoints } from 'src/editor/stage/interact/pen-points'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 
@@ -163,7 +157,7 @@ export class StagePen extends Service {
     this.hoverSceneXY = position
     if (this.snapToFirst) this.hoverSceneXY = { x: first.x, y: first.y }
     else if (event.shiftKey && last && !last.out)
-      this.hoverSceneXY = constrainPenAngle(last, position)
+      this.hoverSceneXY = PenPoints.constrainAngle(last, position)
   }
 
   @action private onDrawDown(
@@ -212,8 +206,10 @@ export class StagePen extends Service {
       return
 
     const position = this.pointerScene(event)
-    const out = event.shiftKey ? constrainPenAngle(anchor, position) : position
-    const incoming = reflectPenHandle(anchor, out)
+    const out = event.shiftKey
+      ? PenPoints.constrainAngle(anchor, position)
+      : position
+    const incoming = VectorPath.reflectPoint(anchor, out)
     const points = this.draftPoints.slice(0, -1)
     if (closing) points[0] = { ...points[0], out }
 
@@ -245,7 +241,7 @@ export class StagePen extends Service {
   }
 
   private makePath(points: S.Point[], parent: S.Parent) {
-    const { x, y, ...geometry } = normalizeVectorPath(points)
+    const { x, y, ...geometry } = VectorPath.normalize(points)
     const matrix = Matrix.identity().translate(x, y)
     if (parent.type === 'node')
       matrix.prepend(this.docHelper.getWorldRenderMatrix(parent).invert())
@@ -277,7 +273,7 @@ export class StagePen extends Service {
     if (!Number.isFinite(matrix.invert().a)) return
 
     this.draftPoints = node.points.map((anchor) =>
-      mapVectorPoint(anchor, matrix.applyXY),
+      VectorPath.mapPoint(anchor, matrix.applyXY),
     )
     this.originalPoints = this.draftPoints
     this.editingNodeId = nodeId
@@ -303,8 +299,10 @@ export class StagePen extends Service {
   private editGeometry(node: S.Path, points: S.Point[]) {
     const world = this.docHelper.getWorldRenderMatrix(node)
     const inverse = world.invert()
-    const local = points.map((anchor) => mapVectorPoint(anchor, inverse.applyXY))
-    const { x, y, ...geometry } = normalizeVectorPath(local)
+    const local = points.map((anchor) =>
+      VectorPath.mapPoint(anchor, inverse.applyXY),
+    )
+    const { x, y, ...geometry } = VectorPath.normalize(local)
     const matrix = world.append(Matrix.identity().translate(x, y))
     matrix.prepend(this.docHelper.getAncestorMatrix(node).invert())
 
@@ -326,7 +324,7 @@ export class StagePen extends Service {
     this.selectedPointIndex = index
 
     const points = this.draftPoints
-    const handles = penAnchorHandles(points, index)!
+    const handles = PenPoints.anchorHandles(points, index)!
     const origin = this.pointerScene(event)
     const handle = side === 'in' ? handles.incoming : handles.outgoing
     const start = side ? handle! : handles.anchor
@@ -337,7 +335,7 @@ export class StagePen extends Service {
         y: start.y + pointer.y - origin.y,
       }
       if (side) this.moveEditHandle(points, index, side, position, move.altKey)
-      else this.draftPoints = movePenAnchor(points, index, position)
+      else this.draftPoints = PenPoints.moveAnchor(points, index, position)
     })
   }
 
@@ -348,7 +346,7 @@ export class StagePen extends Service {
     position: IXY,
     alt: boolean,
   ) {
-    const { anchor, incomingIndex } = penAnchorHandles(points, index)!
+    const { anchor, incomingIndex } = PenPoints.anchorHandles(points, index)!
     const symmetric = alt ? 'none' : anchor.symmetric
     const updated = [...points]
     updated[index] = { ...anchor, symmetric }
@@ -360,7 +358,7 @@ export class StagePen extends Service {
     if (symmetric !== 'none') {
       updated[oppositeIndex] = {
         ...updated[oppositeIndex],
-        [opposite]: reflectPenHandle(anchor, position),
+        [opposite]: VectorPath.reflectPoint(anchor, position),
       }
     }
     this.draftPoints = updated
@@ -376,7 +374,10 @@ export class StagePen extends Service {
     } else if (key === 'Backspace' || key === 'Delete') {
       this.stopDrag?.()
       if (this.editingNodeId && this.selectedPointIndex >= 0) {
-        const remaining = removePenAnchor(this.draftPoints, this.selectedPointIndex)
+        const remaining = PenPoints.removeAnchor(
+          this.draftPoints,
+          this.selectedPointIndex,
+        )
         if (remaining !== this.draftPoints) {
           this.draftPoints = remaining
           this.selectedPointIndex = -1

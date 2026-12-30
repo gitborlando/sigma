@@ -1,6 +1,6 @@
 import { escape } from 'es-toolkit'
 import { Matrix } from 'src/editor/geometry'
-import { vectorFillRule } from 'src/editor/geometry/path'
+import { VectorPath } from 'src/editor/geometry/path'
 import { SvgShape } from 'src/editor/io/svg/svg-shape'
 import type { SvgExportOptions } from 'src/editor/io/types'
 import type { Elem } from 'src/editor/render/elem/elem'
@@ -36,7 +36,7 @@ export class SvgSerializer {
       node.variant === 'text'
         ? this.serializeText(node)
         : (attrs: string) => SvgShape.serialize(node, attrs)
-    const fillRule = vectorFillRule(node)
+    const fillRule = VectorPath.fillRule(node)
     const clip = () =>
       this.addDef(
         (id) =>

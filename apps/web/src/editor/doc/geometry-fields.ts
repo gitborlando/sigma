@@ -3,7 +3,6 @@ import { clamp } from 'es-toolkit'
 import type { DocHelper } from 'src/editor/doc/helper'
 import type { DocMutator } from 'src/editor/doc/mutator'
 import { MRect } from 'src/editor/geometry'
-import { max } from 'src/editor/geometry/base'
 import { MIXED_VALUE } from 'src/shared/constant'
 
 export const alignTypes = <const>[
@@ -99,7 +98,7 @@ export const geometryFields: GeometryField[] = [
   aspectRatioField,
   ...obbKeys.map(createMRectField),
   createNumberField('flip', () => true),
-  createNumberField('radius', supportRadius, (value) => max(0, value)),
+  createNumberField('radius', supportRadius, (value) => Math.max(0, value)),
   createNumberField('startAngle', supportEllipse, (value) => Angle.normal(value)),
   createNumberField('sweepAngle', supportEllipse, (value) => Angle.normal(value)),
   createNumberField('innerRate', supportEllipse, (value) => clamp(value, 0, 1)),

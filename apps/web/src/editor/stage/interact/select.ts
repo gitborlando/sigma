@@ -8,7 +8,7 @@ import hotkeys from 'hotkeys-js'
 import { NodeAction } from 'src/editor/action/node'
 import { SelectAction } from 'src/editor/action/select'
 import { DocHelper } from 'src/editor/doc/helper'
-import { createGraphTraverse } from 'src/editor/doc/traverse'
+import { GraphTraverser } from 'src/editor/doc/traverse'
 import { IMatrix, Matrix, MRect } from 'src/editor/geometry'
 import { ElemMouseEvent } from 'src/editor/render/elem/event'
 import { RenderSurface } from 'src/editor/render/surface'
@@ -123,7 +123,7 @@ export class StageSelect extends Service {
       )
     }
 
-    const traverser = createGraphTraverse<{ matrix: IMatrix }>({
+    const traverser = new GraphTraverser<{ matrix: IMatrix }>({
       getDoc: () => this.yDoc.doc,
       getChildIds: this.docIndex.childIds,
       enter: (ctx) => {
@@ -165,7 +165,7 @@ export class StageSelect extends Service {
         this.marquee = marquee
         AABB.updateFromRect(marqueeAABB, marquee)
         marqueeSelection = {}
-        traverser(this.docIndex.childIds(this.select.getSelectedPage().id))
+        traverser.traverse(this.docIndex.childIds(this.select.getSelectedPage().id))
         this.selectAction.replaceSelection(
           hotkeys.shift
             ? { ...this.lastSelection, ...marqueeSelection }

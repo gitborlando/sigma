@@ -4,7 +4,7 @@ import { DocIndex } from 'src/editor/doc/doc-index'
 import type { StructureChange } from 'src/editor/doc/graph-index'
 import { computed, makeObservable, observable, runInAction } from 'mobx'
 import { DocGuards } from 'src/editor/doc/guards'
-import { createGraphTraverse } from 'src/editor/doc/traverse'
+import { GraphTraverser } from 'src/editor/doc/traverse'
 import { Select } from 'src/editor/select'
 import { Service, inject } from '@gitborlando/di-service'
 
@@ -56,7 +56,7 @@ export class LayerNodeTree extends Service {
   }
 
   toggleAllNodeExpanded(expanded: boolean) {
-    const traverse = createGraphTraverse({
+    const traverser = new GraphTraverser({
       getDoc: () => this.yDoc.doc,
       getChildIds: this.docIndex.childIds,
       enter: ({ graph }) => {
@@ -64,7 +64,9 @@ export class LayerNodeTree extends Service {
         this.expandedNodeMap.set(graph.id, expanded)
       },
     })
-    runInAction(() => traverse(this.docIndex.childIds(this.select.selectPageId)))
+    runInAction(() =>
+      traverser.traverse(this.docIndex.childIds(this.select.selectPageId)),
+    )
   }
 
   private getNodeInfoList() {

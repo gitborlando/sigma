@@ -14,7 +14,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { max, min } from 'src/editor/geometry'
 import { IRGBA } from 'src/shared/color'
 import { Btn } from 'src/view/component/primitive/btn'
 import { Lucide } from 'src/view/component/primitive/lucide'
@@ -110,8 +109,8 @@ const SquareComp: FC<{}> = observer(({}) => {
 
   const changePoint = (x: number, y: number) => {
     const { left, top, width, height } = ref.current!.getBoundingClientRect()
-    x = max(0, min(1, (x - left) / width))
-    y = max(0, min(1, (y - top) / height))
+    x = Math.max(0, Math.min(1, (x - left) / width))
+    y = Math.max(0, Math.min(1, (y - top) / height))
     changeColor({ ...state, saturation: x * 100, value: (1 - y) * 100 })
   }
 
@@ -139,7 +138,7 @@ const useSlider = (onValueChange: (value: number) => void, onEnd: () => void) =>
 
   const handleSetX = (x: number) => {
     const { left, width } = ref.current!.getBoundingClientRect()
-    x = max(0, min(1, (x - left) / width))
+    x = Math.max(0, Math.min(1, (x - left) / width))
     onValueChange(x)
   }
 

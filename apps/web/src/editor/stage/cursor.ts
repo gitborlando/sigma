@@ -2,7 +2,6 @@ import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import { getSet, match } from '@gitborlando/utils'
 import { listen } from '@gitborlando/utils/browser'
-import { floor } from 'src/editor/geometry/base'
 import { RenderSurface } from 'src/editor/render/surface'
 
 export type StageCursorType =
@@ -30,7 +29,7 @@ export class StageCursor extends Service {
     if (this.locked) return this
 
     this.type = type
-    this.rotation = floor(rotation)
+    this.rotation = Math.floor(rotation)
     this.renderSurface.setCursor(this.getSvgUrl())
     return this
   }

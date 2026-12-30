@@ -12,6 +12,7 @@ import { StageSelect } from 'src/editor/stage/interact/select'
 import { Select } from 'src/editor/select'
 import { StageEvent } from 'src/editor/stage/event'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
+import { isEditableElement } from 'src/shared/dom'
 
 export type IStageInteraction = 'select' | 'move' | 'create' | 'pen'
 
@@ -111,13 +112,7 @@ export class StageInteract extends Service {
     if (event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey)
       return
 
-    const focused = document.activeElement
-    if (
-      focused instanceof HTMLElement &&
-      (focused.isContentEditable ||
-        ['INPUT', 'TEXTAREA', 'SELECT'].includes(focused.tagName))
-    )
-      return
+    if (isEditableElement(document.activeElement)) return
 
     event.preventDefault()
     if (event.repeat) return

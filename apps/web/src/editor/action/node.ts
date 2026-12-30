@@ -11,7 +11,7 @@ import { DocGuards } from 'src/editor/doc/guards'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { OrderKey } from 'src/editor/doc/order-key'
-import { createGraphTraverse } from 'src/editor/doc/traverse'
+import { GraphTraverser } from 'src/editor/doc/traverse'
 import { Matrix, MRect } from 'src/editor/geometry'
 import type { ImportedGraphic } from 'src/editor/io/types'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
@@ -93,14 +93,14 @@ export class NodeAction extends Service {
 
   deleteSelectedNodes() {
     const ids: ID[] = []
-    createGraphTraverse({
+    new GraphTraverser({
       getDoc: () => this.yDoc.doc,
       getChildIds: this.docIndex.childIds,
       leave: ({ graph, parent }) => {
         if (!parent || !DocGuards.isNode(graph)) return
         ids.push(graph.id)
       },
-    })(this.select.selectIds)
+    }).traverse(this.select.selectIds)
     if (!ids.length) return
 
     this.undo.runStep(t('delete nodes'), () => {
@@ -167,7 +167,7 @@ export class NodeAction extends Service {
     )
     const nodes: Record<ID, S.Node> = {}
     const children: Record<ID, ID[]> = {}
-    createGraphTraverse({
+    new GraphTraverser({
       getDoc: () => this.yDoc.doc,
       getChildIds: this.docIndex.childIds,
       enter: ({ doc, graph, childIds }) => {
@@ -176,7 +176,7 @@ export class NodeAction extends Service {
         const nodeIds = childIds?.filter((id) => doc.graphs[id]?.type === 'node')
         if (nodeIds?.length) children[graph.id] = nodeIds
       },
-    })(roots.map(({ id }) => id))
+    }).traverse(roots.map(({ id }) => id))
     this.clipboard = { roots, nodes, children }
   }
 

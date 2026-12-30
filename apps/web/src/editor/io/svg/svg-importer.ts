@@ -2,7 +2,7 @@ import { Service, inject } from '@gitborlando/di-service'
 import { DocCreator } from 'src/editor/doc/creator'
 import { OrderKey } from 'src/editor/doc/order-key'
 import { Matrix } from 'src/editor/geometry'
-import { normalizeVectorPath } from 'src/editor/geometry/path'
+import { VectorPath } from 'src/editor/geometry/path'
 import { GraphicAsset } from 'src/editor/io/graphic-asset'
 import { SvgDocument } from 'src/editor/io/svg/svg-document'
 import { SvgPaint, type SvgStyle } from 'src/editor/io/svg/svg-paint'
@@ -275,7 +275,7 @@ export class SvgImporter extends Service {
   private path(context: SvgContext, name: string, source: string) {
     const parsed = SvgPathParser.parse(source, this.creator.point)
     if (parsed.length < 2) return
-    const { points, ...box } = normalizeVectorPath(parsed)
+    const { points, ...box } = VectorPath.normalize(parsed)
     const fillRule = context.style['fill-rule'] === 'evenodd' ? 'evenodd' : 'nonzero'
     return this.creator.path({
       ...this.options(context, name, box),

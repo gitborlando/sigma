@@ -1,5 +1,6 @@
 import { type IXY } from '@gitborlando/geo'
 import type { DocCreator } from 'src/editor/doc/creator'
+import { VectorPath } from 'src/editor/geometry/path'
 import { SvgArc } from 'src/editor/io/svg/svg-arc'
 
 type PointFactory = DocCreator['point']
@@ -78,10 +79,6 @@ class SvgPathBuilder {
     this.draw(upper, base, xy, cubic, quadratic)
   }
 
-  private reflect(center: IXY, control = center) {
-    return { x: 2 * center.x - control.x, y: 2 * center.y - control.y }
-  }
-
   private elevate(center: IXY, control: IXY) {
     return {
       x: center.x + (2 / 3) * (control.x - center.x),
@@ -114,13 +111,13 @@ class SvgPathBuilder {
         this.addCubic(xy(), xy(), xy(), true)
         break
       case 'S':
-        this.addCubic(this.reflect(this.current, cubic), xy(), xy(), true)
+        this.addCubic(VectorPath.reflectPoint(this.current, cubic), xy(), xy(), true)
         break
       case 'Q':
         this.addQuadratic(xy(), xy())
         break
       case 'T':
-        this.addQuadratic(this.reflect(this.current, quadratic), xy())
+        this.addQuadratic(VectorPath.reflectPoint(this.current, quadratic), xy())
         break
       case 'A':
         this.addArc(xy)

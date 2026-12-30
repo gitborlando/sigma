@@ -5,7 +5,7 @@ import { DocFinder } from 'src/editor/doc/finder'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocIntegrity } from 'src/editor/doc/integrity'
 import { DocMutator } from 'src/editor/doc/mutator'
-import { createGraphTraverse } from 'src/editor/doc/traverse'
+import { GraphTraverser } from 'src/editor/doc/traverse'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
 import { afterEach, assert, describe, expect, it, vi } from 'vitest'
@@ -191,14 +191,14 @@ it('visits each graph and ancestor once despite a parent cycle', () => {
   frame.matrix.tx = 13
 
   const visited: string[] = []
-  const traverse = createGraphTraverse({
+  const traverser = new GraphTraverser({
     getDoc: () => doc,
     enter: ({ graph }) => {
       visited.push(graph.id)
     },
   })
 
-  traverse([frame.id, group.id])
+  traverser.traverse([frame.id, group.id])
   expect(visited).toEqual([frame.id, group.id, rect.id])
 
   const { yDoc, index } = createDocument(doc)

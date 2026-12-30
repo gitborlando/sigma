@@ -2,7 +2,7 @@ import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import { AABB, Angle, type IXY, XY } from '@gitborlando/geo'
 import { getSet, iife, match } from '@gitborlando/utils'
-import { traceVectorPath, vectorFillRule } from 'src/editor/geometry/path'
+import { VectorPath } from 'src/editor/geometry/path'
 import { StorageAPI } from '@sigma/api'
 import { clamp } from 'es-toolkit'
 import { Matrix } from 'src/editor/geometry'
@@ -210,7 +210,7 @@ export class ElemDrawer extends Service {
   }
 
   private drawPath(points: S.Point[]) {
-    traceVectorPath(this.path2d, points)
+    VectorPath.trace(this.path2d, points)
   }
 
   private splitTextsCache = new Map<string, ISplitText[]>()
@@ -256,7 +256,7 @@ export class ElemDrawer extends Service {
       if (this.node.variant === 'text') {
         this.fillOrStrokeText('fillText')
       } else {
-        this.ctx.fill(this.path2d, vectorFillRule(this.node))
+        this.ctx.fill(this.path2d, VectorPath.fillRule(this.node))
       }
     }
 
@@ -327,7 +327,7 @@ export class ElemDrawer extends Service {
 
       this.ctx.lineWidth = stroke.width * 2
       if (stroke.align === 'inner') {
-        this.ctx.clip(this.path2d, vectorFillRule(this.node))
+        this.ctx.clip(this.path2d, VectorPath.fillRule(this.node))
       } else {
         const { width, height } = this.node
         const padding =
@@ -481,7 +481,7 @@ export class ElemDrawer extends Service {
         ctx.fillText(text, start, i * node.style.lineHeight),
       )
     } else if (this.isClosedPath()) {
-      ctx.fill(this.path2d, vectorFillRule(this.node))
+      ctx.fill(this.path2d, VectorPath.fillRule(this.node))
     } else if (stroke.width > 0) {
       ctx.lineCap = stroke.cap
       ctx.lineJoin = stroke.join
@@ -562,7 +562,7 @@ export class ElemDrawer extends Service {
     const hasStroke =
       stroke.visible && stroke.width > 0 && stroke.fills.some((fill) => fill.visible)
 
-    const fillRule = vectorFillRule(node)
+    const fillRule = VectorPath.fillRule(node)
     this.elem.hitTest = ({ x, y }) => {
       const inside = variant !== 'line' && hitCtx.isPointInPath(path, x, y, fillRule)
       if (inside) return true

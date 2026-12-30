@@ -1,5 +1,4 @@
 import { AABB, Angle, type IXY, XY } from '@gitborlando/geo'
-import { max, min } from 'src/editor/geometry/base'
 
 export type IMatrix = {
   a: number
@@ -152,10 +151,10 @@ export class Matrix {
     const xy3 = this.applyXY(XY.$(maxX, maxY), isInvert)
     const xy4 = this.applyXY(XY.$(minX, maxY), isInvert)
     return new AABB(
-      min(xy1.x, xy2.x, xy3.x, xy4.x),
-      min(xy1.y, xy2.y, xy3.y, xy4.y),
-      max(xy1.x, xy2.x, xy3.x, xy4.x),
-      max(xy1.y, xy2.y, xy3.y, xy4.y),
+      Math.min(xy1.x, xy2.x, xy3.x, xy4.x),
+      Math.min(xy1.y, xy2.y, xy3.y, xy4.y),
+      Math.max(xy1.x, xy2.x, xy3.x, xy4.x),
+      Math.max(xy1.y, xy2.y, xy3.y, xy4.y),
     )
   }
 

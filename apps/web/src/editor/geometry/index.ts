@@ -1,4 +1,3 @@
-export * from 'src/editor/geometry/base'
 export * from 'src/editor/geometry/hit-test'
 export * from 'src/editor/geometry/matrix'
 export * from 'src/editor/geometry/mrect'

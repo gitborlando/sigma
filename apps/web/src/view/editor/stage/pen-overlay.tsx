@@ -4,8 +4,8 @@ import { observer } from 'mobx-react-lite'
 import { type FC } from 'react'
 import { classes } from 'src/view/styles/classes'
 import type { StagePen } from 'src/editor/stage/interact/pen'
-import { penAnchorHandles } from 'src/editor/stage/interact/pen-points'
-import { mapVectorPoint, vectorPathToSvgD } from 'src/editor/geometry/path'
+import { PenPoints } from 'src/editor/stage/interact/pen-points'
+import { VectorPath } from 'src/editor/geometry/path'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 export const StagePenOverlay = observer(() => {
@@ -15,20 +15,20 @@ export const StagePenOverlay = observer(() => {
 
   const toCanvas = stageViewport.sceneMatrix.applyXY
   const points = stagePen.draftPoints.map((anchor) =>
-    mapVectorPoint(anchor, toCanvas),
+    VectorPath.mapPoint(anchor, toCanvas),
   )
   const preview = stagePen.rubberBand.map((anchor) =>
-    mapVectorPoint(anchor, toCanvas),
+    VectorPath.mapPoint(anchor, toCanvas),
   )
   return (
     <svg
       className={overlayCls()}
       aria-hidden='true'
       data-pen-overlay={editing ? 'edit' : 'draw'}>
-      <path d={vectorPathToSvgD(points)} />
-      {!editing && <path d={vectorPathToSvgD(preview)} data-pen-preview />}
+      <path d={VectorPath.toSvgD(points)} />
+      {!editing && <path d={VectorPath.toSvgD(preview)} data-pen-preview />}
       {points.map((anchor, index) => {
-        const handles = penAnchorHandles(points, index)
+        const handles = PenPoints.anchorHandles(points, index)
         if (!handles) return null
 
         const selected = index === stagePen.selectedPointIndex

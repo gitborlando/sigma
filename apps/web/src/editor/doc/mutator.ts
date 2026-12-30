@@ -8,7 +8,7 @@ import { DocGuards } from 'src/editor/doc/guards'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { OrderKey, type OrderedEntry } from 'src/editor/doc/order-key'
-import { createGraphTraverse } from 'src/editor/doc/traverse'
+import { GraphTraverser } from 'src/editor/doc/traverse'
 import type { IMatrix } from 'src/editor/geometry'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { GRAPHS } from 'src/shared/constant'
@@ -260,11 +260,11 @@ export class DocMutator extends Service {
 
   private collectDescendantIds(pageId: ID) {
     const descendantIds: ID[] = []
-    createGraphTraverse({
+    new GraphTraverser({
       getDoc: () => this.yDoc.doc,
       getChildIds: this.docIndex.childIds,
       leave: ({ graph }) => descendantIds.push(graph.id),
-    })(this.docIndex.childIds(pageId))
+    }).traverse(this.docIndex.childIds(pageId))
 
     return descendantIds
   }
@@ -284,7 +284,7 @@ export class DocMutator extends Service {
     const clones: S.Node[] = []
     const topLevelIds: ID[] = []
 
-    createGraphTraverse<{ newNode?: S.Node }>({
+    new GraphTraverser<{ newNode?: S.Node }>({
       getDoc: () => this.yDoc.doc,
       getChildIds: this.docIndex.childIds,
       enter: (context) => {
@@ -301,7 +301,7 @@ export class DocMutator extends Service {
         if (depth === 0) topLevelIds.push(cloned.id)
         context.newNode = cloned
       },
-    })(ids)
+    }).traverse(ids)
 
     return { clones, topLevelIds }
   }

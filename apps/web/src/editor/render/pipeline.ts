@@ -6,8 +6,7 @@ import { Disposer } from '@gitborlando/toolkit/disposer'
 import { createTraverser } from '@gitborlando/toolkit/traverser'
 import type { NoopFunc } from '@gitborlando/utils'
 import { action, makeObservable, observable, reaction, untracked } from 'mobx'
-import { Matrix, max } from 'src/editor/geometry'
-import { abs, round } from 'src/editor/geometry/base'
+import { Matrix } from 'src/editor/geometry'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { Elem } from 'src/editor/render/elem/elem'
 import { RenderSurface } from 'src/editor/render/surface'
@@ -181,8 +180,8 @@ export class RenderPipeline extends Service {
     this.fullRenderElemsMinHeap = new TinyQueue(undefined, (a, b) => {
       const aDistance = XY.center(AABB.rect(a.aabb)).minus(this.renderPriorityXY)
       const bDistance = XY.center(AABB.rect(b.aabb)).minus(this.renderPriorityXY)
-      const aLane = max(abs(aDistance.x), abs(aDistance.y))
-      const bLane = max(abs(bDistance.x), abs(bDistance.y))
+      const aLane = Math.max(Math.abs(aDistance.x), Math.abs(aDistance.y))
+      const bLane = Math.max(Math.abs(bDistance.x), Math.abs(bDistance.y))
       return aLane - bLane
     })
 
@@ -279,8 +278,8 @@ export class RenderPipeline extends Service {
     const delta = XY.of(cur).minus(prev)
     const idealX = delta.x * dpr + this.accumulatedErrorX
     const idealY = delta.y * dpr + this.accumulatedErrorY
-    const actualX = round(idealX)
-    const actualY = round(idealY)
+    const actualX = Math.round(idealX)
+    const actualY = Math.round(idealY)
 
     this.accumulatedErrorX = idealX - actualX
     this.accumulatedErrorY = idealY - actualY

@@ -1,7 +1,7 @@
 import { css } from '@emotion/css'
 import { type FC } from 'react'
 import { classes } from 'src/view/styles/classes'
-import { measureVectorPathBounds, vectorPathToSvgD } from 'src/editor/geometry/path'
+import { VectorPath } from 'src/editor/geometry/path'
 
 const iconSize = 16
 const fallbackPath = 'M5 10H15'
@@ -34,11 +34,11 @@ const getPathIconInfo = (points: S.Point[]) => {
     return { d: fallbackPath, viewBox: `0 0 ${iconSize} ${iconSize}` }
   }
 
-  const { x, y, width, height } = measureVectorPathBounds(points)
+  const { x, y, width, height } = VectorPath.measureBounds(points)
   const padding = Math.max(width, height) * 0.1
 
   return {
-    d: vectorPathToSvgD(points),
+    d: VectorPath.toSvgD(points),
     viewBox: `${x - padding} ${y - padding} ${width + padding * 2} ${height + padding * 2}`,
   }
 }
