@@ -55,6 +55,7 @@ export const StageTransformComp = observer(() => {
     stageTextEditor,
     stageTransformer,
     stageViewport,
+    yDoc,
   } = useEditorServices()
   const selectNodes = select.observedSelectedNodes
   const ancestors = useSelectionAncestors()
@@ -78,6 +79,7 @@ export const StageTransformComp = observer(() => {
   const vertices = mrect.vertices.map((vertex) => sceneMatrix.applyXY(vertex))
   const handles = isSelectOneLine ? vertices.slice(0, 2) : vertices
   const interactive =
+    !yDoc.readOnly &&
     stageEvent.canInteract &&
     stageInteract.interaction === 'select' &&
     !isResizing &&
@@ -97,7 +99,8 @@ export const StageTransformComp = observer(() => {
             to={vertices[(index + 1) % 4]}
           />
         ))}
-        {!isSelectOneLine &&
+        {!yDoc.readOnly &&
+          !isSelectOneLine &&
           handles.map((_, index) => (
             <RotateHandle
               key={index}
@@ -107,14 +110,15 @@ export const StageTransformComp = observer(() => {
               zoom={zoom}
             />
           ))}
-        {handles.map((vertex, index) => (
-          <VertexHandle
-            key={index}
-            index={index}
-            vertex={vertex}
-            rotation={mrect.rotation}
-          />
-        ))}
+        {!yDoc.readOnly &&
+          handles.map((vertex, index) => (
+            <VertexHandle
+              key={index}
+              index={index}
+              vertex={vertex}
+              rotation={mrect.rotation}
+            />
+          ))}
       </svg>
       {!isSelectOneLine && (
         <SizeLabel screenMatrix={screenMatrix} zoom={zoom} mrect={mrect} />

@@ -23,6 +23,7 @@ import { StageEvent } from 'src/editor/stage/event'
 import { StageGuides } from 'src/editor/stage/guide-state'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { snapGridRoundXY, TRBL } from 'src/editor/utils'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
 
 type TransformerAction = 'move' | 'resize' | 'rotate'
 
@@ -103,6 +104,7 @@ export class StageTransformer extends Service {
     private readonly stageCursor = inject(StageCursor),
     private readonly stageEvent = inject(StageEvent),
     private readonly stageGuides = inject(StageGuides),
+    private readonly yDoc = inject(YDoc),
   ) {
     super()
     autoBind(makeObservable(this))
@@ -138,6 +140,8 @@ export class StageTransformer extends Service {
   }
 
   onMove({ hostEvent, globalXY }: { hostEvent: MouseEvent; globalXY: IXY }) {
+    if (this.yDoc.readOnly) return
+
     this.setup(this.select.getSelectedNodes())
     const { startMRect, startMatrix } = this.onStartTransform()
     let previousMatrix = startMatrix
@@ -156,6 +160,8 @@ export class StageTransformer extends Service {
     createStageDragger(this.stageViewport)
       .onStart(this.startMove)
       .onMove(({ current, shift }) => {
+        if (this.yDoc.readOnly) return
+
         previousMatrix = this.moveNodes(
           startMRect.aabb,
           startMatrix,
@@ -169,6 +175,7 @@ export class StageTransformer extends Service {
       .onDestroy(({ moved, shift }) => {
         this.stopReleaseCapture?.()
         this.stopReleaseCapture = undefined
+        if (this.yDoc.readOnly) return this.finishMove(sceneXY, false)
         if (!releaseXY) return this.finishMove(sceneXY, moved)
 
         const finalShift = this.stageViewport.toSceneShift(
@@ -262,6 +269,8 @@ export class StageTransformer extends Service {
   }
 
   onResize(directions: TRBL[], options?: { e?: MouseEvent; shiftKey?: boolean }) {
+    if (this.yDoc.readOnly) return
+
     this.undo.beginGesture(t('resize nodes'))
     this.isResizing = true
     const { startMRect, startMatrix } = this.onStartTransform()
@@ -278,6 +287,8 @@ export class StageTransformer extends Service {
 
     createStageDragger(this.stageViewport)
       .onMove(({ shift }) => {
+        if (this.yDoc.readOnly) return
+
         this.action = 'resize'
         shift = Matrix.of(startMRect.matrix).applyShift(shift, true)
 
@@ -364,6 +375,8 @@ export class StageTransformer extends Service {
 
     createStageDragger(this.stageViewport)
       .onMove(({ shift }) => {
+        if (this.yDoc.readOnly) return
+
         this.action = 'resize'
 
         const movedPoint = snapGridRoundXY(
@@ -395,6 +408,8 @@ export class StageTransformer extends Service {
   }
 
   onRotate(e: MouseEvent) {
+    if (this.yDoc.readOnly) return
+
     this.undo.beginGesture(t('rotate nodes'))
     this.isRotating = true
     const { startMRect } = this.onStartTransform()
@@ -402,6 +417,8 @@ export class StageTransformer extends Service {
 
     createStageDragger(this.stageViewport)
       .onMove(({ current, start }) => {
+        if (this.yDoc.readOnly) return
+
         this.action = 'rotate'
         this.diffMatrix = this.getRotationDelta(center, current, start)
         this.transform()

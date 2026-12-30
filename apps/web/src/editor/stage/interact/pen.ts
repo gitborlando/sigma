@@ -170,6 +170,7 @@ export class StagePen extends Service {
     event: MouseEvent,
     findParent: (event: MouseEvent) => S.Parent,
   ) {
+    if (this.yDoc.readOnly) return
     if (event.button !== 0 || isStageOverlayEvent(event) || this.drawingAnchor)
       return
     if (event.detail > 1) return
@@ -228,7 +229,12 @@ export class StagePen extends Service {
     this.resetDraft()
     this.drawing = false
 
-    if (points.length >= 2 && parent && DocGuards.isParent(parent)) {
+    if (
+      !this.yDoc.readOnly &&
+      points.length >= 2 &&
+      parent &&
+      DocGuards.isParent(parent)
+    ) {
       const node = this.makePath(points, parent)
       this.undo.runStep(t('create path'), () => {
         this.docMutator.insertNodes(parent.id, [node])
@@ -256,6 +262,8 @@ export class StagePen extends Service {
   }
 
   @action startEdit(nodeId: ID) {
+    if (this.yDoc.readOnly) return
+
     const node = this.yDoc.doc.graphs[nodeId]
     if (
       nodeId === this.editingNodeId ||
@@ -284,7 +292,8 @@ export class StagePen extends Service {
     this.resetDraft()
     this.editingNodeId = ''
 
-    if (!changed || node?.type !== 'node' || node.variant !== 'path') return
+    if (this.yDoc.readOnly || !changed) return
+    if (node?.type !== 'node' || node.variant !== 'path') return
     const patch = this.editGeometry(node, points)
     this.undo.runStep(t('edit path'), () =>
       this.docMutator.setNodeGeometry(node, patch),

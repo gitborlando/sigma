@@ -43,6 +43,7 @@
   "boundless canvas": "BOUNDLESS CANVAS",
   "creative flow": "CREATIVE FLOW",
   "save": "Save",
+  "read only notice": "This document has integrity issues and is locked read-only to protect the original file. Viewing and exporting remain available.",
   "cancel": "Cancel",
   "confirm": "Confirm",
   "delete": "Delete",

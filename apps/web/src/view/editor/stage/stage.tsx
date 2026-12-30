@@ -5,6 +5,7 @@ import { type FC, useEffect, useState } from 'react'
 import { G } from 'src/view/component/primitive/grid'
 import { iife } from '@gitborlando/utils'
 import { GraphicAsset } from 'src/editor/io/graphic-asset'
+import { t } from 'src/shared/i18n'
 import { StageCursorsComp } from 'src/view/editor/stage/cursor'
 import { FPSComp } from 'src/view/editor/stage/fps'
 import { StageFrameLabelComp } from 'src/view/editor/stage/frame-label'
@@ -16,7 +17,7 @@ import { useEditorServices } from 'src/view/hooks/use-services'
 import { classes, withCssVars } from 'src/view/styles/classes'
 
 export const StageComp: FC<{}> = observer(({}) => {
-  const { session } = useEditorServices()
+  const { session, yDoc } = useEditorServices()
 
   useEffect(() => {
     session.onCanvasInited()
@@ -27,6 +28,11 @@ export const StageComp: FC<{}> = observer(({}) => {
       <SurfaceComp />
       <FPSComp />
       <CooperateObservingBorderComp />
+      {yDoc.readOnly && (
+        <div role='status' className={readOnlyNoticeCls()}>
+          {t('read only notice')}
+        </div>
+      )}
     </G>
   )
 })
@@ -42,10 +48,16 @@ const SurfaceComp: FC<{}> = observer(({}) => {
     <G
       className={surfaceCls()}
       style={{ backgroundColor: background }}
-      data-image-drop={draggingImage || undefined}
+      data-image-drop={(!yDoc.readOnly && draggingImage) || undefined}
       ref={renderSurface.setContainer}
       onContextMenu={handleContextMenu}
       onDragOver={(event) => {
+        if (yDoc.readOnly) {
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'none'
+          return
+        }
+
         const entries = Array.from(event.dataTransfer.items)
         if (
           !entries.some(
@@ -70,6 +82,8 @@ const SurfaceComp: FC<{}> = observer(({}) => {
       }}
       onDrop={(event) => {
         setDraggingImage(false)
+        if (yDoc.readOnly) return event.preventDefault()
+
         const files = Array.from(event.dataTransfer.files)
         if (!files.some(GraphicAsset.isImageFile)) return
 
@@ -129,6 +143,27 @@ const CooperateObservingBorderComp = observer<{}>(({}) => {
       })}></G>
   )
 })
+
+const readOnlyNoticeCls = classes(css`
+  @layer local-components {
+    position: absolute;
+    top: var(--space-xl);
+    z-index: var(--z-panel);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 2 * var(--space-xl));
+    padding: var(--space-md) var(--space-xl);
+    border: var(--border-width) solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-md);
+    color: var(--text-primary);
+    font-size: var(--font-size-md);
+    text-align: center;
+    pointer-events: none;
+  }
+`)
 
 const surfaceCls = classes(css`
   @layer local-components {

@@ -86,11 +86,13 @@ export const LayerNodeTreeItemComp: FC<{ nodeInfo: LayerNodeTreeInfo }> = observ
         {!isParent && <G style={{ width: 12, height: 12 }} />}
         <LayerNodeIcon node={node} />
         <EditableText
-          editing={nodeAction.renamingNodeId === id}
+          editing={!yDoc.readOnly && nodeAction.renamingNodeId === id}
           value={name || '未命名'}
           onCommit={(name) => nodeAction.renameNode(id, name)}
           onCancel={() => (nodeAction.renamingNodeId = '')}
-          onDoubleClick={() => (nodeAction.renamingNodeId = id)}
+          onDoubleClick={
+            yDoc.readOnly ? undefined : () => (nodeAction.renamingNodeId = id)
+          }
         />
       </G>
     )

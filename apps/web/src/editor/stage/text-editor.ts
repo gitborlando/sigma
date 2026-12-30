@@ -14,7 +14,7 @@ export class StageTextEditor extends Service {
   }
 
   @action start(nodeId: ID) {
-    if (nodeId === this.editingNodeId) return
+    if (this.yDoc.readOnly || nodeId === this.editingNodeId) return
 
     const node = this.yDoc.doc.graphs[nodeId]
     if (node?.type !== 'node' || node.variant !== 'text') return
@@ -30,6 +30,10 @@ export class StageTextEditor extends Service {
 
   @action consumeDraft() {
     if (!this.editingNodeId) return
+    if (this.yDoc.readOnly) {
+      this.cancel()
+      return
+    }
 
     const nodeId = this.editingNodeId
     const content = this.draftContent

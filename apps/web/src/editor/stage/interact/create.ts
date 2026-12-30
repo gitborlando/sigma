@@ -21,6 +21,7 @@ import { createStageDragger } from 'src/editor/stage/dragger'
 import { StageEvent } from 'src/editor/stage/event'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { snapGridRoundRect, snapGridRoundXY } from 'src/editor/utils'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
 
 const createTypes = ['frame', 'rect', 'ellipse', 'line', 'text'] as const
 export type IStageCreateType = (typeof createTypes)[number]
@@ -47,6 +48,7 @@ export class StageCreate extends Service {
     private readonly stageViewport = inject(StageViewport),
     private readonly setting = inject(Setting),
     private readonly selectAction = inject(SelectAction),
+    private readonly yDoc = inject(YDoc),
   ) {
     super()
     autoBind(makeObservable(this))
@@ -74,6 +76,8 @@ export class StageCreate extends Service {
   }
 
   private create(onFinish: () => void) {
+    if (this.yDoc.readOnly) return onFinish()
+
     createStageDragger(this.stageViewport)
       .onStart(this.onCreateStart)
       .onMove(this.onCreateMove)
@@ -164,6 +168,8 @@ export class StageCreate extends Service {
   }
 
   private updateNodeMRect(node: S.Node, mrect: MRect) {
+    if (this.yDoc.readOnly) return
+
     this.docMutator.setNodeGeometry(node, {
       ...mrect.plain(),
       points: this.createNodePoints(node, mrect),

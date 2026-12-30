@@ -1,6 +1,7 @@
 import { getServicesProxy, ServiceContainer } from '@gitborlando/di-service'
 import { AuthAPI } from '@sigma/api'
 import hotkeys from 'hotkeys-js'
+import { Command, type ICommand } from 'src/editor/action/command'
 import { HistoryAction } from 'src/editor/action/history'
 import { NodeAction } from 'src/editor/action/node'
 import { PageAction } from 'src/editor/action/page'
@@ -14,7 +15,9 @@ import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { OrderKey } from 'src/editor/doc/order-key'
 import { Matrix } from 'src/editor/geometry'
+import { DocExporter } from 'src/editor/io/exporter'
 import { GraphicAsset } from 'src/editor/io/graphic-asset'
+import { GraphicImporter } from 'src/editor/io/graphic-importer'
 import { SvgArc } from 'src/editor/io/svg/svg-arc'
 import { SvgPathParser } from 'src/editor/io/svg/svg-path-parser'
 import { SvgSerializer } from 'src/editor/io/svg/svg-serializer'
@@ -28,6 +31,7 @@ import { RenderSurface } from 'src/editor/render/surface'
 import { TextBreaker } from 'src/editor/render/text-break/text-breaker'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
+import { Session, type SessionMode } from 'src/editor/session'
 import { Setting } from 'src/editor/setting'
 import { StageCursor } from 'src/editor/stage/cursor'
 import { StageEvent } from 'src/editor/stage/event'
@@ -51,6 +55,9 @@ import {
 import * as Y from 'yjs'
 
 vi.mock('src/shared/i18n', () => ({ t: (key: string) => key }))
+vi.mock('src/editor/session', () => ({ Session: class {} }))
+vi.mock('src/editor/io/exporter', () => ({ DocExporter: class {} }))
+vi.mock('src/editor/io/graphic-importer', () => ({ GraphicImporter: class {} }))
 vi.mock('src/editor/render/pipeline', () => ({ RenderPipeline: class {} }))
 vi.mock('src/editor/render/surface', () => ({ RenderSurface: class {} }))
 vi.mock('src/editor/render/elem/drawer', () => ({
@@ -65,6 +72,8 @@ const setup = () => {
     'window',
     Object.assign(new EventTarget(), { innerWidth: 1280, innerHeight: 720 }),
   )
+  const session: { mode: SessionMode } = { mode: 'cloud' }
+  const importer = { prepareFiles: vi.fn(), prepareClipboardMarkup: vi.fn() }
   const container = new ServiceContainer(
     {
       yDoc: YDoc,
@@ -99,8 +108,16 @@ const setup = () => {
       textEditor: StageTextEditor,
       pen: StagePen,
       aware: YAware,
+      command: Command,
     },
-    { providers: [{ provide: AuthAPI, useValue: { getExistedUser: () => null } }] },
+    {
+      providers: [
+        { provide: AuthAPI, useValue: { getExistedUser: () => null } },
+        { provide: Session, useValue: session },
+        { provide: DocExporter, useValue: {} },
+        { provide: GraphicImporter, useValue: importer },
+      ],
+    },
   )
   onTestFinished(() => {
     container.dispose()
@@ -123,7 +140,7 @@ const setup = () => {
   undo.setup()
   projection.bindDoc()
   projection.showPage()
-  return { editor, page, other, text, path }
+  return { editor, page, other, text, path, session, importer }
 }
 
 const stageMouse = (type: string, x = 0, y = 0) =>
@@ -153,17 +170,18 @@ const setupStageTools = () => {
   const { tools } = editor
   tools.onInteract()
 
-  const down = () => {
+  const down = (button = 0) => {
     const xy = { x: 0, y: 0 }
+    const event = Object.assign(stageMouse('mousedown'), { button })
     editor.render.sceneRoot.eventHandle.triggerEvent({
-      e: stageMouse('mousedown'),
+      e: event,
       xy,
       globalXY: xy,
       hit: true,
       stopPropagation: vi.fn(),
       ancestors: [],
     })
-    window.dispatchEvent(stageMouse('mousedown'))
+    window.dispatchEvent(event)
   }
   const press = (x: number) => surface.dispatchEvent(stageMouse('mousedown', x))
   const up = () => window.dispatchEvent(stageMouse('mouseup'))
@@ -177,11 +195,203 @@ const setupStageTools = () => {
     path,
     tools,
     down,
+    doubleClick: () => surface.dispatchEvent(stageMouse('dblclick')),
     press,
     up,
     space,
   }
 }
+
+describe('read-only stage tools', () => {
+  it('allows select and move but rejects creation and pen tools', () => {
+    const { editor, tools } = setupStageTools()
+    editor.yDoc.integrityReport = { status: 'corrupted', issues: [] }
+    tools.setInteraction('move')
+    expect(tools.interaction).toBe('move')
+    tools.startCreate('rect')
+    expect(tools.interaction).toBe('move')
+    tools.setInteraction('create')
+    expect(tools.interaction).toBe('move')
+    tools.setInteraction('pen')
+    expect(tools.interaction).toBe('move')
+    tools.setInteraction('select')
+    expect(tools.interaction).toBe('select')
+  })
+
+  it.each(['create', 'pen'] as const)('does not resume %s after panning', (tool) => {
+    const { editor, tools, space } = setupStageTools()
+    tools.setInteraction(tool)
+    expect(tools.interaction).toBe(tool)
+    space('keydown')
+    expect(tools.interaction).toBe('move')
+    editor.yDoc.integrityReport = { status: 'corrupted', issues: [] }
+    space('keyup')
+    expect(tools.interaction).toBe('select')
+    expect(editor.pen.drawing).toBe(false)
+  })
+
+  it.each(['path', 'text'])('selects %s without moving or editing', (variant) => {
+    const { editor, textId, path, down, doubleClick } = setupStageTools()
+    const id = variant === 'path' ? path.id : textId
+    const { select, stage, transformer, nodeAction, pen, yDoc } = editor
+    yDoc.integrityReport = { status: 'corrupted', issues: [] }
+    stage.hoverId = id
+    vi.spyOn(stage, 'hitsAt').mockReturnValue([editor.render.findElem(id)])
+    const move = vi.spyOn(transformer, 'onMove')
+    const editText = vi.spyOn(nodeAction, 'startTextEdit')
+    const editPath = vi.spyOn(pen, 'startEdit')
+
+    select.replaceSelection({})
+    down()
+    expect(select.selectIds).toEqual([id])
+    vi.mocked(transformer.isPointIn).mockReturnValue(true)
+    down()
+    select.replaceSelection({})
+    doubleClick()
+    expect(select.selectIds).toEqual([id])
+    expect(move).not.toHaveBeenCalled()
+    expect(editText).not.toHaveBeenCalled()
+    expect(editPath).not.toHaveBeenCalled()
+  })
+
+  it.each([0, 2])('keeps multi-selection on box click (%i)', (button) => {
+    const { editor, textId, path, down } = setupStageTools()
+    const { select, selectAction, transformer, yDoc } = editor
+    yDoc.integrityReport = { status: 'corrupted', issues: [] }
+    select.replaceSelection({ [textId]: true, [path.id]: true })
+    editor.stage.hoverId = textId
+    vi.mocked(transformer.isPointIn).mockReturnValue(true)
+    const move = vi.spyOn(transformer, 'onMove')
+    const reselect = vi.spyOn(selectAction, 'onStageSelect')
+
+    down(button)
+    expect(select.selectIds).toEqual([textId, path.id])
+    expect(move).not.toHaveBeenCalled()
+    expect(reselect).not.toHaveBeenCalled()
+  })
+
+  it('discards an active text draft when the document becomes read-only', () => {
+    const { editor, text } = setup()
+    const { nodeAction, textEditor, yDoc } = editor
+    nodeAction.startTextEdit(text.id)
+    textEditor.updateDraft('unsaved text')
+    expect(textEditor.editingNodeId).toBe(text.id)
+
+    yDoc.integrityReport = { status: 'corrupted', issues: [] }
+    nodeAction.commitTextEdit()
+    expect(textEditor.editingNodeId).toBe('')
+    textEditor.start(text.id)
+    expect(textEditor.editingNodeId).toBe('')
+  })
+
+  it('still rejects direct DocMutator writes', () => {
+    const { editor } = setup()
+    editor.yDoc.integrityReport = { status: 'corrupted', issues: [] }
+    expect(() => editor.mutator.setDocName('blocked')).toThrow(
+      'Document is read-only',
+    )
+  })
+})
+
+describe('read-only commands', () => {
+  const setupCommands = () => {
+    const fixture = setup()
+    vi.stubGlobal(
+      'document',
+      Object.assign(new EventTarget(), { activeElement: null }),
+    )
+    const { nodeAction, command } = fixture.editor
+    nodeAction.copySelectedNodes()
+    return { ...fixture, command }
+  }
+
+  it('disables writes while keeping navigation, selection, copy and exports available', () => {
+    const { editor, command } = setupCommands()
+    const { undo, mutator } = editor
+    undo.runStep('first', () => mutator.setDocName('first'))
+    undo.runStep('second', () => mutator.setDocName('second'))
+    undo.undo()
+    const commands: ICommand[] = [
+      ...command.copyPasteGroup,
+      ...command.undoRedoGroup,
+      ...command.nodeGroup,
+      ...command.pageGroup,
+      ...command.nodeReHierarchyGroup,
+      ...command.createShapeGroup,
+      ...command.fileGroup,
+    ]
+    const writes = [
+      'paste',
+      'undo',
+      'redo',
+      'delete',
+      'create frame',
+      'rename',
+      'delete page',
+      'move up',
+      'move down',
+      'move to top',
+      'move to bottom',
+      ...editor.create.createTypes,
+      'pen',
+      '保存',
+    ]
+    const writeCommands = writes.map((name) => {
+      const entry = commands.find((candidate) => candidate.name === name)
+      expect(entry?.when?.(), name).toBe(true)
+      return entry
+    })
+
+    editor.yDoc.integrityReport = { status: 'corrupted', issues: [] }
+    for (const entry of writeCommands)
+      expect(entry?.when?.(), entry?.name).toBe(false)
+    const available = command.paletteCommands.map(({ name }) => name)
+    expect(available).toEqual(
+      expect.arrayContaining([
+        'copy',
+        'select',
+        'move',
+        'select all nodes',
+        ...command.viewGroup.map(({ name }) => name),
+        '导出 PNG 1x',
+        '导出 PNG 2x',
+        '导出 SVG',
+        '导出 JSON',
+      ]),
+    )
+    for (const name of writes) expect(available).not.toContain(name)
+  })
+
+  it('only enables save for an unblocked cloud session', () => {
+    const { editor, command, session } = setupCommands()
+    const save = command.fileGroup.find(({ shortcut }) => shortcut === 'ctrl+s')
+    expect(save?.when?.()).toBe(true)
+    session.mode = 'draft'
+    expect(save?.when?.()).toBe(false)
+    session.mode = 'ephemeral'
+    expect(save?.when?.()).toBe(false)
+    session.mode = 'cloud'
+    vi.spyOn(editor.yDoc, 'saveBlocked', 'get').mockReturnValue(true)
+    expect(save?.when?.()).toBe(false)
+  })
+
+  it('ignores clipboard paste and file imports', async () => {
+    const { editor, command, importer } = setupCommands()
+    editor.yDoc.integrityReport = { status: 'corrupted', issues: [] }
+    const paste = vi.spyOn(editor.nodeAction, 'pasteNodes')
+    const insert = vi.spyOn(editor.nodeAction, 'insertGraphics')
+    const event = new Event('paste', { cancelable: true })
+    window.dispatchEvent(event)
+    await command.importFiles([
+      new File(['image'], 'test.png', { type: 'image/png' }),
+    ])
+    expect(event.defaultPrevented).toBe(false)
+    expect(importer.prepareClipboardMarkup).not.toHaveBeenCalled()
+    expect(importer.prepareFiles).not.toHaveBeenCalled()
+    expect(paste).not.toHaveBeenCalled()
+    expect(insert).not.toHaveBeenCalled()
+  })
+})
 
 describe('explicit stage tools', () => {
   it('does not bind new tool listeners after disposal', () => {
@@ -949,12 +1159,34 @@ const setupTransformer = () => {
 }
 
 describe('StageTransformer gestures', () => {
+  it.each(['move', 'resize', 'rotate'])(
+    'ignores read-only %s before starting a gesture',
+    (gesture) => {
+      const { editor, transformer, hostEvent, startMove, release } =
+        setupTransformer()
+      const { yDoc, undo } = editor
+      yDoc.integrityReport = { status: 'corrupted', issues: [] }
+      const begin = vi.spyOn(undo, 'beginGesture')
+      const updates = vi.fn()
+      yDoc.yDoc.on('update', updates)
+      if (gesture === 'move') startMove(false)
+      if (gesture === 'resize') transformer.onResize(['right'], { e: hostEvent })
+      if (gesture === 'rotate') transformer.onRotate(hostEvent)
+      expect(undo.hasActiveGesture).toBe(false)
+      window.dispatchEvent(stageMouse('mousemove', 30, 10))
+      release(30, 10)
+      expect(begin).not.toHaveBeenCalled()
+      expect(updates).not.toHaveBeenCalled()
+      expect(undo.stack).toHaveLength(0)
+    },
+  )
+
   it('recovers from a read-only Alt click before the next drag', () => {
     const { editor, transformer, startMove, move, release } = setupTransformer()
     const { select, undo, yDoc } = editor
     const startX = select.getSelectedNodes()[0].matrix.tx
     yDoc.integrityReport = { status: 'corrupted', issues: [] }
-    expect(() => startMove(true)).toThrow('Document is read-only')
+    startMove(true)
     expect(transformer.isMoving).toBe(false)
     expect(undo.hasActiveGesture).toBe(false)
     expect(undo.stack).toHaveLength(0)
@@ -1064,7 +1296,7 @@ describe('StageTransformer gestures', () => {
       const updates = vi.fn()
       editor.yDoc.yDoc.on('update', updates)
       vi.spyOn(editor.yDoc, 'readOnly', 'get').mockReturnValue(true)
-      expect(move).toThrow('Document is read-only')
+      move()
       release()
       expect(updates).not.toHaveBeenCalled()
       expect(editor.undo.hasActiveGesture).toBe(false)

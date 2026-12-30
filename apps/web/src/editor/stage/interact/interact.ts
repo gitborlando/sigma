@@ -11,6 +11,7 @@ import { StagePen } from 'src/editor/stage/interact/pen'
 import { StageSelect } from 'src/editor/stage/interact/select'
 import { Select } from 'src/editor/select'
 import { StageEvent } from 'src/editor/stage/event'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
 
 export type IStageInteraction = 'select' | 'move' | 'create' | 'pen'
 
@@ -29,6 +30,7 @@ export class StageInteract extends Service {
     private readonly stageEvent = inject(StageEvent),
     private readonly select = inject(Select),
     private readonly nodeAction = inject(NodeAction),
+    private readonly yDoc = inject(YDoc),
   ) {
     super()
     autoBind(makeObservable(this))
@@ -39,6 +41,8 @@ export class StageInteract extends Service {
   }
 
   @action setInteraction(interaction: IStageInteraction) {
+    if (this.yDoc.readOnly && (interaction === 'create' || interaction === 'pen'))
+      return
     if (interaction === this.interaction && !this.previousInteraction) return
 
     this.previousInteraction = undefined
@@ -46,6 +50,8 @@ export class StageInteract extends Service {
   }
 
   @action startCreate(type: IStageCreateType) {
+    if (this.yDoc.readOnly) return
+
     this.stageCreate.setCreateType(type)
     this.setInteraction('create')
   }
@@ -134,6 +140,10 @@ export class StageInteract extends Service {
 
     const previous = this.previousInteraction
     this.previousInteraction = undefined
+    if (this.yDoc.readOnly && (previous === 'create' || previous === 'pen')) {
+      this.switchTool('select')
+      return
+    }
     this.switchTool(previous, { preservePen: true })
   }
 }

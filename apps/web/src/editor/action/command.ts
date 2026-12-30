@@ -25,6 +25,7 @@ import { StageCreate } from 'src/editor/stage/interact/create'
 import { StagePen } from 'src/editor/stage/interact/pen'
 import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { StageViewport } from 'src/editor/stage/viewport'
+import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { toHotkeyBinding } from 'src/shared/shortcut'
 
 export type ICommand = {
@@ -65,6 +66,7 @@ export class Command extends Service {
     private readonly graphicImporter = inject(GraphicImporter),
     private readonly stageEvent = inject(StageEvent),
     private readonly session = inject(Session),
+    private readonly yDoc = inject(YDoc),
   ) {
     super()
     autoBind(makeObservable(this))
@@ -118,6 +120,7 @@ export class Command extends Service {
 
   private onPaste(event: ClipboardEvent) {
     if (
+      this.yDoc.readOnly ||
       event.defaultPrevented ||
       !this.select.selectPageId ||
       document.activeElement?.closest(
@@ -150,6 +153,8 @@ export class Command extends Service {
   }
 
   async importFiles(files: File[], dropClientXY?: IXY) {
+    if (this.yDoc.readOnly) return
+
     const images = files.filter(GraphicAsset.isImageFile)
     const pageId = this.select.selectPageId
     if (!images.length || !pageId) return
@@ -166,7 +171,8 @@ export class Command extends Service {
     const graphics = await this.graphicImporter.prepareFiles(images, {
       allowUpload: this.session.canUploadAssets,
     })
-    if (this.disposed || this.select.selectPageId !== pageId) return
+    if (this.disposed || this.yDoc.readOnly || this.select.selectPageId !== pageId)
+      return
 
     this.nodeAction.insertGraphics(graphics, center, frameId)
   }
@@ -182,7 +188,7 @@ export class Command extends Service {
       {
         name: t('paste'),
         shortcut: 'ctrl+v',
-        when: () => this.nodeAction.hasClipboard,
+        when: () => !this.yDoc.readOnly && this.nodeAction.hasClipboard,
         callback: () => this.nodeAction.pasteNodes(),
       },
     ]
@@ -193,22 +199,23 @@ export class Command extends Service {
       {
         name: t('undo'),
         shortcut: 'ctrl+z',
-        when: () => this.undo.canUndo,
+        when: () => !this.yDoc.readOnly && this.undo.canUndo,
         callback: this.historyAction.undo,
       },
       {
         name: t('redo'),
         shortcut: 'ctrl+shift+z',
-        when: () => this.undo.canRedo,
+        when: () => !this.yDoc.readOnly && this.undo.canRedo,
         callback: this.historyAction.redo,
       },
     ]
   }
 
   get pageGroup(): ICommand[] {
-    const commands = [
+    const commands: ICommand[] = [
       {
         name: t('delete page'),
+        when: () => !this.yDoc.readOnly,
         callback: ({ id }: IDPayload) => {
           this.pageAction.removePage(this.docFinder.findPage(id))
         },
@@ -231,7 +238,7 @@ export class Command extends Service {
     return [
       {
         name: t('create frame'),
-        when: () => !!this.select.selectIds.length,
+        when: () => !this.yDoc.readOnly && !!this.select.selectIds.length,
         callback: () => {
           this.nodeAction.wrapInFrame()
         },
@@ -239,7 +246,10 @@ export class Command extends Service {
       {
         name: t('delete'),
         shortcut: 'del',
-        when: () => !this.stagePen.isActive && !!this.select.selectIds.length,
+        when: () =>
+          !this.yDoc.readOnly &&
+          !this.stagePen.isActive &&
+          !!this.select.selectIds.length,
         callback: () => {
           this.nodeAction.deleteSelectedNodes()
         },
@@ -248,9 +258,10 @@ export class Command extends Service {
   }
 
   get nodeGroup(): ICommand[] {
-    const commands = [
+    const commands: ICommand[] = [
       {
         name: t('rename'),
+        when: () => !this.yDoc.readOnly,
         callback: ({ id }: IDPayload) => {
           this.nodeAction.renamingNodeId = id
         },
@@ -293,24 +304,29 @@ export class Command extends Service {
   }
 
   get nodeReHierarchyGroup() {
+    const when = () => !this.yDoc.readOnly && !!this.select.selectIds.length
     return [
       {
         name: t('move up'),
+        when,
         shortcut: 'ctrl+]',
         callback: () => this.nodeAction.reHierarchySelectedNode('up'),
       },
       {
         name: t('move down'),
+        when,
         shortcut: 'ctrl+[',
         callback: () => this.nodeAction.reHierarchySelectedNode('down'),
       },
       {
         name: t('move to top'),
+        when,
         shortcut: 'ctrl+alt+]',
         callback: () => this.nodeAction.reHierarchySelectedNode('top'),
       },
       {
         name: t('move to bottom'),
+        when,
         shortcut: 'ctrl+alt+[',
         callback: () => this.nodeAction.reHierarchySelectedNode('bottom'),
       },
@@ -332,11 +348,13 @@ export class Command extends Service {
       ...this.stageCreate.createTypes.map((shape) => ({
         name: t(shape),
         shortcut: createShortcuts[shape],
+        when: () => !this.yDoc.readOnly,
         callback: () => this.stageInteract.startCreate(shape),
       })),
       {
         name: t('pen'),
         shortcut: 'p',
+        when: () => !this.yDoc.readOnly,
         keywords: '钢笔 路径 pen path',
         callback: () => this.stageInteract.setInteraction('pen'),
       },
@@ -379,6 +397,7 @@ export class Command extends Service {
         name: '保存',
         keywords: 'save',
         shortcut: 'ctrl+s',
+        when: () => this.session.mode === 'cloud' && !this.yDoc.saveBlocked,
         callback: this.session.saveCurrentFile,
       },
       {
@@ -440,19 +459,12 @@ export class Command extends Service {
           '删除 delete backspace',
         ],
       ),
-      ...categorize(
-        '图层 / Layers',
-        this.nodeReHierarchyGroup.map((entry) => ({
-          ...entry,
-          when: () => !!this.select.selectIds.length,
-        })),
-        [
-          '上移 move up',
-          '下移 move down',
-          '置顶 move to top',
-          '置底 move to bottom',
-        ],
-      ),
+      ...categorize('图层 / Layers', this.nodeReHierarchyGroup, [
+        '上移 move up',
+        '下移 move down',
+        '置顶 move to top',
+        '置底 move to bottom',
+      ]),
       ...categorize('视图 / View', this.viewGroup),
       ...categorize('文件与导出 / File', this.fileGroup),
     ]

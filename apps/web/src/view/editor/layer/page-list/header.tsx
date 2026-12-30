@@ -28,7 +28,11 @@ export const LayerPageListHeaderComp = observer(
         <G center horizontal className={cls('title')}>
           {pageName}
         </G>
-        <Btn onClick={addPage} icon={<Lucide icon={Plus} />} />
+        <Btn
+          disabled={yDoc.readOnly}
+          onClick={addPage}
+          icon={<Lucide icon={Plus} />}
+        />
         <Btn
           onClick={() => setIsCollapsed(!isCollapsed)}
           icon={

@@ -43,6 +43,7 @@
   "boundless canvas": "无界画布",
   "creative flow": "沉浸创作",
   "save": "保存",
+  "read only notice": "文档结构异常，已锁定为只读以保护原文件。可正常浏览和导出。",
   "cancel": "取消",
   "confirm": "确认",
   "delete": "删除",

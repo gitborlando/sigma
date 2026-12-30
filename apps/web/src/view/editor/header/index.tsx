@@ -172,11 +172,11 @@ const DocNameComp: FC<{}> = observer(({}) => {
   return (
     <EditableText
       className={docNameCls()}
-      editing={canEdit}
+      editing={canEdit && !yDoc.readOnly}
       value={docName}
       onCommit={handleRename}
       onCancel={() => setCanEdit(false)}
-      onDoubleClick={() => setCanEdit(true)}
+      onDoubleClick={yDoc.readOnly ? undefined : () => setCanEdit(true)}
     />
   )
 })
@@ -198,7 +198,7 @@ const StageOperateIcon: FC<{ type: 'select' | 'move' }> = observer(({ type }) =>
 })
 
 const CreateShapeIcon: FC<{ type: IStageCreateType }> = observer(({ type }) => {
-  const { stageCreate, stageInteract } = useEditorServices()
+  const { stageCreate, stageInteract, yDoc } = useEditorServices()
   const isActive =
     stageInteract.interaction === 'create' && stageCreate.createType === type
 
@@ -209,13 +209,14 @@ const CreateShapeIcon: FC<{ type: IStageCreateType }> = observer(({ type }) => {
         <Icon className={cls('centerGroup-icon')} src={Assets.editor.node[type]} />
       }
       active={isActive}
+      disabled={yDoc.readOnly}
       onClick={() => stageInteract.startCreate(type)}
     />
   )
 })
 
 const PenToolButton = observer(() => {
-  const { stageInteract } = useEditorServices()
+  const { stageInteract, yDoc } = useEditorServices()
   const label = t('pen')
 
   return (
@@ -224,6 +225,7 @@ const PenToolButton = observer(() => {
         size='md'
         aria-label={label}
         active={stageInteract.interaction === 'pen'}
+        disabled={yDoc.readOnly}
         icon={<Lucide icon={PenTool} />}
         onClick={() => stageInteract.setInteraction('pen')}
       />
@@ -232,19 +234,19 @@ const PenToolButton = observer(() => {
 })
 
 const UndoGroup: FC<{}> = observer(() => {
-  const { undo, historyAction } = useEditorServices()
+  const { undo, historyAction, yDoc } = useEditorServices()
   return (
     <G horizontal gap={4}>
       <Btn
         size='md'
         icon={<Lucide icon={Undo} />}
-        disabled={!undo.canUndo}
+        disabled={yDoc.readOnly || !undo.canUndo}
         onClick={historyAction.undo}
       />
       <Btn
         size='md'
         icon={<Lucide icon={Redo} />}
-        disabled={!undo.canRedo}
+        disabled={yDoc.readOnly || !undo.canRedo}
         onClick={historyAction.redo}
       />
     </G>

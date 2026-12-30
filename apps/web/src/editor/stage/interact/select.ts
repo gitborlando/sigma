@@ -64,7 +64,7 @@ export class StageSelect extends Service {
     const hitNode = this.stageEvent.hitsAt(XY.client(e))[0]?.node
     if (hitNode?.variant === 'path') {
       this.selectAction.onStageSelect(hitNode.id)
-      this.stagePen.startEdit(hitNode.id)
+      if (!this.yDoc.readOnly) this.stagePen.startEdit(hitNode.id)
       return
     }
     if (hitNode?.variant === 'text') {
@@ -95,7 +95,7 @@ export class StageSelect extends Service {
     const isPointInTransformer = this.stageTransformer.isPointIn(e.xy)
 
     if (isPointInTransformer) {
-      if (leftMouse) this.stageTransformer.onMove(e)
+      if (leftMouse && !this.yDoc.readOnly) this.stageTransformer.onMove(e)
       return
     }
 
@@ -105,7 +105,7 @@ export class StageSelect extends Service {
     }
 
     this.selectAction.onStageSelect(this.hoverId)
-    if (leftMouse) this.stageTransformer.onMove(e)
+    if (leftMouse && !this.yDoc.readOnly) this.stageTransformer.onMove(e)
   }
 
   private onMarqueeSelect() {
@@ -180,6 +180,6 @@ export class StageSelect extends Service {
 
   private onEditText(hoverNode: S.Text) {
     this.selectAction.onStageSelect(hoverNode.id)
-    this.nodeAction.startTextEdit(hoverNode.id)
+    if (!this.yDoc.readOnly) this.nodeAction.startTextEdit(hoverNode.id)
   }
 }
