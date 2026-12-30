@@ -13,13 +13,12 @@ export type EditorDemo = {
   create: (docCreator: DocCreator) => S.Doc
 }
 
-function layout(x: number, y: number, width: number, height: number) {
-  return MRect.identity(width, height).shift({ x, y }).plain()
-}
+const layout = (x: number, y: number, width: number, height: number) =>
+  MRect.identity(width, height).shift({ x, y }).plain()
 
 const alignments = ['inner', 'center', 'outer'] as const
 
-function createRenderLab(c: DocCreator) {
+const createRenderLab = (c: DocCreator) => {
   const doc = c.doc()
   const page = doc.graphs[doc.meta.pageIds[0]] as S.Page
   doc.meta.name = '渲染与命中测试实验室'

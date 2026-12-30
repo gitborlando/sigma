@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 
 export const queryClient = new QueryClient()
 
-export function invalidateQuery(key: QUERY_KEY[keyof QUERY_KEY][]) {
+export const invalidateQuery = (key: QUERY_KEY[keyof QUERY_KEY][]) => {
   queryClient.invalidateQueries({ queryKey: key })
 }
 

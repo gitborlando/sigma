@@ -1,12 +1,9 @@
 import { CSSProperties } from 'react'
 
-export function classes(base: string) {
-  return (sub?: string) => (sub ? `${base}-${sub}` : base)
-}
+export const classes = (base: string) => (sub?: string) =>
+  sub ? `${base}-${sub}` : base
 
-export function withCssVars(
+export const withCssVars = (
   style: CSSProperties | undefined,
   props: Record<string, any>,
-) {
-  return { ...style, ...props } as CSSProperties
-}
+) => ({ ...style, ...props }) as CSSProperties

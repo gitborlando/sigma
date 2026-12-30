@@ -15,16 +15,14 @@ i18n.init({
 
 const mobx = observable({ language: i18n.language })
 
-export function getLanguage() {
-  return mobx.language
-}
+export const getLanguage = () => mobx.language
 
-export function setLanguage(language: string) {
+export const setLanguage = (language: string) => {
   i18n.changeLanguage(language)
   mobx.language = language
 }
 
-export function t(...args: Parameters<typeof i18n.t>) {
+export const t = (...args: Parameters<typeof i18n.t>) => {
   getLanguage()
   return i18n.t(...args)
 }

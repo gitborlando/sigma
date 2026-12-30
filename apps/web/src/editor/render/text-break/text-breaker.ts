@@ -20,14 +20,12 @@ type TextFont = {
   fontSize: number
 }
 
-export function getCanvasFont({
+export const getCanvasFont = ({
   fontFamily,
   fontSize,
   fontStyle = 'normal',
   fontWeight,
-}: TextFont) {
-  return `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`
-}
+}: TextFont) => `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`
 
 function* wordChunks(paragraph: string) {
   let chunk = ''

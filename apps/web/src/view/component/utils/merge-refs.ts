@@ -1,7 +1,8 @@
 import type { MutableRefObject, Ref, RefCallback } from 'react'
 
-export function mergeRefs<T>(...refs: (Ref<T> | undefined)[]): RefCallback<T> {
-  return (value) => {
+export const mergeRefs =
+  <T>(...refs: (Ref<T> | undefined)[]): RefCallback<T> =>
+  (value) => {
     for (const ref of refs) {
       if (typeof ref === 'function') {
         ref(value)
@@ -10,4 +11,3 @@ export function mergeRefs<T>(...refs: (Ref<T> | undefined)[]): RefCallback<T> {
       if (ref) (ref as MutableRefObject<T | null>).current = value
     }
   }
-}

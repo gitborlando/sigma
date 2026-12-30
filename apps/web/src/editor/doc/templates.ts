@@ -4,7 +4,22 @@ import {
   type TemplateBoardBuilder,
 } from 'src/editor/doc/template-layout'
 
-function landingHero(creator: DocCreator) {
+const landingDashboard = ({ rect, text }: TemplateBoardBuilder) => {
+  rect('Analytics gradient', [540, 129, 374, 377], ['#4530ba', '#746cf6'], 28, true)
+  text('WORKSPACE  /  OVERVIEW', [572, 164, 315, 24], 13, '#eeeaff', 700)
+  text('24.8k', [572, 205, 300, 75], 64, '#fff', 800)
+  text('Weekly activity   +18.4%', [575, 286, 300, 36], 18, '#eeeaff')
+  ;[34, 53, 48, 68, 63, 93, 114, 104].forEach((height, index) => {
+    rect(
+      'Activity bar',
+      [573 + 39 * index, 462 - height, 25, height],
+      ['#fff', '#aaa0ff'],
+      7,
+    )
+  })
+}
+
+const landingHero = (creator: DocCreator) => {
   const layout = new TemplateBuilder(creator, 'Orbit · SaaS Landing', '#e8ecfa')
   const board = layout.board('Landing page', [0, 0, 960, 570], '#f8f9fe')
   const { rect, text } = board
@@ -34,22 +49,27 @@ function landingHero(creator: DocCreator) {
   return layout.doc
 }
 
-function landingDashboard({ rect, text }: TemplateBoardBuilder) {
-  rect('Analytics gradient', [540, 129, 374, 377], ['#4530ba', '#746cf6'], 28, true)
-  text('WORKSPACE  /  OVERVIEW', [572, 164, 315, 24], 13, '#eeeaff', 700)
-  text('24.8k', [572, 205, 300, 75], 64, '#fff', 800)
-  text('Weekly activity   +18.4%', [575, 286, 300, 36], 18, '#eeeaff')
-  ;[34, 53, 48, 68, 63, 93, 114, 104].forEach((height, index) => {
-    rect(
-      'Activity bar',
-      [573 + 39 * index, 462 - height, 25, height],
-      ['#fff', '#aaa0ff'],
-      7,
-    )
+const mobileRows = (
+  { rect, text }: TemplateBoardBuilder,
+  top: number,
+  count: number,
+) => {
+  const transactions = [
+    ['Studio North', '+$840.00'],
+    ['Market Lane', '−$42.50'],
+    ['Metro Pass', '−$16.00'],
+  ]
+  transactions.slice(0, count).forEach(([name, amount], index) => {
+    const y = top + index * 65
+    rect(name, [22, y, 268, 57], '#fff', 14)
+    rect('Merchant icon', [32, y + 11, 35, 35], '#e1eee5', 10)
+    text(name[0], [43, y + 20, 21, 22], 15, '#255d4b', 800)
+    text(name, [76, y + 20, 114, 23], 14, '#152f29', 700)
+    text(amount, [193, y + 20, 90, 23], 14, '#326151', 700)
   })
 }
 
-function mobileApp(creator: DocCreator) {
+const mobileApp = (creator: DocCreator) => {
   const layout = new TemplateBuilder(creator, 'Mint · Mobile Banking', '#dbe8df')
   const home = layout.board('Wallet · Home', [0, 0, 312, 568], '#f5f9f5', 28)
   const activity = layout.board(
@@ -82,27 +102,25 @@ function mobileApp(creator: DocCreator) {
   return layout.doc
 }
 
-function mobileRows(
-  { rect, text }: TemplateBoardBuilder,
-  top: number,
-  count: number,
-) {
-  const transactions = [
-    ['Studio North', '+$840.00'],
-    ['Market Lane', '−$42.50'],
-    ['Metro Pass', '−$16.00'],
+const designSpecimens = ({ rect, text }: TemplateBoardBuilder) => {
+  text('01  /  TYPE SCALE', [42, 348, 410, 20], 14, '#a74730', 800)
+  text('Display Aa', [42, 384, 390, 66], 48, '#2b241e', 800)
+  text('Heading / Semibold', [42, 457, 390, 36], 24, '#2b241e', 600)
+  text('Body / A warm, expressive system.', [42, 503, 390, 26], 17, '#67554b')
+  text('02  /  BUTTONS', [490, 348, 370, 20], 14, '#a74730', 800)
+  const styles = [
+    ['Primary', '#2b241e', '#fff'],
+    ['Secondary', '#f9be59', '#2b241e'],
+    ['Disabled', '#f0e9dc', '#685a52'],
   ]
-  transactions.slice(0, count).forEach(([name, amount], index) => {
-    const y = top + index * 65
-    rect(name, [22, y, 268, 57], '#fff', 14)
-    rect('Merchant icon', [32, y + 11, 35, 35], '#e1eee5', 10)
-    text(name[0], [43, y + 20, 21, 22], 15, '#255d4b', 800)
-    text(name, [76, y + 20, 114, 23], 14, '#152f29', 700)
-    text(amount, [193, y + 20, 90, 23], 14, '#326151', 700)
+  styles.forEach(([label, fill, ink], index) => {
+    const y = 382 + index * 52
+    rect(label, [490, y, 164, 42], fill, 10)
+    text(label, [507, y + 11, 145, 27], 16, ink, 700)
   })
 }
 
-function designSystem(creator: DocCreator) {
+const designSystem = (creator: DocCreator) => {
   const layout = new TemplateBuilder(creator, 'Forma · Brand System', '#f5e9d6')
   const board = layout.board('Brand foundations', [0, 0, 910, 566], '#fffaf1')
   const { rect, text } = board
@@ -123,25 +141,7 @@ function designSystem(creator: DocCreator) {
   return layout.doc
 }
 
-function designSpecimens({ rect, text }: TemplateBoardBuilder) {
-  text('01  /  TYPE SCALE', [42, 348, 410, 20], 14, '#a74730', 800)
-  text('Display Aa', [42, 384, 390, 66], 48, '#2b241e', 800)
-  text('Heading / Semibold', [42, 457, 390, 36], 24, '#2b241e', 600)
-  text('Body / A warm, expressive system.', [42, 503, 390, 26], 17, '#67554b')
-  text('02  /  BUTTONS', [490, 348, 370, 20], 14, '#a74730', 800)
-  const styles = [
-    ['Primary', '#2b241e', '#fff'],
-    ['Secondary', '#f9be59', '#2b241e'],
-    ['Disabled', '#f0e9dc', '#685a52'],
-  ]
-  styles.forEach(([label, fill, ink], index) => {
-    const y = 382 + index * 52
-    rect(label, [490, y, 164, 42], fill, 10)
-    text(label, [507, y + 11, 145, 27], 16, ink, 700)
-  })
-}
-
-function promoPoster(creator: DocCreator) {
+const promoPoster = (creator: DocCreator) => {
   const layout = new TemplateBuilder(creator, 'Afterlight · Event Poster', '#161632')
   const { rect, text, circle } = layout.board(
     'Afterlight Live',

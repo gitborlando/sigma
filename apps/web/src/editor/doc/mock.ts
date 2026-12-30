@@ -3,7 +3,7 @@ import { DocCreator } from 'src/editor/doc/creator'
 import { MRect, createRegularPolygon } from 'src/editor/geometry'
 
 /** frame name */
-export function mock_doc(docCreator: DocCreator) {
+export const mock_doc = (docCreator: DocCreator) => {
   const doc = docCreator.doc()
   const page = doc.graphs[doc.meta.pageIds[0]] as S.Page
 

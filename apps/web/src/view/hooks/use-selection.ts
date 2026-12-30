@@ -1,16 +1,16 @@
 import { useEditorServices } from 'src/view/hooks/use-services'
 
-export function useSelectIds() {
+export const useSelectIds = () => {
   const { select } = useEditorServices()
   return select.selectIds
 }
 
-export function useSelection() {
+export const useSelection = () => {
   const { select } = useEditorServices()
   return select.selection
 }
 
-export function useAllSelection() {
+export const useAllSelection = () => {
   const { select, yAware } = useEditorServices()
   return {
     ...select.selection,
@@ -21,7 +21,7 @@ export function useAllSelection() {
   }
 }
 
-export function useSelectPageId() {
+export const useSelectPageId = () => {
   const { select } = useEditorServices()
   return select.selectPageId
 }

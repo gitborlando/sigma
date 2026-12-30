@@ -1,12 +1,7 @@
-import path from 'node:path'
 import { defineConfig } from 'vitest/config'
+import { webAlias } from './web-alias'
 
 export default defineConfig({
-  resolve: {
-    alias: {
-      src: path.resolve(__dirname, 'src'),
-      types: path.resolve(__dirname, '../../types'),
-    },
-  },
+  resolve: { alias: webAlias },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 })

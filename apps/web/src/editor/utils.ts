@@ -2,15 +2,13 @@ import { IRect, type IXY, XY } from '@gitborlando/geo'
 
 export type TRBL = 'top' | 'right' | 'bottom' | 'left'
 
-export function snapGridRound(value: number, snapToGrid: boolean) {
-  return snapToGrid ? Math.round(value) : value
-}
+export const snapGridRound = (value: number, snapToGrid: boolean) =>
+  snapToGrid ? Math.round(value) : value
 
-export function snapGridRoundXY(xy: IXY, snapToGrid: boolean) {
-  return XY.$(snapGridRound(xy.x, snapToGrid), snapGridRound(xy.y, snapToGrid))
-}
+export const snapGridRoundXY = (xy: IXY, snapToGrid: boolean) =>
+  XY.$(snapGridRound(xy.x, snapToGrid), snapGridRound(xy.y, snapToGrid))
 
-export function snapGridRoundRect(rect: IRect, snapToGrid: boolean): IRect {
+export const snapGridRoundRect = (rect: IRect, snapToGrid: boolean): IRect => {
   const { x, y, width, height } = rect
   const snapStart = snapGridRoundXY(XY.$(x, y), snapToGrid)
   const snapEnd = snapGridRoundXY(XY.$(x + width, y + height), snapToGrid)

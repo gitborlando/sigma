@@ -10,11 +10,10 @@ const boardRows = 10
 
 const colors = ['#5c54d8', '#078d81', '#d15a45', '#387ab8']
 
-function layout(x: number, y: number, width: number, height: number) {
-  return MRect.identity(width, height).shift({ x, y }).plain()
-}
+const layout = (x: number, y: number, width: number, height: number) =>
+  MRect.identity(width, height).shift({ x, y }).plain()
 
-function dashboard(c: DocCreator, i: number) {
+const dashboard = (c: DocCreator, i: number) => {
   const accent = colors[i % colors.length]
   const card = c.frame({
     name: `仪表盘 ${i + 1}`,
@@ -103,7 +102,7 @@ function dashboard(c: DocCreator, i: number) {
   return { card, nodes }
 }
 
-function precisionCases(c: DocCreator) {
+const precisionCases = (c: DocCreator) => {
   const x = 25312
   const fill = (color: string) => [c.fillColor(color)]
   const title = (content: string, y: number) =>
@@ -234,7 +233,7 @@ function precisionCases(c: DocCreator) {
   ]
 }
 
-export function createLargeBoardStressDemo(c: DocCreator) {
+export const createLargeBoardStressDemo = (c: DocCreator) => {
   const doc = c.doc()
   const page = c.page()
   page.id = 'page_large_board_stress'

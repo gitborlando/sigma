@@ -1,7 +1,7 @@
 import vitePluginNestedAssets from '@gitborlando/vite-plugin-nested-assets'
 import react from '@vitejs/plugin-react'
-import path from 'path'
 import { defineConfig } from 'vite'
+import { webAlias } from './web-alias'
 
 export default defineConfig(() => {
   return {
@@ -16,12 +16,7 @@ export default defineConfig(() => {
         },
       }),
     ],
-    resolve: {
-      alias: {
-        src: path.resolve(__dirname, 'src'),
-        types: path.resolve(__dirname, '../../types'),
-      },
-    },
+    resolve: { alias: webAlias },
     build: { commonjsOptions: { transformMixedEsModules: true } },
     server: { open: true },
   }

@@ -7,7 +7,7 @@ type Migration = {
   transform: (ctx: GraphTraverseContext) => void
 }
 
-export function migrateDoc(doc: any) {
+export const migrateDoc = (doc: any) => {
   const version = doc?.meta?.version
 
   const newDoc = clone(doc) as S.Doc

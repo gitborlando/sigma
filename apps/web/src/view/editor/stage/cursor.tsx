@@ -30,24 +30,7 @@ export const StageCursorsComp = observer(() => {
   )
 })
 
-const RemoteCursor = observer(({ clientId, x, y }: IXY & { clientId: string }) => {
-  const { yAware, stageViewport } = useEditorServices()
-  const marker = useSmoothedCursor({ x, y }, stageViewport.sceneMatrix)
-
-  return (
-    <div
-      ref={marker}
-      className={cursorCls()}
-      style={{ color: yAware.getClientColor(clientId) }}>
-      <Lucide icon={MousePointer2} aria-hidden='true' />
-      <span className={pillCls()}>
-        <Text>{yAware.getClientName(clientId)}</Text>
-      </span>
-    </div>
-  )
-})
-
-function useSmoothedCursor({ x, y }: IXY, matrix: Matrix) {
+const useSmoothedCursor = ({ x, y }: IXY, matrix: Matrix) => {
   const marker = useRef<HTMLDivElement>(null)
   const current = useRef({ x, y })
 
@@ -77,6 +60,23 @@ function useSmoothedCursor({ x, y }: IXY, matrix: Matrix) {
 
   return marker
 }
+
+const RemoteCursor = observer(({ clientId, x, y }: IXY & { clientId: string }) => {
+  const { yAware, stageViewport } = useEditorServices()
+  const marker = useSmoothedCursor({ x, y }, stageViewport.sceneMatrix)
+
+  return (
+    <div
+      ref={marker}
+      className={cursorCls()}
+      style={{ color: yAware.getClientColor(clientId) }}>
+      <Lucide icon={MousePointer2} aria-hidden='true' />
+      <span className={pillCls()}>
+        <Text>{yAware.getClientName(clientId)}</Text>
+      </span>
+    </div>
+  )
+})
 
 const cursorCls = classes(css`
   @layer local-components {

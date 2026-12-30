@@ -1,12 +1,12 @@
 import { type IXY } from '@gitborlando/geo'
 import { Matrix, MRect } from 'src/editor/geometry'
 
-export function getUprightLabelMatrix(
+export const getUprightLabelMatrix = (
   screenMatrix: Matrix,
   zoom: number,
   height: number,
   anchors: IXY[],
-) {
+) => {
   const labelBasis = screenMatrix.clone()
   if (Matrix.isFlipped(labelBasis)) {
     labelBasis.append(Matrix.identity().scale(1, -1).translate(0, height))

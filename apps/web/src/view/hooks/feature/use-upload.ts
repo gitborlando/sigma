@@ -1,7 +1,7 @@
 import { nanoid } from 'nanoid'
 import { useGlobalServices } from 'src/view/hooks/use-services'
 
-export function useUpload() {
+export const useUpload = () => {
   const { uploader, storageAPI } = useGlobalServices()
 
   const handleUploadObject = async () => {
