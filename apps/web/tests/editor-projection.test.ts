@@ -371,13 +371,14 @@ describe('EditorProjection', () => {
     expect(calls.top).toBe(4)
   })
 
-  it('restores a client-only step without a synthetic document projection', () => {
+  it('ignores selection-only steps without a synthetic document projection', () => {
     const { select, child, undo, calls } = setup()
     select.select(child.id)
     undo.setup()
-    undo.runStep('clear', select.clearSelect, { type: 'client' })
+    undo.runStep('clear', select.clearSelect)
+    expect(undo.stack).toEqual([])
     undo.undo()
-    expect(select.selection).toEqual({ child: true })
+    expect(select.selection).toEqual({})
     undo.redo()
     expect(select.selection).toEqual({})
     expect(calls).toEqual({ dirty: 0, top: 0, document: 0 })

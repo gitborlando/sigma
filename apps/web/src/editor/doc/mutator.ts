@@ -294,7 +294,7 @@ export class DocMutator extends Service {
         if (!cloneParent) return false
 
         const cloned = DocHelper.clone(graph, {
-          name: this.docCreator.createNodeName(graph.type),
+          name: this.docCreator.cloneNodeName(graph),
         })
         cloned.belong = { parentId: cloneParent.id, index: graph.belong.index }
         clones.push(cloned)

@@ -1,6 +1,5 @@
 import autoBind from 'auto-bind'
 import { computed, makeObservable, observable } from 'mobx'
-import { t } from 'src/shared/i18n'
 import { AABB, XY, type IRect } from '@gitborlando/geo'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { clone, firstOne } from '@gitborlando/utils'
@@ -24,7 +23,6 @@ import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { Service, inject } from '@gitborlando/di-service'
-import { Undo } from 'src/editor/action/undo'
 
 export class StageSelect extends Service {
   @observable marquee: IRect = { x: 0, y: 0, width: 0, height: 0 }
@@ -43,7 +41,6 @@ export class StageSelect extends Service {
     private readonly stageTransformer = inject(StageTransformer),
     private readonly select = inject(Select),
     private readonly selectAction = inject(SelectAction),
-    private readonly undo = inject(Undo),
     private readonly yDoc = inject(YDoc),
     private readonly docIndex = inject(DocIndex),
     private readonly stageViewport = inject(StageViewport),
@@ -113,7 +110,6 @@ export class StageSelect extends Service {
 
   private onMarqueeSelect() {
     this.selectAction.commitActiveEdits()
-    this.undo.beginGesture('clear selection', { type: 'client' })
     this.selectAction.clearSelect()
 
     const marqueeAABB = new AABB(0, 0, 0, 0)
@@ -176,12 +172,8 @@ export class StageSelect extends Service {
             : marqueeSelection,
         )
       })
-      .onDestroy(({ moved }) => {
+      .onDestroy(() => {
         this.marquee = { x: 0, y: 0, width: 0, height: 0 }
-
-        this.undo.finishGesture(
-          moved ? t('select nodes with marquee') : 'clear selection',
-        )
       })
       .start()
   }

@@ -47,10 +47,7 @@ export class ViewportAction extends Service {
     if (a <= 0 || ![a, b, c, d, tx, ty].every(Number.isFinite)) return
 
     if (pageId !== this.select.selectPageId)
-      this.pageAction.switchPage(pageId, {
-        trackUndo: false,
-        animateViewport: false,
-      })
+      this.pageAction.switchPage(pageId, { animateViewport: false })
     this.stageViewport.animateTo(Matrix.of(matrix))
   }
 

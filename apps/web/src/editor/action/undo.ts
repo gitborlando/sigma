@@ -1,6 +1,5 @@
 import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
-import equal from 'fast-deep-equal'
 import { action, computed, makeObservable, observable } from 'mobx'
 import { Select, type SelectState } from 'src/editor/select'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
@@ -10,14 +9,13 @@ import * as Y from 'yjs'
 const UNTRACKED_ORIGIN = Symbol('untracked')
 
 export type UndoInfo = {
-  type: 'state' | 'client' | 'all'
   description: string
-  stepId?: number
+  stepId: number
   beforeSelect: SelectState
   afterSelect: SelectState
 }
 
-type StepStart = Pick<UndoInfo, 'description' | 'type' | 'beforeSelect'> & {
+type StepStart = Pick<UndoInfo, 'description' | 'beforeSelect'> & {
   beforeDocDepth: number
 }
 
@@ -63,16 +61,12 @@ export class Undo extends Service {
     this.next = 0
   }
 
-  @action runStep<T>(
-    description: string,
-    fn: () => T,
-    options?: { type?: UndoInfo['type'] },
-  ): T {
+  @action runStep<T>(description: string, fn: () => T): T {
     const manager = this.yUndo
     if (!this.shouldTrack || !manager) return fn()
     this.finishGesture()
 
-    const step = this.startStep(manager, description, options?.type ?? 'all')
+    const step = this.startStep(manager, description)
     try {
       const result = fn()
       this.recordStep(manager, step)
@@ -83,15 +77,11 @@ export class Undo extends Service {
     }
   }
 
-  @action beginGesture(description: string, options?: { type?: UndoInfo['type'] }) {
+  @action beginGesture(description: string) {
     this.finishGesture()
     if (!this.shouldTrack || !this.yUndo) return
 
-    this.activeGesture = this.startStep(
-      this.yUndo,
-      description,
-      options?.type ?? 'state',
-    )
+    this.activeGesture = this.startStep(this.yUndo, description)
   }
 
   @action finishGesture(overrideDescription?: string) {
@@ -125,15 +115,10 @@ export class Undo extends Service {
     }
   }
 
-  private startStep(
-    manager: Y.UndoManager,
-    description: string,
-    type: UndoInfo['type'],
-  ) {
+  private startStep(manager: Y.UndoManager, description: string) {
     manager.stopCapturing()
     return {
       description,
-      type,
       beforeSelect: this.select.getSnapshot(),
       beforeDocDepth: manager.undoStack.length,
     }
@@ -156,22 +141,16 @@ export class Undo extends Service {
   }
 
   private recordStep(manager: Y.UndoManager, step: StepStart) {
-    const { type, description, beforeSelect, beforeDocDepth } = step
-    const afterSelect = this.select.getSnapshot()
-    const hasDocChange =
-      type !== 'client' && manager.undoStack.length > beforeDocDepth
-    if (!hasDocChange && (type === 'state' || equal(beforeSelect, afterSelect)))
-      return
+    const { description, beforeSelect, beforeDocDepth } = step
+    if (manager.undoStack.length <= beforeDocDepth) return
 
-    const stepId = hasDocChange ? this.stampDocStep(manager) : undefined
-    if (this.canRedo) manager.clear(false, true)
+    const stepId = this.stampDocStep(manager)
 
     this.stack.splice(this.next, this.stack.length - this.next, {
-      type,
       description,
       stepId,
       beforeSelect,
-      afterSelect,
+      afterSelect: this.select.getSnapshot(),
     })
     this.next = this.stack.length
   }
@@ -182,25 +161,15 @@ export class Undo extends Service {
 
     const undoing = direction === 'undo'
     this.yDoc.runProjectionScope(() => {
-      const startIndex = undoing ? this.next - 1 : this.next
-      const index =
-        this.stack[startIndex].stepId !== undefined
-          ? this.replayDocStep(manager, direction, startIndex)
-          : startIndex
-
-      const step = this.stack[index]
+      const step = this.replayDocStep(manager, direction)
       if (step) {
         this.select.restoreSnapshot(undoing ? step.beforeSelect : step.afterSelect)
-        this.next = undoing ? index : index + 1
+        this.next += undoing ? -1 : 1
       }
     })
   }
 
-  private replayDocStep(
-    manager: Y.UndoManager,
-    direction: 'undo' | 'redo',
-    startIndex: number,
-  ) {
+  private replayDocStep(manager: Y.UndoManager, direction: 'undo' | 'redo') {
     const undoing = direction === 'undo'
     const popped = manager[direction]()
     const appliedId = popped?.meta.get('stepId')
@@ -209,20 +178,14 @@ export class Undo extends Service {
       opposite.at(-1)?.meta.set('stepId', appliedId)
     }
 
-    // Yjs may skip several obsolete document steps in one call. Keep selection-only steps.
-    let index = startIndex
-    while (index >= 0 && index < this.stack.length) {
-      const id = this.stack[index].stepId
-      if (id !== undefined && id === appliedId) break
-      if (id !== undefined) {
-        this.stack.splice(index, 1)
-        if (undoing) this.next--
-      } else if (!undoing) {
-        index++
-      }
-      if (undoing) index--
+    // Yjs may skip several obsolete document steps in one call.
+    while (undoing ? this.canUndo : this.canRedo) {
+      const index = undoing ? this.next - 1 : this.next
+      const step = this.stack[index]
+      if (step.stepId === appliedId) return step
+
+      this.stack.splice(index, 1)
+      if (undoing) this.next--
     }
-    if (popped) return index
-    return undoing ? this.next - 1 : this.next
   }
 }

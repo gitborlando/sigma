@@ -83,7 +83,7 @@ export class ImageImport extends Service {
       const svg = this.svgImport.prepare(markup, 'SVG')
       if (svg && this.select.selectPageId)
         this.insertGraphics([svg], '', this.viewportCenter())
-    } else if (this.nodeAction.copiedIds.length) {
+    } else if (this.nodeAction.hasClipboard) {
       event.preventDefault()
       this.nodeAction.pasteNodes()
     }

@@ -230,14 +230,10 @@ export class StagePen extends Service {
 
     if (points.length >= 2 && parent && DocGuards.isParent(parent)) {
       const node = this.makePath(points, parent)
-      this.undo.runStep(
-        t('create path'),
-        () => {
-          this.docMutator.insertNodes(parent.id, [node])
-          if (selectNode) this.select.replaceSelection({ [node.id]: true })
-        },
-        { type: 'all' },
-      )
+      this.undo.runStep(t('create path'), () => {
+        this.docMutator.insertNodes(parent.id, [node])
+        if (selectNode) this.select.replaceSelection({ [node.id]: true })
+      })
     }
     if (returnToSelect) this.notifyFinish()
   }
@@ -290,10 +286,8 @@ export class StagePen extends Service {
 
     if (!changed || node?.type !== 'node' || node.variant !== 'path') return
     const patch = this.editGeometry(node, points)
-    this.undo.runStep(
-      t('edit path'),
-      () => this.docMutator.setNodeGeometry(node, patch),
-      { type: 'state' },
+    this.undo.runStep(t('edit path'), () =>
+      this.docMutator.setNodeGeometry(node, patch),
     )
   }
 

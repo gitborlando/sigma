@@ -187,7 +187,7 @@ export class StageTransformer extends Service {
 
   private startMove() {
     const altCopy = hotkeys.alt
-    this.undo.beginGesture(t('moved nodes'), { type: altCopy ? 'all' : 'state' })
+    this.undo.beginGesture(t('moved nodes'))
     if (altCopy) {
       try {
         this.nodeAction.altCopy()
@@ -262,7 +262,7 @@ export class StageTransformer extends Service {
   }
 
   onResize(directions: TRBL[], options?: { e?: MouseEvent; shiftKey?: boolean }) {
-    this.undo.beginGesture(t('resize nodes'), { type: 'state' })
+    this.undo.beginGesture(t('resize nodes'))
     this.isResizing = true
     const { startMRect, startMatrix } = this.onStartTransform()
     const node = this.select.getSelectedNodes()[0]
@@ -395,7 +395,7 @@ export class StageTransformer extends Service {
   }
 
   onRotate(e: MouseEvent) {
-    this.undo.beginGesture(t('rotate nodes'), { type: 'state' })
+    this.undo.beginGesture(t('rotate nodes'))
     this.isRotating = true
     const { startMRect } = this.onStartTransform()
     const { center } = startMRect

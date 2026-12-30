@@ -219,7 +219,7 @@ export class StyleAction extends Service {
       .getSelectedNodes()
       .map(({ id, stroke }) => ({ id, start: stroke[field] }))
     let totalDelta = 0
-    this.undo.beginGesture(t(strokeFieldLabels[field]), { type: 'state' })
+    this.undo.beginGesture(t(strokeFieldLabels[field]))
 
     return {
       update: (delta: number) => {
@@ -231,7 +231,7 @@ export class StyleAction extends Service {
   }
 
   private commitStyleStep(label: string, edit: () => void) {
-    this.undo.runStep(label, () => this.docMutator.batch(edit), { type: 'state' })
+    this.undo.runStep(label, () => this.docMutator.batch(edit))
   }
 
   private writePaints(node: S.Node, channel: PaintChannel, fills: S.Fill[]) {
@@ -284,7 +284,7 @@ export class StyleAction extends Service {
         if (!paints) continue
 
         if (!session.started || !this.undo.hasActiveGesture) {
-          this.undo.beginGesture(t('adjust color'), { type: 'state' })
+          this.undo.beginGesture(t('adjust color'))
           session.started = true
         }
         this.writePaints(node, session.channel, paints)

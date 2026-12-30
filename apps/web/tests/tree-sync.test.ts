@@ -228,8 +228,8 @@ describe('DocMutator', () => {
   it('clones a frame with children in their original order under the new parent', () => {
     const { yDoc, index, mutator, creator, first, child } = setupDocument()
     mutator.insertNodes(first.id, [
-      creator.ellipse({ id: 'ellipse' }),
-      creator.text({ id: 'text' }),
+      creator.ellipse({ id: 'ellipse', name: 'ellipse 42' }),
+      creator.text({ id: 'text', name: 'text 42 custom' }),
     ])
     let clonedFrameId = ''
     yDoc.transact(() => {
@@ -237,12 +237,13 @@ describe('DocMutator', () => {
     })
 
     expect(clonedFrameId).not.toBe(first.id)
+    expect(yDoc.doc.graphs[clonedFrameId].name).toBe('frame 1')
     expect(index.childIds(first.id)).toEqual([child.id, 'ellipse', 'text'])
     const clonedChildren = index.childIds(clonedFrameId)
     expect(clonedChildren.map((id) => yDoc.doc.graphs[id])).toMatchObject([
-      { variant: 'rect' },
-      { variant: 'ellipse' },
-      { variant: 'text' },
+      { variant: 'rect', name: 'rect 1' },
+      { variant: 'ellipse', name: 'ellipse 1' },
+      { variant: 'text', name: 'text 42 custom' },
     ])
     expect(clonedChildren.map((id) => index.parentOf(id))).toEqual(
       Array(3).fill(clonedFrameId),

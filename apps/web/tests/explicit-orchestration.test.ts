@@ -128,7 +128,7 @@ const stageMouse = (type: string, x = 0, y = 0) =>
   }) as MouseEvent
 
 const setupStageTools = () => {
-  const { editor, text } = setup()
+  const { editor, text, page, other, path } = setup()
   vi.spyOn(editor.transformer, 'isPointIn').mockReturnValue(false)
   vi.stubGlobal('document', { activeElement: null })
   vi.stubGlobal('Element', class {})
@@ -161,7 +161,18 @@ const setupStageTools = () => {
   const up = () => window.dispatchEvent(stageMouse('mouseup'))
   const space = (type: 'keydown' | 'keyup') =>
     window.dispatchEvent(Object.assign(new Event(type), { code: 'Space' }))
-  return { editor, textId: text.id, tools, down, press, up, space }
+  return {
+    editor,
+    textId: text.id,
+    page,
+    other,
+    path,
+    tools,
+    down,
+    press,
+    up,
+    space,
+  }
 }
 
 describe('explicit stage tools', () => {
@@ -197,7 +208,7 @@ describe('explicit stage tools', () => {
     expect(editor.yDoc.doc.graphs[textId]).toMatchObject({ content: 'before pen' })
     expect(editor.select.selectIds).toEqual([])
     expect(editor.undo.stack).toMatchObject([
-      { type: 'state', afterSelect: { selection: { [textId]: true } } },
+      { afterSelect: { selection: { [textId]: true } } },
     ])
   })
 
@@ -219,7 +230,7 @@ describe('explicit stage tools', () => {
       expect(geometry).toHaveBeenCalledOnce()
       expect(tools.interaction).toBe('select')
       expect(undo.hasActiveGesture).toBe(false)
-      expect(undo.stack).toMatchObject([{ type: 'all', description: 'create node' }])
+      expect(undo.stack).toMatchObject([{ description: 'create node' }])
       const id = select.selectIds[0]
       const node = yDoc.doc.graphs[id]
       if (shape === 'line') {
@@ -257,8 +268,8 @@ describe('explicit stage tools', () => {
     expect(geometry).toHaveBeenCalledOnce()
     expect(yDoc.doc.graphs[id]).toMatchObject({ width: 60 })
     expect(undo.stack).toMatchObject([
-      { type: 'all', description: 'create path' },
-      { type: 'state', description: 'edit path' },
+      { description: 'create path' },
+      { description: 'edit path' },
     ])
     undo.undo()
     expect(yDoc.doc.graphs[id]).toMatchObject({ width: 30 })
@@ -299,24 +310,49 @@ describe('explicit stage tools', () => {
     expect(tools.interaction).toBe('move')
   })
 
-  it('commits active text before starting the client marquee gesture', () => {
+  it('commits active text before marquee selection without tracking the marquee', () => {
     const { editor, textId, down, up } = setupStageTools()
     const { nodeAction, textEditor, undo, select, yDoc } = editor
     nodeAction.startTextEdit(textId)
     textEditor.updateDraft('edited')
     down()
-    expect(undo.stack).toMatchObject([{ type: 'state' }])
-    expect(undo.hasActiveGesture).toBe(true)
+    expect(undo.stack).toMatchObject([{ description: 'edit text' }])
+    expect(undo.hasActiveGesture).toBe(false)
     expect(select.selectIds).toEqual([])
     window.dispatchEvent(stageMouse('mousemove', -20, -20))
     up()
-    expect(undo.stack).toMatchObject([
-      { type: 'state' },
-      { type: 'client', description: 'select nodes with marquee' },
-    ])
+    expect(undo.stack).toHaveLength(1)
     undo.undo()
     expect(select.selectIds).toEqual([textId])
-    expect(yDoc.doc.graphs[textId]).toMatchObject({ content: 'edited' })
+    expect(yDoc.doc.graphs[textId]).toMatchObject({ content: 'original' })
+  })
+
+  it('keeps redo across clicks, marquee, select all and page switches', () => {
+    const { editor, textId, page, other, path, down, up } = setupStageTools()
+    const { nodeAction, selectAction, select, undo, history, pageAction, yDoc } =
+      editor
+    nodeAction.renameNode(textId, 'edited')
+    history.undo()
+    selectAction.onStageSelect(path.id)
+    expect(select.selectIds).toEqual([path.id])
+    expect(undo.canRedo).toBe(true)
+    down()
+    window.dispatchEvent(stageMouse('mousemove', -20, -20))
+    up()
+    expect(undo.canRedo).toBe(true)
+    nodeAction.selectAllNodes()
+    expect(select.selectIds).toEqual([textId, path.id])
+    expect(undo.canRedo).toBe(true)
+    for (const id of [other.id, page.id, other.id]) {
+      pageAction.switchPage(id, { animateViewport: false })
+      expect(undo.canRedo).toBe(true)
+      expect(undo.canUndo).toBe(false)
+    }
+    history.redo()
+    expect(select.selectPageId).toBe(page.id)
+    expect(editor.render.pageId).toBe(page.id)
+    expect(select.selectIds).toEqual([textId])
+    expect(yDoc.doc.graphs[textId].name).toBe('edited')
   })
 })
 
@@ -363,7 +399,7 @@ describe('explicit edit boundaries', () => {
     expect(textEditor.editingNodeId).toBe('')
     expect(yDoc.doc.graphs[text.id]).toMatchObject({ content: 'edited' })
     expect(select.selection).toEqual({ [path.id]: true })
-    expect(undo.stack.map((step) => step.type)).toEqual(['state', 'client'])
+    expect(undo.stack).toMatchObject([{ description: 'edit text' }])
     expect(undo.stack[0].afterSelect.selection).toEqual({ [text.id]: true })
   })
 })
@@ -379,13 +415,95 @@ describe('node action undo boundaries', () => {
     editor.undo.finishGesture()
   })
 
-  it('counts only existing nodes when pasting mixed clipboard IDs', () => {
-    const { editor, page, text } = setup()
-    editor.nodeAction.copiedIds = [page.id, 'missing', text.id]
-    editor.nodeAction.pasteNodes()
-    expect(editor.undo.stack).toMatchObject([{ description: 'paste nodes: 1' }])
-    expect(editor.select.selectIds).toHaveLength(1)
-    expect(editor.select.selectIds[0]).not.toBe(text.id)
+  it('retains the copied content and fills across edits and empty copies', () => {
+    const { editor, text } = setup()
+    const { nodeAction, select, creator, mutator, undo } = editor
+    expect(nodeAction.hasClipboard).toBe(false)
+    nodeAction.pasteNodes()
+    nodeAction.copySelectedNodes()
+    select.clearSelect()
+    nodeAction.copySelectedNodes()
+    expect(nodeAction.hasClipboard).toBe(true)
+    undo.untrack(() =>
+      mutator.setNodeFields<S.Text>(text.id, {
+        content: 'changed',
+        fills: [creator.fillColor('#FF0000')],
+      }),
+    )
+    nodeAction.pasteNodes()
+    expect(undo.stack).toMatchObject([{ description: 'paste nodes: 1' }])
+    expect(select.getSelectedNodes()).toMatchObject([
+      { name: 'text 1', content: 'original', fills: text.fills },
+    ])
+  })
+
+  it('keeps local coordinates until the source parent disappears, then uses the copied world matrix', () => {
+    const { editor, page } = setup()
+    const { creator, mutator, select, nodeAction, undo } = editor
+    const frame = creator.frame({
+      matrix: Matrix.identity().translate(30, 40).plain(),
+    })
+    const rect = creator.rect({ matrix: Matrix.identity().translate(3, 4).plain() })
+    undo.untrack(() => {
+      mutator.insertNodes(page.id, [frame])
+      mutator.insertNodes(frame.id, [rect])
+    })
+    select.replaceSelection({ [rect.id]: true })
+    nodeAction.copySelectedNodes()
+    nodeAction.deleteSelectedNodes()
+    nodeAction.pasteNodes()
+    expect(select.getSelectedNodes()).toMatchObject([
+      { matrix: rect.matrix, belong: { parentId: frame.id } },
+    ])
+    select.replaceSelection({ [frame.id]: true })
+    nodeAction.deleteSelectedNodes()
+    nodeAction.pasteNodes()
+    expect(select.getSelectedNodes()).toMatchObject([
+      { variant: 'rect', matrix: { tx: 33, ty: 44 }, belong: { parentId: page.id } },
+    ])
+  })
+
+  it('pastes one ordered subtree across pages with independent IDs and undo steps', () => {
+    const { editor, page, other } = setup()
+    const { creator, mutator, select, nodeAction, index, yDoc, pageAction, undo } =
+      editor
+    const frame = creator.frame({ name: 'frame 90' })
+    const label = creator.text({ name: 'Heading' })
+    const rect = creator.rect()
+    undo.untrack(() => {
+      mutator.insertNodes(page.id, [frame])
+      mutator.insertNodes(frame.id, [label, rect])
+    })
+    select.replaceSelection({ [rect.id]: true, [frame.id]: true })
+    nodeAction.copySelectedNodes()
+    undo.runStep('duplicate', nodeAction.altCopy)
+    expect(select.getSelectedNodes()).toMatchObject([{ name: 'frame 1' }])
+    expect(index.childIds(select.selectIds[0])).toHaveLength(2)
+    undo.undo()
+    pageAction.switchPage(other.id, { animateViewport: false })
+
+    const paste = (number: number) => {
+      nodeAction.pasteNodes()
+      expect(select.getSelectedNodes()).toMatchObject([
+        { name: `frame ${number}`, belong: { parentId: other.id } },
+      ])
+      const [root] = select.selectIds
+      const children = index.childIds(root)
+      expect(children.map((id) => yDoc.doc.graphs[id])).toMatchObject([
+        { variant: 'text', name: 'Heading' },
+        { variant: 'rect', name: `rect ${number}` },
+      ])
+      return [root, ...children]
+    }
+    const first = paste(2)
+    const second = paste(3)
+    expect(new Set([frame.id, label.id, rect.id, ...first, ...second]).size).toBe(9)
+    undo.undo()
+    expect(index.childIds(other.id)).toEqual([first[0]])
+    for (const id of second) expect(yDoc.doc.graphs[id]).toBeUndefined()
+    undo.undo()
+    expect(index.childIds(other.id)).toEqual([])
+    for (const id of first) expect(yDoc.doc.graphs[id]).toBeUndefined()
   })
 
   it('preserves the draft on reentry and commits it once when changing text nodes', () => {
@@ -403,7 +521,7 @@ describe('node action undo boundaries', () => {
     expect(textEditor.editingNodeId).toBe(nextText.id)
     nodeAction.commitTextEdit()
     expect(yDoc.doc.graphs[text.id]).toMatchObject({ content: 'edited' })
-    expect(undo.stack).toMatchObject([{ type: 'state', description: 'edit text' }])
+    expect(undo.stack).toMatchObject([{ description: 'edit text' }])
     undo.undo()
     expect(yDoc.doc.graphs[text.id]).toMatchObject({ content: 'original' })
   })
@@ -432,15 +550,14 @@ describe('node action undo boundaries', () => {
     expect(updates).toHaveBeenCalledTimes(2)
     unsubscribe()
 
-    expect(undo.stack.map(({ type }) => type)).toEqual(['client', 'all', 'all'])
+    expect(undo.stack).toHaveLength(2)
     undo.undo()
     expect(select.selectIds).toEqual([frameId])
     expect(index.childIds(frameId)).toEqual([text.id, path.id])
     undo.undo()
     expect(index.childIds(page.id)).toEqual([text.id, path.id])
     expect(select.selectIds).toEqual([text.id, path.id])
-    undo.undo()
-    expect(select.selectIds).toEqual([text.id])
+    expect(undo.canUndo).toBe(false)
     expect(updates).toHaveBeenCalledTimes(2)
   })
 
@@ -465,7 +582,55 @@ describe('node action undo boundaries', () => {
 })
 
 describe('page and history actions', () => {
-  it('commits before tracking the page, viewport and projection switch', () => {
+  it('keeps the active page when removing a background page and otherwise selects the previous page', () => {
+    const { editor, page, other } = setup()
+    const {
+      creator,
+      pageAction,
+      select,
+      mutator,
+      textEditor,
+      viewport,
+      projection,
+      render,
+      history,
+      yDoc,
+    } = editor
+    const third = creator.page()
+    const label = creator.text()
+    pageAction.addPage(third)
+    editor.undo.untrack(() => mutator.insertNodes(third.id, [label]))
+    select.select(label.id)
+    textEditor.start(label.id)
+    textEditor.updateDraft('pending')
+    const switchView = vi.spyOn(viewport, 'switchToPage')
+    const show = vi.spyOn(projection, 'showPage')
+    const commitPen = vi.spyOn(editor.pen, 'commitActiveEdit')
+    pageAction.removePage(other)
+    expect(yDoc.doc.meta.pageIds).toEqual([page.id, third.id])
+    expect(select.selectPageId).toBe(third.id)
+    expect(select.selectIds).toEqual([label.id])
+    expect(render.pageId).toBe(third.id)
+    expect(textEditor.draftContent).toBe('pending')
+    expect(commitPen).not.toHaveBeenCalled()
+    textEditor.cancel()
+    history.undo()
+    expect(yDoc.doc.meta.pageIds).toEqual([page.id, other.id, third.id])
+    expect(select.selectPageId).toBe(third.id)
+    expect(select.selectIds).toEqual([label.id])
+    expect(switchView).not.toHaveBeenCalled()
+    expect(show).not.toHaveBeenCalled()
+
+    pageAction.removePage(third)
+    expect(select.selectPageId).toBe(other.id)
+    expect(render.pageId).toBe(other.id)
+    history.undo()
+    expect(select.selectPageId).toBe(third.id)
+    expect(render.pageId).toBe(third.id)
+    expect(select.selectIds).toEqual([label.id])
+  })
+
+  it('commits before switching page, viewport and projection without tracking', () => {
     const { editor, other, text } = setup()
     const {
       nodeAction,
@@ -480,7 +645,6 @@ describe('page and history actions', () => {
     const calls = [
       vi.spyOn(nodeAction, 'commitTextEdit'),
       vi.spyOn(pen, 'commitActiveEdit'),
-      vi.spyOn(undo, 'runStep'),
       vi.spyOn(guides, 'clearMoveGuides'),
       vi.spyOn(select, 'selectPage'),
       vi.spyOn(viewport, 'switchToPage'),
@@ -489,45 +653,40 @@ describe('page and history actions', () => {
     pageAction.switchPage(text.id)
     const cached = Matrix.identity().translate(100, 200)
     viewport.pageSceneMatrix.set(other.id, cached)
-    pageAction.switchPage(other.id, { trackUndo: true, animateViewport: false })
-    pageAction.switchPage(other.id, { trackUndo: true })
+    pageAction.switchPage(other.id, { animateViewport: false })
+    pageAction.switchPage(other.id)
 
     for (const call of calls) expect(call).toHaveBeenCalledOnce()
     const order = calls.map((call) => call.mock.invocationCallOrder[0])
     expect(order).toEqual([...order].sort((a, b) => a - b))
     expect(viewport.sceneMatrix.plain()).toEqual(cached.plain())
     expect(editor.render.pageId).toBe(other.id)
-    expect(undo.stack[0].type).toBe('client')
+    expect(undo.stack).toHaveLength(0)
   })
 
-  it.each(['client', 'document'])(
-    'reconciles a %s page change once per undo/redo',
-    (kind) => {
-      const { editor, page, other } = setup()
-      const { pageAction, history, select, render, viewport, guides, projection } =
-        editor
-      const destination = kind === 'client' ? other : editor.creator.page()
-      if (kind === 'client')
-        pageAction.switchPage(destination.id, { trackUndo: true })
-      else pageAction.addPage(destination)
+  it('reconciles a page addition once per undo/redo', () => {
+    const { editor, page } = setup()
+    const { pageAction, history, select, render, viewport, guides, projection } =
+      editor
+    const destination = editor.creator.page()
+    pageAction.addPage(destination)
 
-      const switchView = vi.spyOn(viewport, 'switchToPage')
-      const clear = vi.spyOn(guides, 'clearMoveGuides')
-      const show = vi.spyOn(projection, 'showPage')
-      history.undo()
-      expect(select.selectPageId).toBe(page.id)
-      expect(render.pageId).toBe(page.id)
-      history.redo()
-      expect(select.selectPageId).toBe(destination.id)
-      expect(render.pageId).toBe(destination.id)
-      expect(switchView.mock.calls).toEqual([
-        [page.id, { animate: true }],
-        [destination.id, { animate: true }],
-      ])
-      expect(clear).toHaveBeenCalledTimes(2)
-      expect(show).toHaveBeenCalledTimes(2)
-    },
-  )
+    const switchView = vi.spyOn(viewport, 'switchToPage')
+    const clear = vi.spyOn(guides, 'clearMoveGuides')
+    const show = vi.spyOn(projection, 'showPage')
+    history.undo()
+    expect(select.selectPageId).toBe(page.id)
+    expect(render.pageId).toBe(page.id)
+    history.redo()
+    expect(select.selectPageId).toBe(destination.id)
+    expect(render.pageId).toBe(destination.id)
+    expect(switchView.mock.calls).toEqual([
+      [page.id, { animate: true }],
+      [destination.id, { animate: true }],
+    ])
+    expect(clear).toHaveBeenCalledTimes(2)
+    expect(show).toHaveBeenCalledTimes(2)
+  })
 
   it('keeps an active text edit separate from adding or deleting a page', () => {
     const { editor, page, text } = setup()
@@ -702,7 +861,7 @@ describe('StageTransformer gestures', () => {
     expect(select.getSelectedNodes()[0].matrix.tx).toBe(startX + 30)
     expect(transformer.isMoving).toBe(false)
     expect(undo.hasActiveGesture).toBe(false)
-    expect(undo.stack).toMatchObject([{ type: 'state', description: 'moved nodes' }])
+    expect(undo.stack).toMatchObject([{ description: 'moved nodes' }])
     undo.undo()
     expect(select.getSelectedNodes()[0].matrix.tx).toBe(startX)
   })
@@ -718,7 +877,7 @@ describe('StageTransformer gestures', () => {
     expect(clone).not.toBe(original)
     expect(yDoc.doc.graphs[clone]).toBeDefined()
     expect(undo.hasActiveGesture).toBe(false)
-    expect(undo.stack.map((step) => step.type)).toEqual(['all'])
+    expect(undo.stack).toHaveLength(1)
     undo.undo()
     expect(yDoc.doc.graphs[clone]).toBeUndefined()
     expect(select.selectIds).toEqual([original])
@@ -748,7 +907,7 @@ describe('StageTransformer gestures', () => {
     expect(stage.hintId).toBeUndefined()
     expect(select.getSelectedNodes()[0].belong.parentId).toBe(frame.id)
     expect(undo.stack).toMatchObject([
-      { type: 'all', description: 'moved nodes in or out frame' },
+      { description: 'moved nodes in or out frame' },
     ])
     undo.undo()
     expect(yDoc.doc.graphs[clone.id]).toBeUndefined()
@@ -791,10 +950,7 @@ describe('StageTransformer gestures', () => {
       if (changed.variant === 'line') expect(changed.points[1].x).toBe(changed.width)
       expect(editor.undo.hasActiveGesture).toBe(false)
       expect(editor.undo.stack).toMatchObject([
-        {
-          type: 'state',
-          description: gesture === 'rotate' ? 'rotate nodes' : 'resize nodes',
-        },
+        { description: gesture === 'rotate' ? 'rotate nodes' : 'resize nodes' },
       ])
     })
 

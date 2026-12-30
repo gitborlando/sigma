@@ -239,6 +239,17 @@ export class DocCreator extends Service {
     return `${t(type)} ${index + 1}`
   }
 
+  cloneNodeName(node: S.Node): string {
+    const prefix = `${t(node.variant)} `
+    if (
+      !node.name ||
+      (node.name.startsWith(prefix) && /^\d+$/.test(node.name.slice(prefix.length)))
+    )
+      return this.createNodeName(node.variant)
+
+    return node.name
+  }
+
   addPageToDoc(doc: S.Doc, page: S.Page) {
     doc.graphs[page.id] = page
     doc.meta.pageIds.push(page.id)

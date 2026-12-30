@@ -1,4 +1,5 @@
 import { AABB } from '@gitborlando/geo'
+import { clone, getSet } from '@gitborlando/utils'
 import autoBind from 'auto-bind'
 import { makeObservable, observable } from 'mobx'
 import { t } from 'src/shared/i18n'
@@ -9,6 +10,7 @@ import { DocFinder } from 'src/editor/doc/finder'
 import { DocGuards } from 'src/editor/doc/guards'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
+import { OrderKey } from 'src/editor/doc/order-key'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
 import { Matrix, MRect } from 'src/editor/geometry'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
@@ -20,6 +22,11 @@ import { DocIndex } from 'src/editor/doc/doc-index'
 
 type SelectedBranch = { node: S.Node; ancestors: S.Parent[]; paintOrder: number[] }
 type ReorderDirection = 'up' | 'down' | 'top' | 'bottom'
+type ClipboardSnapshot = {
+  roots: { id: ID; sourceParentId: ID; worldMatrix: S.Node['matrix'] }[]
+  nodes: Record<ID, S.Node>
+  children: Record<ID, ID[]>
+}
 
 export class NodeAction extends Service {
   @observable renamingNodeId = ''
@@ -62,18 +69,14 @@ export class NodeAction extends Service {
       node.style,
     )
     const height = Math.max(node.height, lines.length * node.style.lineHeight)
-    this.undo.runStep(
-      t('edit text'),
-      () => this.docMutator.setNodeFields<S.Text>(nodeId, { content, height }),
-      { type: 'state' },
+    this.undo.runStep(t('edit text'), () =>
+      this.docMutator.setNodeFields<S.Text>(nodeId, { content, height }),
     )
   }
 
   renameNode(id: string, name: string) {
-    this.undo.runStep(
-      t('rename node'),
-      () => this.docMutator.setNodeFields(id, { name }),
-      { type: 'state' },
+    this.undo.runStep(t('rename node'), () =>
+      this.docMutator.setNodeFields(id, { name }),
     )
     this.renamingNodeId = ''
   }
@@ -83,11 +86,8 @@ export class NodeAction extends Service {
       .childIds(this.select.getSelectedPage().id)
       .map((id) => [id, true])
     const selection = Object.fromEntries(selectIds)
-    this.undo.runStep(
-      t('select all nodes'),
-      () => this.select.replaceSelection(selection),
-      { type: 'client' },
-    )
+    this.commitTextEdit()
+    this.select.replaceSelection(selection)
   }
 
   deleteSelectedNodes() {
@@ -108,25 +108,100 @@ export class NodeAction extends Service {
     })
   }
 
-  copiedIds = <ID[]>[]
+  private clipboard?: ClipboardSnapshot
+
+  get hasClipboard(): boolean {
+    return !!this.clipboard
+  }
 
   copySelectedNodes() {
-    this.copiedIds = [...this.select.selectIds]
+    const branches = this.getTopSelectedBranches()
+    if (!branches.length) return
+
+    const roots = branches.map(({ node }) =>
+      Object.freeze({
+        id: node.id,
+        sourceParentId: node.belong.parentId,
+        worldMatrix: Object.freeze(this.docHelper.getRootMatrix(node).plain()),
+      }),
+    )
+    const nodes: Record<ID, S.Node> = {}
+    const children: Record<ID, ID[]> = {}
+    createGraphTraverse({
+      getDoc: () => this.yDoc.doc,
+      getChildIds: this.docIndex.childIds,
+      enter: ({ doc, graph, childIds }) => {
+        if (graph.type !== 'node') return false
+        nodes[graph.id] = clone(graph)
+        const nodeIds = childIds?.filter((id) => doc.graphs[id]?.type === 'node')
+        if (nodeIds?.length) children[graph.id] = nodeIds
+      },
+    })(roots.map(({ id }) => id))
+    this.clipboard = { roots, nodes, children }
   }
 
   pasteNodes() {
-    const graphs = this.yDoc.doc.graphs
-    const ids = this.copiedIds.filter(
-      (id) => Object.hasOwn(graphs, id) && DocGuards.isNode(graphs[id]),
-    )
-    if (!ids.length) return
+    const snapshot = this.clipboard
+    if (!snapshot) return
 
-    this.undo.runStep(`${t('paste nodes')}: ${ids.length}`, () => {
-      const clonedIds = this.docMutator.cloneNodes(ids)
+    const count = snapshot.roots.length
+    this.undo.runStep(`${t('paste nodes')}: ${count}`, () => {
+      let pastedRootIds: ID[] = []
+      this.docMutator.batch(() => {
+        pastedRootIds = this.insertClipboard(snapshot)
+      })
       this.select.replaceSelection(
-        Object.fromEntries(clonedIds.map((id) => [id, true])),
+        Object.fromEntries(pastedRootIds.map((id) => [id, true])),
       )
     })
+  }
+
+  private insertClipboard(snapshot: ClipboardSnapshot) {
+    const pageId = this.select.getSelectedPage().id
+    const { clones, descendants } = this.instantiateClipboard(snapshot)
+    const groups = new Map<ID, S.Node[]>()
+    const pastedRootIds = snapshot.roots.map(
+      ({ id, sourceParentId, worldMatrix }) => {
+        const root = clones[id]
+        const parent = this.yDoc.doc.graphs[sourceParentId]
+        const keepParent =
+          DocGuards.isParent(parent) &&
+          parent.id === sourceParentId &&
+          (sourceParentId === pageId ||
+            this.docIndex.isInPage(sourceParentId, pageId))
+        const parentId = keepParent ? sourceParentId : pageId
+        if (!keepParent) root.matrix = { ...worldMatrix }
+        getSet(groups, parentId, (): S.Node[] => []).push(root)
+        return root.id
+      },
+    )
+
+    for (const [parentId, roots] of groups)
+      this.docMutator.insertNodes(parentId, roots)
+    this.docMutator.addNodes(descendants)
+    return pastedRootIds
+  }
+
+  private instantiateClipboard(snapshot: ClipboardSnapshot) {
+    const clones: Record<ID, S.Node> = {}
+    for (const node of Object.values(snapshot.nodes)) {
+      clones[node.id] = DocHelper.clone(node, {
+        name: this.docCreator.cloneNodeName(node),
+      })
+    }
+
+    const descendants: S.Node[] = []
+    for (const [sourceId, children] of Object.entries(snapshot.children)) {
+      const parentId = clones[sourceId].id
+      const childIds = children.map((id) => clones[id].id)
+      const plan = OrderKey.planInsert([], 0, childIds)
+      children.forEach((id, position) => {
+        const child = clones[id]
+        child.belong = { parentId, index: plan[position].index }
+        descendants.push(child)
+      })
+    }
+    return { clones, descendants }
   }
 
   reHierarchySelectedNode(type: ReorderDirection) {
@@ -288,7 +363,8 @@ export class NodeAction extends Service {
   }
 
   altCopy() {
-    const clonedIds = this.docMutator.cloneNodes(this.select.selectIds)
+    const ids = this.getTopSelectedBranches().map(({ node }) => node.id)
+    const clonedIds = this.docMutator.cloneNodes(ids)
     this.select.replaceSelection(
       Object.fromEntries(clonedIds.map((id) => [id, true])),
     )

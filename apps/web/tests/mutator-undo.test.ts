@@ -230,7 +230,9 @@ describe('explicit undo boundaries', () => {
     mutator.setMatrix(path, { ...path.matrix, tx: 20 })
     undo.finishGesture('move')
     undo.finishGesture()
-    expect(undo.stack).toMatchObject([{ type: 'state', description: 'move' }])
+    expect(undo.stack).toMatchObject([
+      { stepId: expect.any(Number), description: 'move' },
+    ])
     undo.undo()
     expect(finder.findNode(path.id).matrix).toEqual(path.matrix)
     undo.runStep('unchanged', () => mutator.setMatrix(path, path.matrix))
@@ -296,13 +298,16 @@ describe('explicit undo boundaries', () => {
     expect(undo.stack).toEqual([])
   })
 
-  it('filters nodes moved to another page before a client-only undo', () => {
+  it('filters nodes moved to another page before undoing a document edit', () => {
     const { editor, page, frame, path } = setup()
     const { creator, mutator, select, undo } = editor
     const other = creator.page()
     undo.untrack(() => mutator.addPage(other))
     select.replaceSelection({ [frame.id]: true, [path.id]: true })
-    undo.runStep('clear', select.clearSelect, { type: 'client' })
+    undo.runStep('rename and clear', () => {
+      mutator.setNodeFields(frame.id, { name: 'renamed' })
+      select.clearSelect()
+    })
     undo.untrack(() => mutator.reparentNodes(other.id, [path]))
     undo.undo()
     expect(select.getSnapshot()).toEqual({
@@ -325,9 +330,7 @@ it('keeps document rename untracked and normalizes the page background once', ()
   pageAction.setPageBackground(page.id, '#AB12EF')
   expect(updates).toHaveBeenCalledTimes(2)
   expect(finder.findPage(page.id).background).toBe('#AB12EF')
-  expect(undo.stack).toMatchObject([
-    { type: 'state', description: 'change canvas background' },
-  ])
+  expect(undo.stack).toMatchObject([{ description: 'change canvas background' }])
   undo.undo()
   expect(finder.findPage(page.id).background).toBeUndefined()
   expect(yDoc.doc.meta.name).toBe('Project')

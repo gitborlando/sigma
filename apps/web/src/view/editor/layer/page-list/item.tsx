@@ -15,7 +15,7 @@ export const LayerPageListItemComp: FC<{ id: string }> = observer(({ id }) => {
   const selected = select.selectPageId === id
 
   const selectPage = () => {
-    pageAction.switchPage(id, { trackUndo: true, animateViewport: true })
+    pageAction.switchPage(id, { animateViewport: true })
   }
   const handleContextMenu = (e: React.MouseEvent) => {
     contextMenu.menus = [command.pageGroup]

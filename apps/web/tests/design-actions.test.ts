@@ -221,6 +221,10 @@ describe('StyleAction', () => {
       expect(undo.stack).toHaveLength(1)
       undo.undo()
       expect(node()).toEqual(first)
+      select.replaceSelection({ [first.id]: true })
+      undo.redo()
+      expect(select.selectIds).toEqual([second.id])
+      expect(paints(node())[0]).toEqual(preview)
     })
 
     it('edits gradient stops together and restores a cached fill at the same index', () => {

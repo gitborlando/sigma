@@ -92,7 +92,7 @@ export class StageCreate extends Service {
     this.parent = this.findParent()
     this.node = this.createNode(dragData)
 
-    this.undo.beginGesture(t('create node'), { type: 'all' })
+    this.undo.beginGesture(t('create node'))
     this.docMutator.insertNodes(this.parent.id, [this.node])
 
     this.selectAction.onCreateSelect(this.node.id)

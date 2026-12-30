@@ -36,11 +36,7 @@ export class PageAction extends Service {
 
   switchPage(
     pageId: ID,
-    options?: {
-      trackUndo?: boolean
-      animateViewport?: boolean
-      commitEdit?: boolean
-    },
+    options?: { animateViewport?: boolean; commitEdit?: boolean },
   ) {
     const page = this.yDoc.doc.graphs[pageId]
     if (!DocGuards.isPage(page) || page.id !== pageId) return
@@ -55,18 +51,13 @@ export class PageAction extends Service {
       this.stagePen.commitActiveEdit()
     }
 
-    const switchPage = () => {
-      this.stageGuides.clearMoveGuides()
-      const hasPrevPage = !!this.select.selectPageId
-      this.select.selectPage(pageId)
-      this.stageViewport.switchToPage(pageId, {
-        animate: options?.animateViewport ?? hasPrevPage,
-      })
-      this.editorProjection.showPage()
-    }
-    if (options?.trackUndo)
-      this.undo.runStep(t('select page'), switchPage, { type: 'client' })
-    else switchPage()
+    this.stageGuides.clearMoveGuides()
+    const hasPrevPage = !!this.select.selectPageId
+    this.select.selectPage(pageId)
+    this.stageViewport.switchToPage(pageId, {
+      animate: options?.animateViewport ?? hasPrevPage,
+    })
+    this.editorProjection.showPage()
   }
 
   renameDoc(name: string) {
@@ -77,10 +68,8 @@ export class PageAction extends Service {
     const background = color.trim().toUpperCase()
     if (this.docFinder.findPage(pageId).background === background) return
 
-    this.undo.runStep(
-      t('change canvas background'),
-      () => this.docMutator.setPageBackground(pageId, background),
-      { type: 'state' },
+    this.undo.runStep(t('change canvas background'), () =>
+      this.docMutator.setPageBackground(pageId, background),
     )
   }
 
@@ -89,11 +78,7 @@ export class PageAction extends Service {
     this.stagePen.commitActiveEdit()
     this.undo.runStep(t('add and select page'), () => {
       this.docMutator.addPage(page)
-      this.switchPage(page.id, {
-        trackUndo: false,
-        animateViewport: true,
-        commitEdit: false,
-      })
+      this.switchPage(page.id, { animateViewport: true, commitEdit: false })
     })
   }
 
@@ -107,15 +92,17 @@ export class PageAction extends Service {
     if (pageIds.length <= 1 || pageIndex < 0 || !DocGuards.isPage(currentPage))
       return
 
-    const nextPageId = pageIndex === 0 ? pageIds[1] : pageIds[0]
+    const deletingCurrent = page.id === this.select.selectPageId
+    if (!deletingCurrent) {
+      this.undo.runStep(t('delete page'), () => this.docMutator.removePage(page.id))
+      return
+    }
+
     this.nodeAction.commitTextEdit()
     this.stagePen.commitActiveEdit()
+    const nextPageId = pageIds[pageIndex - 1] ?? pageIds[pageIndex + 1]
     this.undo.runStep(t('delete page'), () => {
-      this.switchPage(nextPageId, {
-        trackUndo: false,
-        animateViewport: true,
-        commitEdit: false,
-      })
+      this.switchPage(nextPageId, { animateViewport: true, commitEdit: false })
       this.docMutator.removePage(page.id)
     })
   }

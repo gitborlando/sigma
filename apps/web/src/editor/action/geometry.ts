@@ -37,18 +37,15 @@ export class GeometryAction extends Service {
     const nodes = this.select.getSelectedNodes().filter(field.supports)
     if (!nodes.length) return
 
-    this.undo.runStep(
-      `${t('modify geometry property')}: ${key}`,
-      () =>
-        this.docMutator.batch(() => {
-          for (const node of nodes) {
-            if (field.interaction === 'number' && typeof value === 'number')
-              field.apply(node, value, this.docMutator)
-            else if (field.interaction === 'toggle' && typeof value === 'boolean')
-              field.apply(node, value, this.docMutator)
-          }
-        }),
-      { type: 'state' },
+    this.undo.runStep(`${t('modify geometry property')}: ${key}`, () =>
+      this.docMutator.batch(() => {
+        for (const node of nodes) {
+          if (field.interaction === 'number' && typeof value === 'number')
+            field.apply(node, value, this.docMutator)
+          else if (field.interaction === 'toggle' && typeof value === 'boolean')
+            field.apply(node, value, this.docMutator)
+        }
+      }),
     )
   }
 
@@ -63,9 +60,7 @@ export class GeometryAction extends Service {
     if (!origins.length) return
 
     let totalDelta = 0
-    this.undo.beginGesture(`${t('modify geometry property')}: ${key}`, {
-      type: 'state',
-    })
+    this.undo.beginGesture(`${t('modify geometry property')}: ${key}`)
 
     return {
       update: (delta: number) => {
@@ -91,17 +86,14 @@ export class GeometryAction extends Service {
     const nodes = this.select.getSelectedNodes()
     if (!nodes.length) return
 
-    this.undo.runStep(
-      `${t('modify geometry property')}: rotation`,
-      () =>
-        this.docMutator.batch(() => {
-          for (const node of nodes) {
-            const rect = MRect.of(node)
-            rect.rotation += 90
-            this.docMutator.setMatrix(node, rect.matrix)
-          }
-        }),
-      { type: 'state' },
+    this.undo.runStep(`${t('modify geometry property')}: rotation`, () =>
+      this.docMutator.batch(() => {
+        for (const node of nodes) {
+          const rect = MRect.of(node)
+          rect.rotation += 90
+          this.docMutator.setMatrix(node, rect.matrix)
+        }
+      }),
     )
   }
 
@@ -116,24 +108,21 @@ export class GeometryAction extends Service {
     const boundsList = nodes.map(this.sceneBounds)
     const selectionBounds = AABB.merge(boundsList)
 
-    this.undo.runStep(
-      t('set alignment'),
-      () =>
-        this.docMutator.batch(() => {
-          nodes.forEach((node, index) => {
-            const shift = this.alignShift(align, selectionBounds, boundsList[index])
-            if (shift.x === 0 && shift.y === 0) return
+    this.undo.runStep(t('set alignment'), () =>
+      this.docMutator.batch(() => {
+        nodes.forEach((node, index) => {
+          const shift = this.alignShift(align, selectionBounds, boundsList[index])
+          if (shift.x === 0 && shift.y === 0) return
 
-            const localShift = this.docHelper
-              .getAncestorMatrix(node)
-              .applyShift(shift, true)
-            this.docMutator.setMatrix(
-              node,
-              Matrix.of(node.matrix).shift(localShift).plain(),
-            )
-          })
-        }),
-      { type: 'state' },
+          const localShift = this.docHelper
+            .getAncestorMatrix(node)
+            .applyShift(shift, true)
+          this.docMutator.setMatrix(
+            node,
+            Matrix.of(node.matrix).shift(localShift).plain(),
+          )
+        })
+      }),
     )
   }
 
@@ -157,20 +146,17 @@ export class GeometryAction extends Service {
       axis === 'x' ? { a: -1, tx: centerX * 2 } : { d: -1, ty: centerY * 2 },
     )
 
-    this.undo.runStep(
-      `${t('modify geometry property')}: flip`,
-      () =>
-        this.docMutator.batch(() => {
-          for (const node of nodes) {
-            const ancestor = this.docHelper.getAncestorMatrix(node)
-            const local = ancestor.invert().append(reflection).append(ancestor)
-            this.docMutator.setMatrix(
-              node,
-              Matrix.of(node.matrix).prepend(local).plain(),
-            )
-          }
-        }),
-      { type: 'state' },
+    this.undo.runStep(`${t('modify geometry property')}: flip`, () =>
+      this.docMutator.batch(() => {
+        for (const node of nodes) {
+          const ancestor = this.docHelper.getAncestorMatrix(node)
+          const local = ancestor.invert().append(reflection).append(ancestor)
+          this.docMutator.setMatrix(
+            node,
+            Matrix.of(node.matrix).prepend(local).plain(),
+          )
+        }
+      }),
     )
   }
 

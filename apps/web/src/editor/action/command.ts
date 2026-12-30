@@ -117,7 +117,7 @@ export class Command extends Service {
       {
         name: t('paste'),
         shortcut: 'ctrl+v',
-        when: () => !!this.nodeAction.copiedIds.length,
+        when: () => this.nodeAction.hasClipboard,
         callback: () => this.nodeAction.pasteNodes(),
       },
     ]
