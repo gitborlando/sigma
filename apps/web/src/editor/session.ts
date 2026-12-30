@@ -1,11 +1,10 @@
 import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import { listen } from '@gitborlando/utils/browser'
-import { DocExporter } from 'src/editor/action/exporter'
-import { ImageImport } from 'src/editor/action/image-import'
 import { Undo } from 'src/editor/action/undo'
 import { ViewportAction } from 'src/editor/action/viewport'
 import { DocGuards } from 'src/editor/doc/guards'
+import { DocExporter } from 'src/editor/io/exporter'
 import { EditorProjection } from 'src/editor/projection/sync'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
@@ -40,7 +39,6 @@ export class Session extends Service {
     private readonly stageMove = inject(StageMove),
     private readonly stageViewport = inject(StageViewport),
     private readonly editorProjection = inject(EditorProjection),
-    private readonly imageImport = inject(ImageImport),
     private readonly docExporter = inject(DocExporter),
     private readonly viewportAction = inject(ViewportAction),
   ) {
@@ -52,6 +50,10 @@ export class Session extends Service {
   private localOnly = true
   private canvasReady = false
   private coverDirty = false
+
+  get isLocalOnly() {
+    return this.localOnly
+  }
 
   openLocalDoc(id: string, doc: S.Doc) {
     if (id === this.sessionId) return
@@ -144,8 +146,6 @@ export class Session extends Service {
   }
 
   onCanvasInited() {
-    this.imageImport.onCanvasInited(this.localOnly)
-
     this.renderSurface.onCanvasInited()
     this.renderPipeline.onCanvasInited()
     this.topOverlay.onCanvasInited()

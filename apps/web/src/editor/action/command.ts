@@ -2,20 +2,24 @@ import autoBind from 'auto-bind'
 import { action, makeObservable, observable } from 'mobx'
 import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
+import { type IXY, XY } from '@gitborlando/geo'
 import { Disposer } from '@gitborlando/toolkit'
 import { listen } from '@gitborlando/utils/browser'
 import hotkeys from 'hotkeys-js'
-import { DocExporter } from 'src/editor/action/exporter'
 import { HistoryAction } from 'src/editor/action/history'
 import { NodeAction } from 'src/editor/action/node'
 import { PageAction } from 'src/editor/action/page'
 import { Undo } from 'src/editor/action/undo'
 import { ViewportAction } from 'src/editor/action/viewport'
 import { DocFinder } from 'src/editor/doc/finder'
+import { DocExporter } from 'src/editor/io/exporter'
+import { GraphicAsset } from 'src/editor/io/graphic-asset'
+import { GraphicImporter } from 'src/editor/io/graphic-importer'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { Session } from 'src/editor/session'
 import { Setting } from 'src/editor/setting'
+import { StageEvent } from 'src/editor/stage/event'
 import { StageInteract } from 'src/editor/stage/interact/interact'
 import { StageCreate } from 'src/editor/stage/interact/create'
 import { StagePen } from 'src/editor/stage/interact/pen'
@@ -40,6 +44,7 @@ const createShortcuts = { frame: 'f', rect: 'r', ellipse: 'o', line: 'l', text: 
 
 export class Command extends Service {
   @observable paletteOpen = false
+  private disposed = false
 
   constructor(
     private readonly docFinder = inject(DocFinder),
@@ -57,6 +62,8 @@ export class Command extends Service {
     private readonly viewportAction = inject(ViewportAction),
     private readonly stageViewport = inject(StageViewport),
     private readonly docExporter = inject(DocExporter),
+    private readonly graphicImporter = inject(GraphicImporter),
+    private readonly stageEvent = inject(StageEvent),
     private readonly session = inject(Session),
   ) {
     super()
@@ -64,6 +71,9 @@ export class Command extends Service {
     this.effect(
       this.bindHotkeys(),
       listen('keydown', { capture: true }, this.onPaletteKey),
+      () => {
+        this.disposed = true
+      },
     )
   }
 
@@ -104,6 +114,61 @@ export class Command extends Service {
     if (!this.stagePen.onKeyDown(event)) return
     event.preventDefault()
     event.stopImmediatePropagation()
+  }
+
+  private onPaste(event: ClipboardEvent) {
+    if (
+      event.defaultPrevented ||
+      !this.select.selectPageId ||
+      document.activeElement?.closest(
+        'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+      )
+    )
+      return
+
+    const files = GraphicAsset.extractClipboardFiles(event.clipboardData)
+    if (files.length) {
+      event.preventDefault()
+      void this.importFiles(files)
+      return
+    }
+
+    const graphic = this.graphicImporter.prepareClipboardMarkup(event.clipboardData)
+    if (graphic) {
+      event.preventDefault()
+      this.nodeAction.insertGraphics([graphic], this.viewportCenter())
+    } else if (this.nodeAction.hasClipboard) {
+      event.preventDefault()
+      this.nodeAction.pasteNodes()
+    }
+  }
+
+  private viewportCenter() {
+    return this.stageViewport.sceneMatrix.invertXY(
+      XY.center(this.stageViewport.bound),
+    )
+  }
+
+  async importFiles(files: File[], dropClientXY?: IXY) {
+    const images = files.filter(GraphicAsset.isImageFile)
+    const pageId = this.select.selectPageId
+    if (!images.length || !pageId) return
+
+    const center = dropClientXY
+      ? this.stageViewport.toSceneXY(dropClientXY)
+      : this.viewportCenter()
+    const hitFrame =
+      dropClientXY &&
+      this.stageEvent
+        .hitsAt(dropClientXY)
+        .find((elem) => elem.node.variant === 'frame')
+    const frameId = hitFrame?.id
+    const graphics = await this.graphicImporter.prepareFiles(images, {
+      allowUpload: !this.session.isLocalOnly,
+    })
+    if (this.disposed || this.select.selectPageId !== pageId) return
+
+    this.nodeAction.insertGraphics(graphics, center, frameId)
   }
 
   get copyPasteGroup() {
@@ -417,6 +482,7 @@ export class Command extends Service {
 
     return Disposer.combine(
       ...bindings.map((binding) => () => hotkeys.unbind(binding)),
+      listen('paste', this.onPaste),
       listen('keydown', { capture: true }, this.onPenKey),
       listen('keydown', (event) => {
         if (

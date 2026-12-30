@@ -1,4 +1,4 @@
-import { AABB } from '@gitborlando/geo'
+import { AABB, type IXY } from '@gitborlando/geo'
 import { clone, getSet } from '@gitborlando/utils'
 import autoBind from 'auto-bind'
 import { makeObservable, observable } from 'mobx'
@@ -13,6 +13,7 @@ import { DocMutator } from 'src/editor/doc/mutator'
 import { OrderKey } from 'src/editor/doc/order-key'
 import { createGraphTraverse } from 'src/editor/doc/traverse'
 import { Matrix, MRect } from 'src/editor/geometry'
+import type { ImportedGraphic } from 'src/editor/io/types'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
@@ -105,6 +106,45 @@ export class NodeAction extends Service {
     this.undo.runStep(t('delete nodes'), () => {
       this.docMutator.deleteNodeIds(ids)
       this.select.clearSelect()
+    })
+  }
+
+  insertGraphics(graphics: ImportedGraphic[], center: IXY, frameId = '') {
+    if (!graphics.length) return
+
+    const frame = this.yDoc.doc.graphs[frameId]
+    const dropFrame =
+      frame?.type === 'node' &&
+      frame.variant === 'frame' &&
+      this.docIndex.isInPage(frameId, this.select.selectPageId)
+        ? frame
+        : undefined
+    const parent = dropFrame ?? this.select.getSelectedPage()
+    const inverse =
+      dropFrame && this.docHelper.getWorldRenderMatrix(dropFrame).invert()
+    const roots = graphics.map(({ root }, index) => {
+      const offset = index * 24
+      const matrix = Matrix.identity().translate(
+        center.x + offset - root.width / 2,
+        center.y + offset - root.height / 2,
+      )
+      if (inverse) matrix.prepend(inverse)
+      root.matrix = matrix.plain()
+      return root
+    })
+
+    const children = graphics.flatMap((graphic) => graphic.children)
+    const description = graphics.some((graphic) => graphic.svg)
+      ? t('insert svg')
+      : t('insert image')
+    this.undo.runStep(description, () => {
+      this.docMutator.batch(() => {
+        this.docMutator.insertNodes(parent.id, roots)
+        this.docMutator.addNodes(children)
+      })
+      this.select.replaceSelection(
+        Object.fromEntries(roots.map(({ id }) => [id, true])),
+      )
     })
   }
 

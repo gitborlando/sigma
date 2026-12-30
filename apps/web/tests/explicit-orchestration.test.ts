@@ -12,12 +12,20 @@ import { DocIndex } from 'src/editor/doc/doc-index'
 import { DocFinder } from 'src/editor/doc/finder'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
+import { OrderKey } from 'src/editor/doc/order-key'
 import { Matrix } from 'src/editor/geometry'
+import { GraphicAsset } from 'src/editor/io/graphic-asset'
+import { SvgArc } from 'src/editor/io/svg/svg-arc'
+import { SvgPathParser } from 'src/editor/io/svg/svg-path-parser'
+import { SvgSerializer } from 'src/editor/io/svg/svg-serializer'
+import { SvgShape } from 'src/editor/io/svg/svg-shape'
+import { TemplatePreview } from 'src/editor/io/template-preview'
 import { EditorProjection } from 'src/editor/projection/sync'
 import { LayerNodeTree } from 'src/editor/projection/layer-tree'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderSurface } from 'src/editor/render/surface'
+import { TextBreaker } from 'src/editor/render/text-break/text-breaker'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { Setting } from 'src/editor/setting'
@@ -404,7 +412,104 @@ describe('explicit edit boundaries', () => {
   })
 })
 
+describe('graphic IO', () => {
+  it('recognizes image MIME types and SVG filenames and scales only oversized imports', () => {
+    expect(GraphicAsset.isImageFile({ type: 'image/png' })).toBe(true)
+    expect(GraphicAsset.isImageFile({ type: '', name: 'icon.SVG' })).toBe(true)
+    expect(GraphicAsset.isImageFile({ type: 'text/plain' })).toBe(false)
+    expect(GraphicAsset.fitImportScale(640, 320)).toBe(1)
+    expect(GraphicAsset.fitImportScale(320, 960)).toBe(0.5)
+  })
+
+  it('converts a semicircle into two cubics and closes a relative SVG path', () => {
+    const creator = new DocCreator()
+    const end = { x: 20, y: 0 }
+    const arc = SvgArc.toCubics({ x: 0, y: 0 }, end, 10, 10, 0, false, true)
+    expect(arc).toHaveLength(2)
+    expect(arc[0][2].y).toBeCloseTo(-10)
+    expect(arc[1][2]).toEqual(end)
+
+    const points = SvgPathParser.parse('M0 0a10 10 0 0 1 20 0z', creator.point)
+    expect(points).toMatchObject([
+      { isStart: true, out: arc[0][0] },
+      { in: arc[0][1], out: arc[1][0] },
+      { ...end, in: arc[1][1] },
+      { x: 0, y: 0, isEnd: true },
+    ])
+    const shape = SvgShape.serialize(creator.path({ points }), 'fill="red"')
+    expect(shape).toContain('<path d="')
+    expect(shape).toContain('fill="red"')
+  })
+
+  it('exports explicit bounds and fits template previews to visible roots', () => {
+    const svg = new SvgSerializer({
+      roots: [],
+      bounds: { x: 2, y: 3, width: 40, height: 50 },
+      background: '#123456',
+      textBreaker: new TextBreaker(),
+      imageUrl: () => '',
+    }).serialize()
+    expect(svg).toContain('viewBox="2 3 40 50"')
+    expect(svg).toContain('fill="#123456"')
+
+    const creator = new DocCreator()
+    const doc = creator.doc()
+    const page = doc.graphs[doc.meta.pageIds[0]]
+    assert(page.type === 'page')
+    creator.addChild(doc, page, creator.rect({ width: 30, height: 20 }))
+    creator.addChild(doc, page, creator.rect({ width: 500, visible: false }))
+    expect(TemplatePreview.renderSvg(doc)).toContain('viewBox="0 0 30 20"')
+  })
+})
+
 describe('node action undo boundaries', () => {
+  it.each(['page', 'frame'])('undoes an SVG insert into a %s', (parent) => {
+    const { editor, page } = setup()
+    const { creator, mutator, select, nodeAction, index, yDoc, undo } = editor
+    const frame = creator.frame({
+      matrix: Matrix.identity().translate(30, 40).plain(),
+    })
+    if (parent === 'frame') undo.untrack(() => mutator.insertNodes(page.id, [frame]))
+    const frameId = parent === 'frame' ? frame.id : undefined
+    const parentId = frameId ?? page.id
+    const before = [...index.childIds(parentId)]
+    const root = creator.frame({ width: 40, height: 20 })
+    const child = creator.rect({
+      belong: { parentId: root.id, index: OrderKey.between(null, null) },
+    })
+
+    nodeAction.insertGraphics(
+      [{ root, children: [child], svg: true }],
+      { x: 100, y: 100 },
+      frameId,
+    )
+    expect(index.childIds(parentId)).toEqual([...before, root.id])
+    expect(index.childIds(root.id)).toEqual([child.id])
+    expect(select.selectIds).toEqual([root.id])
+    expect(select.getSelectedNodes()[0].matrix).toMatchObject(
+      frameId ? { tx: 50, ty: 50 } : { tx: 80, ty: 90 },
+    )
+    expect(undo.stack).toMatchObject([{ description: 'insert svg' }])
+
+    undo.undo()
+    expect(index.childIds(parentId)).toEqual(before)
+    expect(yDoc.doc.graphs[root.id]).toBeUndefined()
+    expect(yDoc.doc.graphs[child.id]).toBeUndefined()
+  })
+
+  it('inserts graphics on the current page when the drop frame is on another page', () => {
+    const { editor, page, other } = setup()
+    const { creator, mutator, nodeAction, index, undo } = editor
+    const frame = creator.frame()
+    undo.untrack(() => mutator.insertNodes(other.id, [frame]))
+    const root = creator.rect()
+
+    nodeAction.insertGraphics([{ root, children: [] }], { x: 100, y: 100 }, frame.id)
+
+    expect(index.childIds(page.id)).toContain(root.id)
+    expect(index.childIds(frame.id)).toEqual([])
+  })
+
   it('leaves the current gesture open for empty delete and reorder commands', () => {
     const { editor } = setup()
     editor.select.clearSelect()

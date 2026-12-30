@@ -1,12 +1,12 @@
 import { type IXY } from '@gitborlando/geo'
 import type { DocCreator } from 'src/editor/doc/creator'
-import { svgArcCubics } from 'src/editor/action/svg-arc'
+import { SvgArc } from 'src/editor/io/svg/svg-arc'
 
 type PointFactory = DocCreator['point']
 const commandPattern = /^[MLHVCSQTAZ]/i
 const numberPattern = /^[+-]?(?:\d*\.\d+|\d+\.?)(?:e[+-]?\d+)?/i
 
-export class SvgNumberReader {
+class SvgNumberReader {
   private offset = 0
 
   constructor(private readonly source: string) {}
@@ -35,25 +35,10 @@ export class SvgNumberReader {
   }
 }
 
-export function svgNumbers(source: string) {
-  const reader = new SvgNumberReader(source)
-  const numbers: number[] = []
-  while (reader.next) numbers.push(reader.number())
-  return numbers
-}
-
-const reflect = (center: IXY, control = center) => ({
-  x: 2 * center.x - control.x,
-  y: 2 * center.y - control.y,
-})
-const elevate = (center: IXY, control: IXY) => ({
-  x: center.x + (2 / 3) * (control.x - center.x),
-  y: center.y + (2 / 3) * (control.y - center.y),
-})
 const origin = { x: 0, y: 0 }
 
 class SvgPathBuilder {
-  readonly points: S.Point[] = []
+  private readonly points: S.Point[] = []
   private current = origin
   private start = origin
   private cubic?: IXY
@@ -64,7 +49,20 @@ class SvgPathBuilder {
     private readonly reader: SvgNumberReader,
   ) {}
 
-  step(command: string) {
+  parse(): S.Point[] {
+    let implicit = ''
+    while (this.reader.next) {
+      const command = this.reader.command() || implicit
+      if (!command) throw new Error('Invalid SVG path command')
+      this.step(command)
+      implicit =
+        ({ M: 'L', m: 'l', Z: '', z: '' } as Record<string, string>)[command] ??
+        command
+    }
+    return this.points
+  }
+
+  private step(command: string) {
     const upper = command.toUpperCase()
     const base = upper === command ? origin : this.current
     const xy = () => ({
@@ -78,6 +76,17 @@ class SvgPathBuilder {
     const quadratic = this.quadratic
     this.cubic = this.quadratic = undefined
     this.draw(upper, base, xy, cubic, quadratic)
+  }
+
+  private reflect(center: IXY, control = center) {
+    return { x: 2 * center.x - control.x, y: 2 * center.y - control.y }
+  }
+
+  private elevate(center: IXY, control: IXY) {
+    return {
+      x: center.x + (2 / 3) * (control.x - center.x),
+      y: center.y + (2 / 3) * (control.y - center.y),
+    }
   }
 
   private draw(
@@ -105,13 +114,13 @@ class SvgPathBuilder {
         this.addCubic(xy(), xy(), xy(), true)
         break
       case 'S':
-        this.addCubic(reflect(this.current, cubic), xy(), xy(), true)
+        this.addCubic(this.reflect(this.current, cubic), xy(), xy(), true)
         break
       case 'Q':
         this.addQuadratic(xy(), xy())
         break
       case 'T':
-        this.addQuadratic(reflect(this.current, quadratic), xy())
+        this.addQuadratic(this.reflect(this.current, quadratic), xy())
         break
       case 'A':
         this.addArc(xy)
@@ -138,7 +147,11 @@ class SvgPathBuilder {
   }
 
   private addQuadratic(control: IXY, end: IXY) {
-    this.addCubic(elevate(this.current, control), elevate(end, control), end)
+    this.addCubic(
+      this.elevate(this.current, control),
+      this.elevate(end, control),
+      end,
+    )
     this.quadratic = control
   }
 
@@ -152,7 +165,7 @@ class SvgPathBuilder {
     if (this.current.x === end.x && this.current.y === end.y) return
     if (!rx || !ry) return this.add(end)
 
-    for (const [outgoing, incoming, endpoint] of svgArcCubics(
+    for (const [outgoing, incoming, endpoint] of SvgArc.toCubics(
       this.current,
       end,
       rx,
@@ -172,17 +185,15 @@ class SvgPathBuilder {
   }
 }
 
-export function parseSvgPath(source: string, point: PointFactory) {
-  const reader = new SvgNumberReader(source)
-  const builder = new SvgPathBuilder(point, reader)
-  let implicit = ''
-  while (reader.next) {
-    const command = reader.command() || implicit
-    if (!command) throw new Error('Invalid SVG path command')
-    builder.step(command)
-    implicit =
-      ({ M: 'L', m: 'l', Z: '', z: '' } as Record<string, string>)[command] ??
-      command
+export class SvgPathParser {
+  static parseNumbers(source: string): number[] {
+    const reader = new SvgNumberReader(source)
+    const numbers: number[] = []
+    while (reader.next) numbers.push(reader.number())
+    return numbers
   }
-  return builder.points
+
+  static parse(source: string, pointFactory: PointFactory): S.Point[] {
+    return new SvgPathBuilder(pointFactory, new SvgNumberReader(source)).parse()
+  }
 }

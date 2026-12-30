@@ -21,8 +21,7 @@ vi.mock('src/shared/i18n', () => ({ t: (key: string) => key }))
 
 // Session runs the real open/save lifecycle without mounting a browser canvas.
 const { CanvasStub } = vi.hoisted(() => ({ CanvasStub: class {} }))
-vi.mock('src/editor/action/exporter', () => ({ DocExporter: CanvasStub }))
-vi.mock('src/editor/action/image-import', () => ({ ImageImport: CanvasStub }))
+vi.mock('src/editor/io/exporter', () => ({ DocExporter: CanvasStub }))
 vi.mock('src/editor/action/viewport', () => ({ ViewportAction: CanvasStub }))
 vi.mock('src/editor/render/surface', () => ({ RenderSurface: CanvasStub }))
 vi.mock('src/editor/render/pipeline', () => ({ RenderPipeline: CanvasStub }))

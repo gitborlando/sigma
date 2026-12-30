@@ -4,7 +4,7 @@ import { observer } from 'mobx-react-lite'
 import { type FC, useEffect, useState } from 'react'
 import { G } from 'src/view/component/primitive/grid'
 import { iife } from '@gitborlando/utils'
-import { isImageFile } from 'src/editor/action/image-import'
+import { GraphicAsset } from 'src/editor/io/graphic-asset'
 import { StageCursorsComp } from 'src/view/editor/stage/cursor'
 import { FPSComp } from 'src/view/editor/stage/fps'
 import { StageFrameLabelComp } from 'src/view/editor/stage/frame-label'
@@ -32,7 +32,7 @@ export const StageComp: FC<{}> = observer(({}) => {
 })
 
 const SurfaceComp: FC<{}> = observer(({}) => {
-  const { imageImport, renderSurface, select, yDoc } = useEditorServices()
+  const { command, renderSurface, select, yDoc } = useEditorServices()
   const [draggingImage, setDraggingImage] = useState(false)
   const page = yDoc.observedGraph(select.selectPageId)
   const background = page?.type === 'page' ? page.background : undefined
@@ -49,7 +49,9 @@ const SurfaceComp: FC<{}> = observer(({}) => {
         const entries = Array.from(event.dataTransfer.items)
         if (
           !entries.some(
-            (entry) => entry.kind === 'file' && (!entry.type || isImageFile(entry)),
+            (entry) =>
+              entry.kind === 'file' &&
+              (!entry.type || GraphicAsset.isImageFile(entry)),
           )
         )
           return
@@ -69,10 +71,10 @@ const SurfaceComp: FC<{}> = observer(({}) => {
       onDrop={(event) => {
         setDraggingImage(false)
         const files = Array.from(event.dataTransfer.files)
-        if (!files.some(isImageFile)) return
+        if (!files.some(GraphicAsset.isImageFile)) return
 
         event.preventDefault()
-        void imageImport.importFiles(files, XY.client(event))
+        void command.importFiles(files, XY.client(event))
       }}>
       <canvas ref={renderSurface.setCanvas} />
       <canvas className={topCanvasCls()} ref={renderSurface.setTopCanvas} />

@@ -1,14 +1,11 @@
 import { ServiceContainer, ServiceInstances } from '@gitborlando/di-service'
 import { Command } from 'src/editor/action/command'
-import { DocExporter } from 'src/editor/action/exporter'
 import { GeometryAction } from 'src/editor/action/geometry'
 import { HistoryAction } from 'src/editor/action/history'
-import { ImageImport } from 'src/editor/action/image-import'
 import { NodeAction } from 'src/editor/action/node'
 import { PageAction } from 'src/editor/action/page'
 import { SelectAction } from 'src/editor/action/select'
 import { StyleAction } from 'src/editor/action/style'
-import { SvgImport } from 'src/editor/action/svg-import'
 import { Undo } from 'src/editor/action/undo'
 import { ViewportAction } from 'src/editor/action/viewport'
 import { DocFinder } from 'src/editor/doc/finder'
@@ -16,6 +13,9 @@ import { DocHelper } from 'src/editor/doc/helper'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { DocIndex } from 'src/editor/doc/doc-index'
+import { DocExporter } from 'src/editor/io/exporter'
+import { GraphicImporter } from 'src/editor/io/graphic-importer'
+import { SvgImporter } from 'src/editor/io/svg/svg-importer'
 import { EditorProjection } from 'src/editor/projection/sync'
 import { LayerNodeTree } from 'src/editor/projection/layer-tree'
 import { SelectionProjection } from 'src/editor/projection/selection'
@@ -47,15 +47,17 @@ const editorServices = {
   undo: Undo,
   historyAction: HistoryAction,
   command: Command,
-  docExporter: DocExporter,
-  imageImport: ImageImport,
-  svgImport: SvgImport,
   nodeAction: NodeAction,
   pageAction: PageAction,
   selectAction: SelectAction,
   styleAction: StyleAction,
   geometryAction: GeometryAction,
   viewportAction: ViewportAction,
+
+  /** io */
+  docExporter: DocExporter,
+  graphicImporter: GraphicImporter,
+  svgImporter: SvgImporter,
 
   /** render */
   elemDrawer: ElemDrawer,

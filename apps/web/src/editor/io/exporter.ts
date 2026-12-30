@@ -5,8 +5,8 @@ import { AABB } from '@gitborlando/geo'
 import { createTraverser } from '@gitborlando/toolkit/traverser'
 import { getSet } from '@gitborlando/utils'
 import { StorageAPI } from '@sigma/api'
-import { exportSvg } from 'src/editor/action/export-svg'
 import { Matrix } from 'src/editor/geometry'
+import { SvgSerializer } from 'src/editor/io/svg/svg-serializer'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { Elem } from 'src/editor/render/elem/elem'
 import { RenderTree } from 'src/editor/render/tree'
@@ -45,12 +45,12 @@ export class DocExporter extends Service {
   async exportSvg() {
     const scene = this.prepareScene()
     const roots = await this.prepareImages(scene.roots)
-    const svg = exportSvg({
+    const svg = new SvgSerializer({
       ...scene,
       roots,
       textBreaker: this.elemDrawer.textBreaker,
       imageUrl: this.imageUrl,
-    })
+    }).serialize()
     this.download(new Blob([svg], { type: 'image/svg+xml' }), 'svg')
   }
 
@@ -65,7 +65,7 @@ export class DocExporter extends Service {
     if (!source.width || !source.height)
       throw new Error('Thumbnail canvas unavailable')
 
-    const preview = containCanvas(source, maxWidth, maxHeight, background)
+    const preview = this.containCanvas(source, maxWidth, maxHeight, background)
     const webp = preview.toDataURL('image/webp', 0.85)
     return webp.startsWith('data:image/webp')
       ? webp
@@ -230,30 +230,30 @@ export class DocExporter extends Service {
       new File([blob], '', { type: blob.type }),
     )
   }
-}
 
-function containCanvas(
-  source: HTMLCanvasElement,
-  width: number,
-  height: number,
-  background: string,
-) {
-  const preview = document.createElement('canvas')
-  preview.width = width
-  preview.height = height
-  const ctx = preview.getContext('2d')!
-  const scale = Math.min(width / source.width, height / source.height)
-  const scaledWidth = source.width * scale
-  const scaledHeight = source.height * scale
+  private containCanvas(
+    source: HTMLCanvasElement,
+    width: number,
+    height: number,
+    background: string,
+  ) {
+    const preview = document.createElement('canvas')
+    preview.width = width
+    preview.height = height
+    const ctx = preview.getContext('2d')!
+    const scale = Math.min(width / source.width, height / source.height)
+    const scaledWidth = source.width * scale
+    const scaledHeight = source.height * scale
 
-  ctx.fillStyle = background
-  ctx.fillRect(0, 0, width, height)
-  ctx.drawImage(
-    source,
-    (width - scaledWidth) / 2,
-    (height - scaledHeight) / 2,
-    scaledWidth,
-    scaledHeight,
-  )
-  return preview
+    ctx.fillStyle = background
+    ctx.fillRect(0, 0, width, height)
+    ctx.drawImage(
+      source,
+      (width - scaledWidth) / 2,
+      (height - scaledHeight) / 2,
+      scaledWidth,
+      scaledHeight,
+    )
+    return preview
+  }
 }

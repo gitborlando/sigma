@@ -1,50 +1,33 @@
 import { Service, inject } from '@gitborlando/di-service'
-import {
-  ignoreSvgElement,
-  isSvgShape,
-  needsSvgFallback,
-  parseSvgDocument,
-  sanitizeSvg,
-  svgImportScale,
-  svgLength,
-  svgTransform,
-  svgViewMatrix,
-  svgViewport,
-  type SvgBox,
-} from 'src/editor/action/svg-document'
-import {
-  inheritSvgStyle,
-  svgDefaultStyle,
-  svgPaints,
-  svgProperties,
-  type SvgStyle,
-} from 'src/editor/action/svg-paint'
-import { parseSvgPath, svgNumbers } from 'src/editor/action/svg-path-parser'
 import { DocCreator } from 'src/editor/doc/creator'
 import { OrderKey } from 'src/editor/doc/order-key'
 import { Matrix } from 'src/editor/geometry'
 import { normalizeVectorPath } from 'src/editor/geometry/path'
+import { GraphicAsset } from 'src/editor/io/graphic-asset'
+import { SvgDocument } from 'src/editor/io/svg/svg-document'
+import { SvgPaint, type SvgStyle } from 'src/editor/io/svg/svg-paint'
+import { SvgPathParser } from 'src/editor/io/svg/svg-path-parser'
+import type { ImportedGraphic, SvgBox } from 'src/editor/io/types'
 
-export type ImportedGraphic = { root: S.Node; children: S.Node[]; svg?: true }
 type SvgContext = {
   matrix: Matrix
   style: SvgStyle
   gradients: Map<string, Element>
 }
 
-export class SvgImport extends Service {
+export class SvgImporter extends Service {
   constructor(private readonly creator = inject(DocCreator)) {
     super()
   }
 
-  prepare(markup: string, name: string): ImportedGraphic | undefined {
-    const root = parseSvgDocument(markup)
+  parse(markup: string, name: string): ImportedGraphic | undefined {
+    const root = SvgDocument.parse(markup)
     if (!root) {
       console.warn('SVG import skipped: invalid document')
       return
     }
 
-    if (!needsSvgFallback(root)) {
+    if (!SvgDocument.needsFallback(root)) {
       try {
         const native = this.native(root, name)
         if (native) return native
@@ -52,11 +35,11 @@ export class SvgImport extends Service {
         // An unsupported property must not leave a partially imported illustration.
       }
     }
-    return this.fallback(sanitizeSvg(root), name)
+    return this.fallback(SvgDocument.sanitize(root), name)
   }
 
   private native(element: Element, name: string): ImportedGraphic | undefined {
-    const { box, width, height } = svgViewport(element)
+    const { box, width, height } = SvgDocument.readViewport(element)
     const gradients = new Map(
       Array.from(element.querySelectorAll('linearGradient[id]'), (gradient) => [
         gradient.id,
@@ -64,13 +47,13 @@ export class SvgImport extends Service {
       ]),
     )
     const children: S.Node[] = []
-    const matrix = svgViewMatrix(element, box, width, height)
-    this.walk(element, { matrix, gradients, style: svgDefaultStyle }, children)
+    const matrix = SvgDocument.viewMatrix(element, box, width, height)
+    this.walk(element, { matrix, gradients, style: SvgPaint.defaultStyle }, children)
     if (!children.length) return
 
     const bounds =
       width > 0 && height > 0 ? { x: 0, y: 0, width, height } : this.bounds(children)
-    const scale = svgImportScale(bounds.width, bounds.height)
+    const scale = GraphicAsset.fitImportScale(bounds.width, bounds.height)
     const shift = Matrix.identity()
       .translate(-bounds.x, -bounds.y)
       .scale(scale, scale)
@@ -113,27 +96,30 @@ export class SvgImport extends Service {
     children: S.Node[],
     nested = false,
   ) {
-    if (ignoreSvgElement(element)) return
-    const property = svgProperties(element)
+    if (SvgDocument.isIgnored(element)) return
+    const property = SvgPaint.readProperties(element)
     if (property('display') === 'none') return
-    const style = inheritSvgStyle(parent.style, property)
+    const style = SvgPaint.inheritStyle(parent.style, property)
     if (!style.opacity) return
-    const matrix = parent.matrix.clone().append(svgTransform(property('transform')))
+    const matrix = parent.matrix
+      .clone()
+      .append(SvgDocument.parseTransform(property('transform')))
     if (nested && element.localName === 'svg') this.nestedViewport(element, matrix)
     const context = { ...parent, matrix, style }
     this.checkProperties(element, property)
 
     if (element.localName === 'svg' || element.localName === 'g') {
       for (const child of element.children) this.walk(child, context, children, true)
-    } else if (isSvgShape(element) && style.visibility === 'visible') {
+    } else if (SvgDocument.isShape(element) && style.visibility === 'visible') {
       const node = this.shape(element, context)
       if (node) children.push(node)
-    } else if (!isSvgShape(element)) throw new Error('Unsupported SVG element')
+    } else if (!SvgDocument.isShape(element))
+      throw new Error('Unsupported SVG element')
   }
 
   private checkProperties(
     element: Element,
-    property: ReturnType<typeof svgProperties>,
+    property: ReturnType<typeof SvgPaint.readProperties>,
   ) {
     const unsupported = [
       'filter',
@@ -155,29 +141,29 @@ export class SvgImport extends Service {
       throw new Error('Unsupported SVG presentation property')
     if (
       !['svg', 'g'].includes(element.localName) &&
-      Array.from(element.children).some((child) => !ignoreSvgElement(child))
+      Array.from(element.children).some((child) => !SvgDocument.isIgnored(child))
     )
       throw new Error('Unsupported SVG child element')
   }
 
   private nestedViewport(element: Element, matrix: Matrix) {
-    const { box, width, height } = svgViewport(element)
+    const { box, width, height } = SvgDocument.readViewport(element)
     // Nested SVG clips by default; the native importer only flattens unclipped viewports.
-    if (svgProperties(element)('overflow') !== 'visible')
+    if (SvgPaint.readProperties(element)('overflow') !== 'visible')
       throw new Error('Clipped SVG viewport')
     matrix.append(
       Matrix.identity().translate(
-        svgLength(element.getAttribute('x')),
-        svgLength(element.getAttribute('y')),
+        SvgDocument.parseLength(element.getAttribute('x')),
+        SvgDocument.parseLength(element.getAttribute('y')),
       ),
     )
-    matrix.append(svgViewMatrix(element, box, width, height))
+    matrix.append(SvgDocument.viewMatrix(element, box, width, height))
   }
 
   private shape(element: Element, context: SvgContext) {
-    const property = svgProperties(element)
+    const property = SvgPaint.readProperties(element)
     const length = (name: string, fallback = 0) =>
-      svgLength(property(name), fallback)
+      SvgDocument.parseLength(property(name), fallback)
     const name = element.id || element.localName
     switch (element.localName) {
       case 'rect':
@@ -211,7 +197,9 @@ export class SvgImport extends Service {
           `M${length('x1')} ${length('y1')}L${length('x2')} ${length('y2')}`,
         )
       default: {
-        const coordinates = svgNumbers(element.getAttribute('points') ?? '')
+        const coordinates = SvgPathParser.parseNumbers(
+          element.getAttribute('points') ?? '',
+        )
         if (coordinates.length < 4 || coordinates.length % 2) return
         return this.path(
           context,
@@ -233,7 +221,7 @@ export class SvgImport extends Service {
       height,
       matrix: matrix.plain(),
       opacity: context.style.opacity,
-      ...svgPaints(context.style, box, context.gradients, this.creator),
+      ...SvgPaint.parsePaints(context.style, box, context.gradients, this.creator),
     }
   }
 
@@ -285,7 +273,7 @@ export class SvgImport extends Service {
   }
 
   private path(context: SvgContext, name: string, source: string) {
-    const parsed = parseSvgPath(source, this.creator.point)
+    const parsed = SvgPathParser.parse(source, this.creator.point)
     if (parsed.length < 2) return
     const { points, ...box } = normalizeVectorPath(parsed)
     const fillRule = context.style['fill-rule'] === 'evenodd' ? 'evenodd' : 'nonzero'
@@ -306,7 +294,7 @@ export class SvgImport extends Service {
     const content = element.textContent?.trim().replace(/\s+/g, ' ')
     if (!content) return
     const { style } = context
-    const fontSize = svgLength(style['font-size'], 16)
+    const fontSize = SvgDocument.parseLength(style['font-size'], 16)
     if (fontSize <= 0) return
 
     const fontFamily = style['font-family']
@@ -352,7 +340,7 @@ export class SvgImport extends Service {
     let width = 300,
       height = 150
     try {
-      const viewport = svgViewport(element)
+      const viewport = SvgDocument.readViewport(element)
       width = viewport.width || width
       height = viewport.height || height
     } catch {
@@ -362,7 +350,7 @@ export class SvgImport extends Service {
     element.setAttribute('height', String(height))
     const markup = new XMLSerializer().serializeToString(element)
     const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`
-    const scale = svgImportScale(width, height)
+    const scale = GraphicAsset.fitImportScale(width, height)
     const root = this.creator.rect({
       name,
       width: width * scale,
