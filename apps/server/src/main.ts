@@ -1,33 +1,26 @@
-import { serve } from '@hono/node-server'
 import { once } from 'node:events'
-import { createApp } from '#server/app'
 import { LocalObjectStorage } from '#server/assets/local-store'
 import { S3ObjectStorage } from '#server/assets/s3-store'
 import { loadConfig } from '#server/config'
 import { createDatabase } from '#server/db/client'
+import { createServerRuntime } from '#server/server'
 
-const main = async () => {
-  const config = loadConfig()
-  await using resources = new AsyncDisposableStack()
-  const database = createDatabase(config.databaseUrl)
-  resources.defer(() => database.close())
-  const storage =
-    config.storageDriver === 's3'
-      ? new S3ObjectStorage(config)
-      : new LocalObjectStorage(config.localStoragePath)
-  resources.defer(() => storage.dispose())
-
-  const app = createApp({ db: database.db, config, storage })
-  const server = serve({ fetch: app.fetch, port: config.port })
-  const shutdown = () => server.close()
-  process.once('SIGINT', shutdown)
-  process.once('SIGTERM', shutdown)
-  try {
-    await once(server, 'close')
-  } finally {
-    process.off('SIGINT', shutdown)
-    process.off('SIGTERM', shutdown)
-  }
+const config = loadConfig()
+const storage =
+  config.storageDriver === 's3'
+    ? new S3ObjectStorage(config)
+    : new LocalObjectStorage(config.localStoragePath)
+const database = createDatabase(config.databaseUrl)
+const runtime = createServerRuntime({ database, config, storage })
+const shutdown = Promise.withResolvers<void>()
+process.once('SIGINT', shutdown.resolve)
+process.once('SIGTERM', shutdown.resolve)
+try {
+  runtime.server.listen(config.port)
+  await once(runtime.server, 'listening')
+  await shutdown.promise
+} finally {
+  process.off('SIGINT', shutdown.resolve)
+  process.off('SIGTERM', shutdown.resolve)
+  await runtime.close()
 }
-
-await main()

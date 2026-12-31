@@ -78,7 +78,7 @@ export class DocumentStore {
           name: meta?.name === file.name ? undefined : meta?.name,
         })
         .where(and(eq(files.id, fileId), isNull(files.deletedAt)))
-      return { seq }
+      return { seq, editedAt: now.toISOString() }
     })
   }
 

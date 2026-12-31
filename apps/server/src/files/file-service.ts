@@ -3,6 +3,8 @@ import { and, desc, eq, ilike, isNotNull, isNull, lt, or } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ObjectStorage } from '#server/assets/storage'
 import type { Actor } from '#server/auth/index'
+import type { CollabServer } from '#server/collab/server'
+import type { DocumentService } from '#server/documents/document-service'
 import type { Database } from '#server/db/client'
 import { assets, fileDocuments, files } from '#server/db/schema/index'
 import type { FileAccess } from '#server/files/file-access'
@@ -81,11 +83,21 @@ export class FileService {
   private readonly db: Database
   private readonly access: FileAccess
   private readonly storage: ObjectStorage
+  private readonly collab: Pick<CollabServer, 'closeFile' | 'evictNonOwners'>
+  private readonly documents: Pick<DocumentService, 'rename'>
 
-  constructor(db: Database, access: FileAccess, storage: ObjectStorage) {
+  constructor(
+    db: Database,
+    access: FileAccess,
+    storage: ObjectStorage,
+    collab: CollabServer,
+    documents: DocumentService,
+  ) {
     this.db = db
     this.access = access
     this.storage = storage
+    this.collab = collab
+    this.documents = documents
   }
 
   async list(actor: Actor | null, { scope, q, cursor, limit = 20 }: ListQuery) {
@@ -148,16 +160,22 @@ export class FileService {
 
   async patch(actor: Actor | null, fileId: string, patch: FilePatch) {
     const { file } = await this.access.requireOwner(actor, fileId)
-    return this.update(file, {
-      name: patch.name,
-      visibility: patch.visibility,
-      editedAt: patch.name !== undefined ? new Date() : undefined,
-    })
+    if (patch.name !== undefined)
+      await this.documents.rename(actor, file.id, patch.name)
+    if (patch.visibility === undefined) {
+      const { file: renamed } = await this.access.requireOwner(actor, file.id)
+      return { file: toDto(renamed) }
+    }
+    const updated = await this.update(file, { visibility: patch.visibility })
+    if (file.visibility !== patch.visibility)
+      this.collab.evictNonOwners(file.id, file.ownerId)
+    return updated
   }
 
   async softDelete(actor: Actor | null, fileId: string) {
     const { file } = await this.access.requireOwner(actor, fileId)
     await this.update(file, { deletedAt: new Date() })
+    this.collab.closeFile(file.id)
     return { ok: true }
   }
 
@@ -170,7 +188,7 @@ export class FileService {
 
   private async update(
     file: FileRow,
-    patch: FilePatch & { deletedAt?: Date | null; editedAt?: Date },
+    patch: { visibility?: FileDto['visibility']; deletedAt?: Date | null },
   ) {
     const [updated] = await this.db
       .update(files)
@@ -209,6 +227,7 @@ export class FileService {
       await tx.delete(files).where(condition)
       return keys
     })
+    this.collab.closeFile(file.id)
     await Promise.allSettled(
       objects.map(async ({ objectKey }) => this.storage.delete(objectKey)),
     )

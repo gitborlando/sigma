@@ -11,6 +11,10 @@ import {
   createSessionRoutes,
 } from '#server/auth/index'
 import type { Config } from '#server/config'
+import { CollabServer } from '#server/collab/server'
+import type { PersistenceOptions } from '#server/documents/document-persistence'
+import { DocumentService } from '#server/documents/document-service'
+import { DocumentStore } from '#server/documents/document-store'
 import type { Database } from '#server/db/client'
 import { FileAccess } from '#server/files/file-access'
 import { FileService } from '#server/files/file-service'
@@ -22,27 +26,47 @@ export type HealthDto = { ok: boolean }
 export const createHealthRoutes = () =>
   new Hono().get('/health', (context) => context.json<HealthDto>({ ok: true }))
 
-type AppDependencies = { db: Database; config: Config; storage: ObjectStorage }
+type AppDependencies = {
+  db: Database
+  config: Config
+  storage: ObjectStorage
+  persistence?: PersistenceOptions
+}
 
 export const createApiRoutes = (
-  { db, config, storage }: AppDependencies,
-  auth: ReturnType<typeof createAuth>,
+  config: Config,
+  sessions: AuthSessionService,
+  files: FileService,
+  assets: AssetService,
 ) => {
-  const sessions = new AuthSessionService(auth)
-  const access = new FileAccess(db)
-  const files = new FileService(db, access, storage)
-  const assets = new AssetService(db, access, storage)
-
   return createHealthRoutes()
     .route('/session', createSessionRoutes(sessions, config))
     .route('/files', createFileRoutes(files, sessions))
     .route('/', createAssetRoutes(assets, sessions))
 }
 
-export const createApp = (deps: AppDependencies) => {
-  const { db, config } = deps
+export const createApplication = ({
+  db,
+  config,
+  storage,
+  persistence,
+}: AppDependencies) => {
   const auth = createAuth(db, config)
-  const app = new Hono().route('/api', createApiRoutes(deps, auth))
+  const sessions = new AuthSessionService(auth)
+  const access = new FileAccess(db)
+  const collab = new CollabServer(
+    sessions,
+    access,
+    new DocumentStore(db),
+    persistence,
+  )
+  const documents = new DocumentService(access, collab)
+  const files = new FileService(db, access, storage, collab, documents)
+  const assets = new AssetService(db, access, storage)
+  const app = new Hono().route(
+    '/api',
+    createApiRoutes(config, sessions, files, assets),
+  )
   app.on(['GET', 'POST'], '/api/auth/*', (context) => auth.handler(context.req.raw))
   if (DevAuthService.enabled(config)) {
     app.route('/api/dev-auth', createDevAuthRoutes(auth))
@@ -65,5 +89,7 @@ export const createApp = (deps: AppDependencies) => {
       500,
     )
   })
-  return app
+  return { app, documents, collab }
 }
+
+export const createApp = (deps: AppDependencies) => createApplication(deps).app
