@@ -1,4 +1,5 @@
 export type IXY = { x: number; y: number }
+
 export type IMatrix = {
   a: number
   b: number
@@ -8,6 +9,7 @@ export type IMatrix = {
   ty: number
 }
 export type Matrix = IMatrix
+
 export interface IMRect {
   width: number
   height: number

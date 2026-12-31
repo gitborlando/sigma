@@ -45,6 +45,10 @@ export class DocIntegrity {
       }
     }
 
+    return this.inspectGraphs(doc)
+  }
+
+  private static inspectGraphs(doc: S.Doc): DocIntegrityReport {
     const issues: DocIntegrityIssue[] = []
     const pages = new Set<string>()
     const parents = new Map<string, string>()
@@ -60,18 +64,29 @@ export class DocIntegrity {
         continue
       }
 
-      if (DocGuards.isPage(graph)) pages.add(id)
-      else if (graph.type === 'node') this.inspectNode(doc, graph, parents, issues)
-      else
+      if (DocGuards.isPage(graph)) {
+        pages.add(id)
+      } else if (graph.type === 'node') {
+        this.inspectNode(doc, graph, parents, issues)
+      } else {
         issues.push({
           severity: 'fatal',
           code: 'invalid-graph',
           message: 'Unknown graph type',
           ids: [id],
         })
+      }
     }
 
     this.inspectCycles(parents, issues)
+    return this.pageReport(doc.meta.pageIds, pages, issues)
+  }
+
+  private static pageReport(
+    pageIds: string[],
+    pages: Set<string>,
+    issues: DocIntegrityIssue[],
+  ): DocIntegrityReport {
     if (!pages.size) {
       issues.push({
         severity: 'fatal',
@@ -82,8 +97,9 @@ export class DocIntegrity {
     }
     if (issues.length) return { status: 'corrupted', issues }
 
-    const repairedPageIds = this.inspectPages(doc.meta.pageIds, pages, issues)
+    const repairedPageIds = this.inspectPages(pageIds, pages, issues)
     if (issues.length) return { status: 'repairable', issues, repairedPageIds }
+
     return { status: 'healthy', issues }
   }
 
@@ -118,16 +134,15 @@ export class DocIntegrity {
         id = parents.get(id)
       }
 
-      if (id && path.has(id)) {
-        const chain = [...path]
-        const ids = chain.slice(chain.indexOf(id))
-        issues.push({
-          severity: 'fatal',
-          code: 'parent-cycle',
-          message: 'Cycle in parent chain',
-          ids,
-        })
-      }
+      if (!id || !path.has(id)) continue
+
+      const chain = [...path]
+      issues.push({
+        severity: 'fatal',
+        code: 'parent-cycle',
+        message: 'Cycle in parent chain',
+        ids: chain.slice(chain.indexOf(id)),
+      })
     }
   }
 
@@ -149,22 +164,16 @@ export class DocIntegrity {
 
     const { parentId } = belong
     parents.set(id, parentId)
+
     const parent = doc.graphs[parentId]
-    if (!parent) {
-      issues.push({
-        severity: 'fatal',
-        code: 'missing-parent',
-        message: 'Parent does not exist',
-        ids: [id, parentId],
-      })
-    } else if (!DocGuards.isParent(parent)) {
-      issues.push({
-        severity: 'fatal',
-        code: 'invalid-parent',
-        message: 'Parent is not a container',
-        ids: [id, parentId],
-      })
-    }
+    if (DocGuards.isParent(parent)) return
+
+    issues.push({
+      severity: 'fatal',
+      code: parent ? 'invalid-parent' : 'missing-parent',
+      message: parent ? 'Parent is not a container' : 'Parent does not exist',
+      ids: [id, parentId],
+    })
   }
 
   private static inspectPages(
@@ -174,21 +183,20 @@ export class DocIntegrity {
   ) {
     const ordered = new Set<string>()
     for (const id of pageIds) {
-      if (!pages.has(id)) {
-        issues.push({
-          severity: 'repairable',
-          code: 'invalid-page',
-          message: 'Page reference is invalid',
-          ids: [String(id)],
-        })
-      } else if (ordered.has(id)) {
-        issues.push({
-          severity: 'repairable',
-          code: 'duplicate-page',
-          message: 'Page is listed more than once',
-          ids: [id],
-        })
-      } else ordered.add(id)
+      const duplicate = ordered.has(id)
+      if (!duplicate && pages.has(id)) {
+        ordered.add(id)
+        continue
+      }
+
+      issues.push({
+        severity: 'repairable',
+        code: duplicate ? 'duplicate-page' : 'invalid-page',
+        message: duplicate
+          ? 'Page is listed more than once'
+          : 'Page reference is invalid',
+        ids: [String(id)],
+      })
     }
 
     const missing = [...pages].filter((id) => !ordered.has(id)).sort()

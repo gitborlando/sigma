@@ -6,11 +6,15 @@ import {
   DocGuards,
   DocIntegrity,
   DocJsonParser,
+  docSchema,
+  type Frame,
   GRAPHS,
   GraphIndex,
   GraphTraverser,
   type Group,
   OrderKey,
+  type Point,
+  type Rect,
   YDocCodec,
 } from '@sigma/doc-core'
 
@@ -138,3 +142,98 @@ test.each([NaN, Infinity, -Infinity])(
     })
   },
 )
+
+test.each(['__proto__', 'prototype', 'constructor'])(
+  'rejects reserved graph ID %s',
+  (key) => {
+    const doc = createEmptyDoc({ pageId: 'p' })
+    const page = doc.graphs.p
+    expect(docSchema.safeParse({ ...doc, graphs: { [key]: page } }).success).toBe(
+      false,
+    )
+
+    doc.graphs.p = { ...page, id: key }
+    expect(docSchema.safeParse(doc).success).toBe(false)
+    doc.graphs.p = page
+
+    doc.graphs.g = group('g', key)
+    expect(docSchema.safeParse(doc).success).toBe(false)
+    doc.graphs.g = group(key, 'p')
+    expect(docSchema.safeParse(doc).success).toBe(false)
+    doc.graphs.g = group('g', 'p')
+    doc.meta.pageIds = [key]
+    expect(docSchema.safeParse(doc).success).toBe(false)
+  },
+)
+
+test.each(['', '!', 'a', 'a!', 'a00', 'invalid-index'])(
+  'rejects invalid order key %j',
+  (index) => {
+    expect(OrderKey.isValid(index)).toBe(false)
+    const doc = createEmptyDoc({ pageId: 'p' })
+    doc.graphs.g = group('g', 'p', index)
+    expect(DocJsonParser.parse(doc)).toMatchObject({
+      success: false,
+      stage: 'schema',
+    })
+  },
+)
+
+test('accepts generated fractional keys', () => {
+  const [first, last] = OrderKey.manyBetween(null, null, 2)
+  const middle = OrderKey.between(first, last)
+  expect(OrderKey.isValid(middle)).toBe(true)
+  const doc = createEmptyDoc({ pageId: 'p' })
+  doc.graphs.g = group('g', 'p', middle)
+  expect(docSchema.safeParse(doc).success).toBe(true)
+})
+
+test.each(['frame', 'rect'] as const)('%s radius starts at zero', (variant) => {
+  const doc = createEmptyDoc({ pageId: 'p' })
+  const shape: Frame | Rect = {
+    ...group('g', 'p'),
+    variant,
+    radius: 0,
+    strokeSide: { type: 'all' },
+  }
+  doc.graphs.g = shape
+  expect(docSchema.safeParse(doc).success).toBe(true)
+  shape.radius = -1
+  expect(docSchema.safeParse(doc).success).toBe(false)
+})
+
+test('point radius starts at zero', () => {
+  const doc = createEmptyDoc({ pageId: 'p' })
+  const point: Point = {
+    type: 'point',
+    id: 'pt',
+    x: 0,
+    y: 0,
+    symmetric: 'none',
+    radius: 0,
+  }
+  doc.graphs.g = { ...group('g', 'p'), variant: 'path', points: [point] }
+  expect(docSchema.safeParse(doc).success).toBe(true)
+  point.radius = -1
+  expect(docSchema.safeParse(doc).success).toBe(false)
+})
+
+test.each([-0.01, 1.01])('rejects gradient offset %s outside [0, 1]', (offset) => {
+  const doc = createEmptyDoc({ pageId: 'p' })
+  const stops = [
+    { offset: 0, color: 'red' },
+    { offset: 1, color: 'blue' },
+  ]
+  doc.graphs.g = group('g', 'p')
+  doc.graphs.g.fills.push({
+    type: 'linear',
+    visible: true,
+    alpha: 1,
+    stops,
+    start: { x: 0, y: 0 },
+    end: { x: 1, y: 0 },
+  })
+  expect(docSchema.safeParse(doc).success).toBe(true)
+  stops[1].offset = offset
+  expect(docSchema.safeParse(doc).success).toBe(false)
+})

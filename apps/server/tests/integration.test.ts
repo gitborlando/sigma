@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createEmptyDoc, YDocCodec } from '@sigma/doc-core'
+import { eq } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { createTestDatabase } from './test-database.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -11,7 +12,8 @@ import * as Y from 'yjs'
 import { createApp } from '#server/app'
 import { LocalObjectStorage } from '#server/assets/local-store'
 import { loadConfig } from '#server/config'
-import { createDatabase } from '#server/db/client'
+import { createDatabase, type Database } from '#server/db/client'
+import { assets } from '#server/db/schema/index'
 import { DocumentStore } from '#server/documents/document-store'
 
 const requestClient = (
@@ -69,12 +71,14 @@ describe('PostgreSQL and local storage', () => {
   let origin: string
   let production: typeof alice
   let store: DocumentStore
+  let db: Database
   let storage: LocalObjectStorage
 
   beforeAll(async () => {
     const databaseUrl = await createTestDatabase(cleanup)
-    const { db, close } = createDatabase(databaseUrl)
-    cleanup.defer(close)
+    const database = createDatabase(databaseUrl)
+    db = database.db
+    cleanup.defer(database.close)
     await migrate(db, {
       migrationsFolder: fileURLToPath(new URL('../drizzle/', import.meta.url)),
     })
@@ -204,6 +208,42 @@ describe('PostgreSQL and local storage', () => {
     expect((await alice.request(`${path}/permanent`, 'DELETE')).ok).toBe(true)
     expect((await alice.request(path)).status).toBe(404)
     expect((await alice.json(`${files}?scope=trash&q=${name}`)).items).toEqual([])
+  })
+
+  it('rejects stale permanent deletion after restore without touching the document', async () => {
+    const { file } = await alice.json(files, 'POST', { name: 'Keep me' })
+    const path = `${files}/${file.id}`
+    const document = await store.load(file.id)
+    await alice.json(path, 'DELETE')
+    const restored = await alice.json(`${path}/restore`, 'POST')
+
+    const response = await alice.request(`${path}/permanent`, 'DELETE')
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({
+      error: { code: 'FILE_STATE_CHANGED' },
+    })
+    expect((await alice.json(path)).file).toEqual(restored.file)
+    expect(await store.load(file.id)).toEqual(document)
+  })
+
+  it('increments docEpoch only when restoring a trashed file', async () => {
+    const { file } = await alice.json(files, 'POST', {})
+    const path = `${files}/${file.id}`
+    expect(file.docEpoch).toBe(1)
+
+    for (const epoch of [1, 2]) {
+      const renamed = await alice.json(path, 'PATCH', { name: `Revision ${epoch}` })
+      expect(renamed.file.docEpoch).toBe(epoch)
+      const visibility = epoch === 1 ? 'link_view' : 'private'
+      const shared = await alice.json(path, 'PATCH', { visibility })
+      expect(shared.file.docEpoch).toBe(epoch)
+
+      await alice.json(path, 'DELETE')
+      const restored = await alice.json(`${path}/restore`, 'POST')
+      expect(restored.file).toMatchObject({ docEpoch: epoch + 1, deletedAt: null })
+      const repeated = await alice.json(`${path}/restore`, 'POST')
+      expect(repeated.file.docEpoch).toBe(epoch + 1)
+    }
   })
 
   it('preserves the edit timestamp when only sharing changes', async () => {
@@ -379,6 +419,24 @@ describe('PostgreSQL and local storage', () => {
     expect([400, 415, 422]).toContain(response.status)
   })
 
+  it('removes the replaced thumbnail record and local bytes', async () => {
+    const { file } = await alice.json(files, 'POST', {})
+    const previous = await upload(file.id, 1)
+    await alice.json(`/api/assets/${previous}/complete`, 'POST')
+    const previousRows = () =>
+      db.select().from(assets).where(eq(assets.id, previous))
+    const [oldCover] = await previousRows()
+    expect(await storage.size(oldCover.objectKey)).toBe(png.length)
+
+    const current = await upload(file.id, 2)
+    await alice.json(`/api/assets/${current}/complete`, 'POST')
+
+    expect(await previousRows()).toEqual([])
+    expect(await storage.size(oldCover.objectKey)).toBeNull()
+    expect((await alice.json(`${files}/${file.id}`)).file.coverAssetId).toBe(current)
+    expect((await alice.request(`/api/assets/${current}/content`)).ok).toBe(true)
+  })
+
   it('keeps the newer thumbnail if an earlier upload finishes last', async () => {
     const { file } = await alice.json(files, 'POST', {})
     const older = await upload(file.id, 1)
@@ -426,6 +484,7 @@ describe('PostgreSQL and local storage', () => {
     expect(writes.map(({ seq }) => seq).sort()).toEqual([1, 2])
     const committed = await store.load(file.id)
     expect(committed.headSeq).toBe(2)
+    expect((await alice.json(path)).file.docEpoch).toBe(file.docEpoch)
     expect(committed.updates).toHaveLength(2)
     writes.forEach(({ seq }, index) =>
       expect(committed.updates[seq - 1]).toEqual(Buffer.from(updates[index])),

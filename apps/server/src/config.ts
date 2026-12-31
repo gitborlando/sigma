@@ -54,6 +54,7 @@ const environment = z
     }
 
     if (env.STORAGE_DRIVER !== 's3') return
+
     const required = [
       'S3_REGION',
       'S3_BUCKET',
@@ -67,6 +68,7 @@ const environment = z
 
 export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
   const settings = environment.parse(env)
+
   return {
     nodeEnv: settings.NODE_ENV,
     port: settings.PORT,

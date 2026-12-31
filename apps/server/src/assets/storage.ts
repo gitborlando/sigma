@@ -18,3 +18,18 @@ export interface ObjectStorage {
   delete(objectKey: string): Promise<void>
   dispose(): void
 }
+
+export const deleteStoredObjects = async (
+  store: ObjectStorage,
+  objectKeys: string[],
+) => {
+  const outcomes = await Promise.allSettled(
+    objectKeys.map(async (objectKey) => store.delete(objectKey)),
+  )
+
+  for (const [index, outcome] of outcomes.entries()) {
+    if (outcome.status === 'fulfilled') continue
+
+    console.warn('Failed to delete stored object', objectKeys[index], outcome.reason)
+  }
+}

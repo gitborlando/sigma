@@ -31,18 +31,19 @@ export class GraphTraverser<ExtendCtx extends object = {}> {
 
   traverse(ids: readonly string[]) {
     const { getDoc, getChildIds } = this.options
-    const index = getChildIds ? undefined : GraphIndex.fromGraphs(getDoc().graphs)
-    const children = getChildIds ?? index!.childIds.bind(index)
-    this.walk(undefined, ids, 0, new Set(), children)
+    if (getChildIds) return this.walk(ids, new Set(), getChildIds)
+
+    const index = GraphIndex.fromGraphs(getDoc().graphs)
+    this.walk(ids, new Set(), index.childIds.bind(index))
   }
 
   private walk(
-    parent: S.Parent | undefined,
     childIds: readonly string[],
-    depth: number,
     visited: Set<string>,
     getChildIds: (parentId: string) => readonly string[],
+    parent?: S.Parent,
     forwardCtx?: GraphTraverseContext<ExtendCtx>,
+    depth = 0,
   ) {
     const { enter, leave } = this.options
     let stopped = false
@@ -60,34 +61,41 @@ export class GraphTraverser<ExtendCtx extends object = {}> {
         ? getChildIds(graph.id)
         : undefined
 
-      let ctxParent = parent
-      if (!ctxParent && graph.type === 'node' && graph.belong?.parentId) {
-        const candidate = doc.graphs[graph.belong.parentId]
-        if (DocGuards.isParent(candidate)) ctxParent = candidate
-      }
-
-      const ancestors = forwardCtx ? [...forwardCtx.ancestors] : []
-      if (parent) ancestors.push(parent)
-
       const ctx: GraphTraverseContext<ExtendCtx> = {
         ...({} as ExtendCtx),
         doc,
         graph,
         index,
         depth,
-        childIds: graphChildren,
         forwardCtx,
-        parent: ctxParent,
-        ancestors,
         stopped,
         stopPropagation,
+        childIds: graphChildren,
+        ...this.lineage(doc, graph, parent, forwardCtx),
       }
 
       if (enter?.(ctx) !== false && graphChildren && DocGuards.isParent(graph)) {
-        this.walk(graph, graphChildren, depth + 1, visited, getChildIds, ctx)
+        this.walk(graphChildren, visited, getChildIds, graph, ctx, depth + 1)
       }
 
       leave?.(ctx)
     })
+  }
+
+  private lineage(
+    doc: S.Doc,
+    graph: S.Graph,
+    parent?: S.Parent,
+    forwardCtx?: GraphTraverseContext<ExtendCtx>,
+  ) {
+    const ancestors = forwardCtx ? [...forwardCtx.ancestors] : []
+    if (parent) ancestors.push(parent)
+
+    if (!parent && graph.type === 'node' && graph.belong?.parentId) {
+      const candidate = doc.graphs[graph.belong.parentId]
+      if (DocGuards.isParent(candidate)) parent = candidate
+    }
+
+    return { parent, ancestors }
   }
 }

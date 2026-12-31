@@ -6,6 +6,9 @@ import { Readable } from 'node:stream'
 import type { ObjectStorage, UploadTicket } from '#server/assets/storage'
 import { HttpError } from '#server/shared/errors'
 
+const localObjectKey =
+  /^(assets|thumbnails)\/[\da-f-]+\/[\da-f-]+\.(png|jpg|webp|gif|avif)$/i
+
 export class LocalObjectStorage implements ObjectStorage {
   private readonly root: string
 
@@ -32,24 +35,22 @@ export class LocalObjectStorage implements ObjectStorage {
     } catch (error) {
       if (error instanceof Error && 'code' in error && error.code === 'ENOENT')
         return null
+
       throw error
     }
   }
 
   private async pathFor(objectKey: string, createParents = false) {
-    if (
-      !/^(assets|thumbnails)\/[\da-f-]+\/[\da-f-]+\.(png|jpg|webp|gif|avif)$/i.test(
-        objectKey,
-      )
-    )
-      throw new Error('Invalid local object key')
+    if (!localObjectKey.test(objectKey)) throw new Error('Invalid local object key')
 
     const [prefix, fileId, filename] = objectKey.split('/')
     let directory = this.root
     if (createParents) await mkdir(directory, { recursive: true })
+
     for (const segment of [prefix, fileId]) {
       directory = join(directory, segment)
       if (createParents) await mkdir(directory, { recursive: true })
+
       const entry = await this.inspect(directory)
       if (entry && !entry.isDirectory())
         throw new Error('Invalid local storage directory')
@@ -58,6 +59,7 @@ export class LocalObjectStorage implements ObjectStorage {
     const path = join(directory, filename)
     const entry = await this.inspect(path)
     if (entry && !entry.isFile()) throw new Error('Invalid local storage file')
+
     return { path, size: entry?.size ?? null }
   }
 
@@ -65,6 +67,7 @@ export class LocalObjectStorage implements ObjectStorage {
     const { path } = await this.pathFor(objectKey, true)
     const stagingPath = `${path}.${randomUUID()}.part`
     const staging = await open(stagingPath, 'wx')
+
     try {
       await staging.writeFile(bytes).finally(() => staging.close())
       await rename(stagingPath, path)
@@ -82,6 +85,7 @@ export class LocalObjectStorage implements ObjectStorage {
     const { path, size } = await this.pathFor(objectKey)
     if (size === null)
       throw new HttpError(404, 'ASSET_NOT_FOUND', 'Asset file missing')
+
     return Readable.toWeb(createReadStream(path))
   }
 

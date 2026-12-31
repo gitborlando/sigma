@@ -8,7 +8,7 @@ import {
 } from '@hocuspocus/provider'
 import { DOC_MAP_KEY, YDocCodec } from '@sigma/doc-core'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
-import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import * as Y from 'yjs'
 import { LocalObjectStorage } from '#server/assets/local-store'
@@ -35,7 +35,13 @@ const start = async () => {
     database,
     config,
     storage: new LocalObjectStorage(config.localStoragePath),
-    persistence: { debounceMs: 500, maxWaitMs: 1500, compactAfterUpdates: 2 },
+    persistence: {
+      debounceMs: 500,
+      maxWaitMs: 1500,
+      compactAfterUpdates: 2,
+      retryBaseMs: 50,
+      retryMaxMs: 200,
+    },
   })
   store = new DocumentStore(database.db)
   runtime.server.listen(0, '127.0.0.1')
@@ -227,6 +233,63 @@ it('acknowledges committed increments, explicit saves and clean saves', async ()
       editedAt: expect.any(String),
     })
   expect((await store.load(id)).headSeq).toBe(2)
+})
+
+it('keeps a committed edit acknowledged when compaction fails', async () => {
+  const id = await createFile()
+  const writer = connect(id)
+  await writer.synced
+  await runtime.documents.rename(owner, id, 'First')
+
+  const failure = new Error('Compaction failed')
+  using compact = vi
+    .spyOn(DocumentStore.prototype, 'compact')
+    .mockRejectedValueOnce(failure)
+  using log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  await expect(runtime.documents.rename(owner, id, 'Second')).resolves.toBe(2)
+  expect(log).toHaveBeenCalledWith(failure)
+  const loaded = await store.load(id)
+  expect(loaded.snapshotSeq).toBe(0)
+  expect(loaded.updates).toHaveLength(2)
+
+  writer.flush('retry-compact')
+  await expect
+    .poll(() => writer.messages)
+    .toMatchObject([
+      { type: 'persisted', seq: 1 },
+      { type: 'persisted', seq: 2 },
+      { type: 'persisted', seq: 2, requestId: 'retry-compact' },
+    ])
+  await expect.poll(async () => (await store.load(id)).snapshotSeq).toBe(2)
+  expect(compact).toHaveBeenCalledTimes(2)
+})
+
+it('retries a transient append failure without another edit or flush', async () => {
+  const id = await createFile()
+  const writer = connect(id)
+  await writer.synced
+
+  const failure = new Error('Append failed')
+  using append = vi
+    .spyOn(DocumentStore.prototype, 'appendUpdates')
+    .mockRejectedValueOnce(failure)
+  using log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  meta(writer.doc).set('name', 'Retried')
+  writer.flush('first-attempt')
+  await expect
+    .poll(() => writer.messages)
+    .toMatchObject([
+      { type: 'persist-error', code: 'PERSIST_FAILED', requestId: 'first-attempt' },
+      { type: 'persisted', seq: 1 },
+    ])
+  expect(log).toHaveBeenCalledWith(failure)
+  expect(append).toHaveBeenCalledTimes(2)
+  expect((await store.load(id)).headSeq).toBe(1)
+  expect(await (await request(`files/${id}`)).json()).toMatchObject({
+    file: { name: 'Retried' },
+  })
 })
 
 it('persists a direct-only rename and drains pending edits during shutdown', async () => {

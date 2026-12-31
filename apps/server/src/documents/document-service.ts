@@ -26,16 +26,18 @@ export class DocumentService {
       fileId: file.id,
       role,
     })
+
     try {
-      if (persistence.room(file.id)?.corrupted)
+      if (persistence.room(file.id)?.corrupted) {
         throw new HttpError(
           409,
           'DOCUMENT_CORRUPTED',
           'Document structure is corrupted',
         )
+      }
+
       await direct.transact(mutator)
-      const seq = await persistence.flush(file.id)
-      return seq
+      return await persistence.flush(file.id)
     } finally {
       await direct.disconnect()
     }

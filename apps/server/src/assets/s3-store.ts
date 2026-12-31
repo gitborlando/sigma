@@ -7,8 +7,8 @@ import {
   S3ServiceException,
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import type { Config } from '#server/config'
 import type { ObjectStorage, UploadTicket } from '#server/assets/storage'
+import type { Config } from '#server/config'
 
 export class S3ObjectStorage implements ObjectStorage {
   private readonly client: S3Client
@@ -48,6 +48,7 @@ export class S3ObjectStorage implements ObjectStorage {
       expiresIn: 900,
       signableHeaders: new Set(['content-type', 'content-length']),
     })
+
     return {
       assetId,
       uploadUrl,
@@ -68,6 +69,7 @@ export class S3ObjectStorage implements ObjectStorage {
         error.$metadata.httpStatusCode === 404
       )
         return null
+
       throw error
     }
   }
@@ -77,6 +79,7 @@ export class S3ObjectStorage implements ObjectStorage {
       new GetObjectCommand({ Bucket: this.bucket, Key: objectKey }),
     )
     if (!Body) throw new Error('Missing S3 object body')
+
     return Body.transformToWebStream()
   }
 

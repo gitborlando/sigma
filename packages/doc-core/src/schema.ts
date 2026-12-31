@@ -1,9 +1,16 @@
 import { z } from 'zod'
 import { DocIntegrity } from '#doc-core/integrity'
 import type { Doc } from '#doc-core/model'
+import { OrderKey } from '#doc-core/order-key'
 
 const finite = z.number().finite()
 const id = z.string().min(1)
+const graphId = id.refine(
+  (key) => key !== '__proto__' && key !== 'prototype' && key !== 'constructor',
+  'Reserved graph ID',
+)
+const radius = finite.nonnegative()
+
 const xy = z.strictObject({ x: finite, y: finite })
 const matrix = z.strictObject({
   a: finite,
@@ -31,7 +38,9 @@ const fill = z.discriminatedUnion('type', [
     type: z.literal('linear'),
     start: xy,
     end: xy,
-    stops: z.array(z.strictObject({ offset: finite, color: z.string() })),
+    stops: z.array(
+      z.strictObject({ offset: finite.min(0).max(1), color: z.string() }),
+    ),
   }),
   fillBase.extend({
     type: z.literal('image'),
@@ -84,7 +93,7 @@ const points = xy
     id,
     type: z.literal('point'),
     symmetric: z.enum(['angle', 'complete', 'none']),
-    radius: finite,
+    radius,
     in: xy.optional(),
     out: xy.optional(),
     isStart: z.boolean().optional(),
@@ -93,10 +102,13 @@ const points = xy
   .array()
 
 const nodeBase = z.strictObject({
-  id,
+  id: graphId,
   name: z.string(),
   type: z.literal('node'),
-  belong: z.strictObject({ parentId: id, index: z.string().min(1) }),
+  belong: z.strictObject({
+    parentId: graphId,
+    index: z.string().refine(OrderKey.isValid, 'Invalid order key'),
+  }),
   lock: z.boolean(),
   visible: z.boolean(),
   width: finite,
@@ -112,9 +124,9 @@ const nodeBase = z.strictObject({
   outline: outline.optional(),
 })
 const node = z.discriminatedUnion('variant', [
-  nodeBase.extend({ variant: z.literal('frame'), radius: finite, strokeSide }),
+  nodeBase.extend({ variant: z.literal('frame'), radius, strokeSide }),
   nodeBase.extend({ variant: z.literal('group') }),
-  nodeBase.extend({ variant: z.literal('rect'), radius: finite, strokeSide }),
+  nodeBase.extend({ variant: z.literal('rect'), radius, strokeSide }),
   nodeBase.extend({
     variant: z.literal('ellipse'),
     innerRate: finite,
@@ -131,7 +143,7 @@ const node = z.discriminatedUnion('variant', [
 ])
 const page = z.strictObject({
   type: z.literal('page'),
-  id,
+  id: graphId,
   name: z.string(),
   background: z.string().optional(),
 })
@@ -142,10 +154,10 @@ export const docSchema: z.ZodType<Doc> = z.strictObject({
     id,
     name: z.string(),
     version: finite.int().nonnegative(),
-    pageIds: id.array(),
+    pageIds: graphId.array(),
     userId: z.string(),
   }),
-  graphs: z.record(id, z.union([node, page])),
+  graphs: z.record(graphId, z.union([node, page])),
 })
 
 export class DocJsonParser {
@@ -168,6 +180,7 @@ export class DocJsonParser {
         report,
       } as const
     }
+
     return { success: true, doc: parsed.data } as const
   }
 }

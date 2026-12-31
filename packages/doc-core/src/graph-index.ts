@@ -61,6 +61,7 @@ export class GraphIndex {
 
   rebuild(graphs: Record<string, IndexedGraph>): StructureChange {
     const change = this.createChange(true)
+
     for (const [nodeId, { parentId }] of this.belongByNode) {
       change.previousParents.set(nodeId, parentId)
       change.affectedParentIds.add(parentId)
@@ -78,6 +79,7 @@ export class GraphIndex {
       this.addToBucket(buckets, nodeId, belong)
       change.affectedParentIds.add(belong.parentId)
     }
+
     this.publishBuckets(buckets)
     return change
   }
@@ -91,12 +93,10 @@ export class GraphIndex {
       const [root, nodeId, field] = keys
       if (root !== GRAPHS) continue
       if (keys.length === 1) return this.rebuild(graphs)
-      if (
-        typeof nodeId === 'string' &&
-        (keys.length === 2 || field === 'belong' || field === 'type')
-      ) {
-        candidates.add(nodeId)
-      }
+      if (typeof nodeId !== 'string') continue
+      if (keys.length !== 2 && field !== 'belong' && field !== 'type') continue
+
+      candidates.add(nodeId)
     }
 
     const change = this.createChange(false)
@@ -104,6 +104,7 @@ export class GraphIndex {
     for (const nodeId of candidates) {
       this.reconcile(nodeId, this.readBelong(graphs[nodeId]), change, buckets)
     }
+
     this.publishBuckets(buckets)
     return change
   }
@@ -122,19 +123,15 @@ export class GraphIndex {
 
   private readBelong(graph?: IndexedGraph): NodeBelong | undefined {
     if (graph?.type !== 'node') return
+
     const { belong } = graph
     if (!belong || typeof belong !== 'object') return
     if (!('parentId' in belong) || !('index' in belong)) return
 
     const { parentId, index } = belong
-    if (
-      typeof parentId !== 'string' ||
-      !parentId ||
-      typeof index !== 'string' ||
-      !index
-    ) {
-      return
-    }
+    if (typeof parentId !== 'string' || !parentId) return
+    if (typeof index !== 'string' || !index) return
+
     return Object.freeze({ parentId, index })
   }
 
@@ -145,15 +142,18 @@ export class GraphIndex {
     buckets: ParentBuckets,
   ) {
     const previous = this.belongByNode.get(nodeId)
-    if (previous?.parentId === next?.parentId && previous?.index === next?.index)
+    if (previous?.parentId === next?.parentId && previous?.index === next?.index) {
       return
+    }
 
     this.recordChange(change, nodeId, previous, next)
+
     if (previous) {
       this.belongByNode.delete(nodeId)
       this.editBucket(buckets, previous.parentId).delete(nodeId)
       change.affectedParentIds.add(previous.parentId)
     }
+
     if (next) {
       this.addToBucket(buckets, nodeId, next)
       change.affectedParentIds.add(next.parentId)

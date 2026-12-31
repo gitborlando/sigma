@@ -1,0 +1,1 @@
+ALTER TABLE "files" ADD COLUMN "doc_epoch" integer DEFAULT 1 NOT NULL;

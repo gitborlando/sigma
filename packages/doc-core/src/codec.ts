@@ -26,6 +26,7 @@ export class YDocCodec {
   static readMetaName(yDoc: Y.Doc): string | undefined {
     const meta = yDoc.getMap(DOC_MAP_KEY).get('meta')
     if (!(meta instanceof Y.Map)) return
+
     const name = meta.get('name')
     return typeof name === 'string' ? name : undefined
   }
@@ -36,6 +37,7 @@ export class YDocCodec {
 
   static encode(doc: S.Doc) {
     const { yDoc } = YDocCodec.create(doc)
+
     try {
       return Y.encodeStateAsUpdate(yDoc)
     } finally {

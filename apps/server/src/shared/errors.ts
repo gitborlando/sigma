@@ -22,9 +22,9 @@ export class HttpError extends Error {
 type ValidationResult = { success: true } | { success: false; error: ZodError }
 
 export const validateRequest = (result: ValidationResult) => {
-  if (!result.success) {
-    throw new HttpError(400, 'INVALID_REQUEST', 'Invalid request', {
-      issues: result.error.issues,
-    })
-  }
+  if (result.success) return
+
+  throw new HttpError(400, 'INVALID_REQUEST', 'Invalid request', {
+    issues: result.error.issues,
+  })
 }

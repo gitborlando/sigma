@@ -3,6 +3,8 @@ import type { Database } from '#server/db/client'
 import { fileDocuments, files, fileUpdates } from '#server/db/schema/index'
 import { HttpError } from '#server/shared/errors'
 
+type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
+
 export class DocumentStore {
   private readonly db: Database
 
@@ -18,6 +20,7 @@ export class DocumentStore {
           .select()
           .from(fileDocuments)
           .where(eq(fileDocuments.fileId, fileId))
+
         if (!document)
           throw new HttpError(404, 'FILE_NOT_FOUND', 'Document not found')
 
@@ -29,6 +32,7 @@ export class DocumentStore {
             and(eq(fileUpdates.fileId, fileId), gt(fileUpdates.seq, snapshotSeq)),
           )
           .orderBy(asc(fileUpdates.seq))
+
         return {
           snapshot,
           updates: rows.map((row) => row.update),
@@ -40,30 +44,36 @@ export class DocumentStore {
     )
   }
 
+  private async lockForAppend(tx: Transaction, fileId: string) {
+    const [file] = await tx
+      .select({ name: files.name, deletedAt: files.deletedAt })
+      .from(files)
+      .where(eq(files.id, fileId))
+      .for('update')
+
+    if (!file) throw new HttpError(404, 'FILE_NOT_FOUND', 'File not found')
+    if (file.deletedAt) throw new HttpError(410, 'FILE_DELETED', 'File is in trash')
+
+    const [document] = await tx
+      .select({ headSeq: fileDocuments.headSeq })
+      .from(fileDocuments)
+      .where(eq(fileDocuments.fileId, fileId))
+      .for('update')
+
+    if (!document) throw new HttpError(404, 'FILE_NOT_FOUND', 'Document not found')
+
+    return { name: file.name, seq: document.headSeq + 1 }
+  }
+
   async appendUpdates(
     fileId: string,
     mergedUpdate: Uint8Array,
     meta?: { name?: string },
   ) {
     return this.db.transaction(async (tx) => {
-      const [file] = await tx
-        .select({ name: files.name, deletedAt: files.deletedAt })
-        .from(files)
-        .where(eq(files.id, fileId))
-        .for('update')
-      if (!file) throw new HttpError(404, 'FILE_NOT_FOUND', 'File not found')
-      if (file.deletedAt)
-        throw new HttpError(410, 'FILE_DELETED', 'File is in trash')
-
-      const [document] = await tx
-        .select({ headSeq: fileDocuments.headSeq })
-        .from(fileDocuments)
-        .where(eq(fileDocuments.fileId, fileId))
-        .for('update')
-      if (!document) throw new HttpError(404, 'FILE_NOT_FOUND', 'Document not found')
-
-      const seq = document.headSeq + 1
+      const { name, seq } = await this.lockForAppend(tx, fileId)
       const now = new Date()
+
       await tx
         .insert(fileUpdates)
         .values({ fileId, seq, update: Buffer.from(mergedUpdate) })
@@ -73,11 +83,9 @@ export class DocumentStore {
         .where(eq(fileDocuments.fileId, fileId))
       await tx
         .update(files)
-        .set({
-          editedAt: now,
-          name: meta?.name === file.name ? undefined : meta?.name,
-        })
+        .set({ editedAt: now, name: meta?.name === name ? undefined : meta?.name })
         .where(and(eq(files.id, fileId), isNull(files.deletedAt)))
+
       return { seq, editedAt: now.toISOString() }
     })
   }
@@ -89,6 +97,7 @@ export class DocumentStore {
         .from(fileDocuments)
         .where(eq(fileDocuments.fileId, fileId))
         .for('update')
+
       if (!document) throw new HttpError(404, 'FILE_NOT_FOUND', 'Document not found')
       if (expectedSeq < document.snapshot) return
       if (expectedSeq > document.head)

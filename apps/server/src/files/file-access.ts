@@ -36,6 +36,7 @@ export class FileAccess {
     allowDeleted = false,
   ) {
     const [file] = await this.db.select().from(files).where(eq(files.id, fileId))
+
     if (!file || (file.deletedAt && file.ownerId !== actor?.id)) {
       throw new HttpError(404, 'FILE_NOT_FOUND', 'File not found')
     }
@@ -51,6 +52,7 @@ export class FileAccess {
     if (!actor && (required === 'owner' || file.visibility === 'private')) {
       throw new HttpError(401, 'UNAUTHORIZED', 'Sign in required')
     }
+
     throw new HttpError(403, 'FORBIDDEN', 'Insufficient file permissions')
   }
 }

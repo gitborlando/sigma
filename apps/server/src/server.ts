@@ -28,15 +28,19 @@ export const createServerRuntime = ({
   })
   const server = createServer(getRequestListener(services.app.fetch))
   const sockets = mountUpgrade(server, services.collab, config.publicOrigin)
+
   const close = async () => {
     sockets.stop()
     const stopped = server[Symbol.asyncDispose]()
+
     await using resources = new AsyncDisposableStack()
     resources.defer(database.close)
     resources.defer(() => storage.dispose())
     resources.defer(() => stopped)
     resources.defer(sockets.close)
+
     await services.collab.destroy()
   }
+
   return { ...services, server, close }
 }

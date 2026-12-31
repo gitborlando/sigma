@@ -3,6 +3,17 @@ import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
 export type OrderedEntry = { readonly id: string; readonly index: string }
 
 export class OrderKey {
+  static isValid(key: string): boolean {
+    if (!key || /[^0-9A-Za-z]/.test(key)) return false
+
+    try {
+      generateKeyBetween(key, null)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   static compare(firstKey: string, secondKey: string) {
     if (firstKey < secondKey) return -1
     if (firstKey > secondKey) return 1
@@ -60,6 +71,7 @@ export class OrderKey {
     const siblingIds = new Set(siblings.map(({ id }) => id))
     const moving = new Set(movingIds)
     if (moving.size !== movingIds.length) throw new Error('Duplicate moving ID')
+
     for (const id of moving) {
       if (!siblingIds.has(id)) throw new Error(`Moving ID is not a sibling: ${id}`)
     }
@@ -73,8 +85,9 @@ export class OrderKey {
     incomingIds: readonly string[],
   ) {
     const incoming = new Set(incomingIds)
-    if (incoming.size !== incomingIds.length)
+    if (incoming.size !== incomingIds.length) {
       throw new Error('Duplicate incoming ID')
+    }
 
     let previousKey: string | undefined
     for (const { id, index } of siblings) {

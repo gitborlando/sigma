@@ -19,13 +19,13 @@ export const createAssetRoutes = (
   new Hono()
     .post('/files/:id/assets', idParam, createBody, async (context) => {
       const actor = await sessions.getActor(context.req.raw.headers)
-      return context.json(
-        await service.create(
-          actor,
-          context.req.valid('param').id,
-          context.req.valid('json'),
-        ),
+      const registration = await service.create(
+        actor,
+        context.req.valid('param').id,
+        context.req.valid('json'),
       )
+
+      return context.json(registration)
     })
     .put('/assets/:id/upload', idParam, async (context) => {
       const actor = await sessions.getActor(context.req.raw.headers)
@@ -34,13 +34,14 @@ export const createAssetRoutes = (
         context.req.valid('param').id,
         context.req.raw.body,
       )
+
       return context.json({ ok: true })
     })
     .post('/assets/:id/complete', idParam, async (context) => {
       const actor = await sessions.getActor(context.req.raw.headers)
-      return context.json(
-        await service.complete(actor, context.req.valid('param').id),
-      )
+      const asset = await service.complete(actor, context.req.valid('param').id)
+
+      return context.json(asset)
     })
     .get('/assets/:id/content', idParam, async (context) => {
       const actor = await sessions.getActor(context.req.raw.headers)
@@ -48,6 +49,7 @@ export const createAssetRoutes = (
         actor,
         context.req.valid('param').id,
       )
+
       return new Response(body, {
         headers: {
           'Content-Type': mimeType,

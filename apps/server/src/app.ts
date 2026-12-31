@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { type ErrorHandler, Hono } from 'hono'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { HTTPException } from 'hono/http-exception'
 import { AssetService } from '#server/assets/asset-service'
@@ -64,6 +64,7 @@ export const createApplication = ({
   const documents = new DocumentService(access, collab)
   const files = new FileService(db, access, storage, collab, documents)
   const assets = new AssetService(db, access, storage)
+
   const app = new Hono().route(
     '/api',
     createApiRoutes(config, sessions, files, assets),
@@ -73,42 +74,47 @@ export const createApplication = ({
     app.route('/api/dev-auth', createDevAuthRoutes(auth))
   }
 
-  const root = config.webDistPath
-  if (root) {
-    app.get(
-      '*',
-      (context, next) => {
-        const path = context.req.path
-        if (path === '/api' || path.startsWith('/api/') || path === '/collab')
-          return context.notFound()
-        return next()
-      },
-      serveStatic({ root }),
-      serveStatic({ root, path: 'index.html' }),
-    )
-  }
+  if (config.webDistPath) app.route('/', createWebRoutes(config.webDistPath))
   app.notFound((context) =>
     context.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404),
   )
+  app.onError(handleError)
 
-  app.onError((error, context) => {
-    if (error instanceof HttpError) {
-      const { status, code, message, details } = error
-      return context.json({ error: { code, message, details } }, status)
-    }
-    if (error instanceof HTTPException) {
-      return context.json(
-        { error: { code: 'HTTP_ERROR', message: error.message } },
-        error.status,
-      )
-    }
-    console.error(error)
-    return context.json(
-      { error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
-      500,
-    )
-  })
   return { app, documents, collab }
+}
+
+const createWebRoutes = (root: string) =>
+  new Hono().get(
+    '*',
+    (context, next) => {
+      const path = context.req.path
+      if (path === '/api' || path.startsWith('/api/') || path === '/collab')
+        return context.notFound()
+
+      return next()
+    },
+    serveStatic({ root }),
+    serveStatic({ root, path: 'index.html' }),
+  )
+
+const handleError: ErrorHandler = (error, context) => {
+  if (error instanceof HttpError) {
+    const { status, code, message, details } = error
+    return context.json({ error: { code, message, details } }, status)
+  }
+
+  if (error instanceof HTTPException) {
+    return context.json(
+      { error: { code: 'HTTP_ERROR', message: error.message } },
+      error.status,
+    )
+  }
+
+  console.error(error)
+  return context.json(
+    { error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
+    500,
+  )
 }
 
 export const createApp = (deps: AppDependencies) => createApplication(deps).app

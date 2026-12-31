@@ -46,6 +46,7 @@ export class DevAuthService {
           const { internalAdapter } = context.context
           const { account } = context.body
           const email = `${account}@dev.sigma.invalid`
+
           const existing = await internalAdapter.findUserByEmail(email)
           const user =
             existing?.user ??
@@ -65,6 +66,7 @@ export class DevAuthService {
 
 export const createAuth = (db: Database, config: Config) => {
   const { googleClientId, googleClientSecret } = config
+
   return betterAuth({
     database: drizzleAdapter(db, { provider: 'pg', schema }),
     secret: config.betterAuthSecret,

@@ -29,6 +29,7 @@ const setup = () => {
       visibility: 'private',
       coverAssetId: null,
       coverSeq: 0,
+      docEpoch: 1,
       createdAt: '',
       editedAt: '',
       deletedAt: null,

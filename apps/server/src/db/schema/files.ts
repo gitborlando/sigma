@@ -27,6 +27,7 @@ export const files = pgTable(
     visibility: fileVisibility('visibility').notNull().default('private'),
     coverAssetId: uuid('cover_asset_id'),
     coverSeq: integer('cover_seq').notNull().default(0),
+    docEpoch: integer('doc_epoch').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 })
       .notNull()
       .defaultNow(),

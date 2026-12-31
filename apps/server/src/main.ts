@@ -12,9 +12,11 @@ const storage =
     : new LocalObjectStorage(config.localStoragePath)
 const database = createDatabase(config.databaseUrl)
 const runtime = createServerRuntime({ database, config, storage })
+
 const shutdown = Promise.withResolvers<void>()
 process.once('SIGINT', shutdown.resolve)
 process.once('SIGTERM', shutdown.resolve)
+
 try {
   runtime.server.listen(config.port)
   await once(runtime.server, 'listening')
