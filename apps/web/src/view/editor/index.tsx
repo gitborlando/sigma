@@ -18,16 +18,17 @@ import { EditorContext, useGlobal } from 'src/view/hooks/use-services'
 export const EditorComp: FC<{ demo?: EditorDemo }> = ({ demo }) => {
   const navigate = useNavigate()
   const [retryKey, setRetryKey] = useState(0)
-  const { fileId, templateId } = useParams<{ fileId: string; templateId: string }>()
+  const { fileId, templateId, draftId } = useParams()
   const retry = () => setRetryKey((key) => key + 1)
   const home = () => navigate('/')
   return (
     <ErrorBoundary
-      key={`${fileId}:${templateId}:${demo?.id}:${retryKey}`}
+      key={`${fileId}:${templateId}:${draftId}:${demo?.id}:${retryKey}`}
       fallback={<ErrorPage onRetry={retry} onHome={home} />}>
       <EditorWorkspace
         demo={demo}
         fileId={fileId}
+        draftId={draftId}
         templateId={templateId}
         retry={retry}
         home={home}
@@ -39,20 +40,21 @@ export const EditorComp: FC<{ demo?: EditorDemo }> = ({ demo }) => {
 type WorkspaceProps = {
   demo?: EditorDemo
   fileId?: string
+  draftId?: string
   templateId?: string
   retry: () => void
   home: () => void
 }
 
 const EditorWorkspace = observer(
-  ({ demo, fileId, templateId, retry, home }: WorkspaceProps) => {
+  ({ demo, fileId, templateId, draftId, retry, home }: WorkspaceProps) => {
     const global = useGlobal()
     const template = findDesignTemplate(templateId)
     const [editor, setEditor] = useState<Editor | null>(null)
     const [failed, setFailed] = useState(false)
 
     useEffect(() => {
-      if (!demo && !fileId && !template) return
+      if (!demo && !fileId && !template && !draftId) return
 
       let disposed = false
       const editor = new Editor(global)
@@ -61,6 +63,10 @@ const EditorWorkspace = observer(
         if (template) {
           await session.openLocalDraft(`template:${template.id}`, () =>
             template.create(editor.resolve('docCreator')),
+          )
+        } else if (draftId) {
+          await session.openLocalDraft(`file:${draftId}`, () =>
+            editor.resolve('docCreator').doc(),
           )
         } else if (demo) {
           const doc = demo.create(editor.resolve('docCreator'))
@@ -92,7 +98,7 @@ const EditorWorkspace = observer(
         clearTimeout(timer)
         editor.dispose()
       }
-    }, [demo, fileId, global, template])
+    }, [demo, fileId, global, template, draftId])
 
     if (templateId && !template) return <Navigate to='/' replace />
     const session = editor?.resolve('session')

@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { serveStatic } from '@hono/node-server/serve-static'
 import { HTTPException } from 'hono/http-exception'
 import { AssetService } from '#server/assets/asset-service'
 import { createAssetRoutes } from '#server/assets/routes'
@@ -71,6 +72,24 @@ export const createApplication = ({
   if (DevAuthService.enabled(config)) {
     app.route('/api/dev-auth', createDevAuthRoutes(auth))
   }
+
+  const root = config.webDistPath
+  if (root) {
+    app.get(
+      '*',
+      (context, next) => {
+        const path = context.req.path
+        if (path === '/api' || path.startsWith('/api/') || path === '/collab')
+          return context.notFound()
+        return next()
+      },
+      serveStatic({ root }),
+      serveStatic({ root, path: 'index.html' }),
+    )
+  }
+  app.notFound((context) =>
+    context.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404),
+  )
 
   app.onError((error, context) => {
     if (error instanceof HttpError) {

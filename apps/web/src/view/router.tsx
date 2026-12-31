@@ -49,6 +49,7 @@ const routes = [
       ]
     : []),
   { path: '/', element: <HomeComp /> },
+  { path: '/draft/:draftId', element: <EditorComp /> },
   { path: '/fileId/:fileId', element: <EditorComp /> },
   { path: '/template/:templateId', element: <EditorComp /> },
   { path: '*', element: <Navigate to='/' /> },

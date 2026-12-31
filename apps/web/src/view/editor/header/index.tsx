@@ -33,6 +33,7 @@ import { EditorHeaderZoomComp } from 'src/view/editor/header/zoom'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { CommandPaletteButton } from 'src/view/editor/command-palette'
 import { Collaborators } from 'src/view/editor/header/collaborators'
+import { SaveDraft, SharePopover } from 'src/view/editor/header/share'
 
 export const EditorHeaderComp: FC<{}> = observer(({}) => {
   const { stageViewport, stageCreate } = useEditorServices()
@@ -71,6 +72,7 @@ export const EditorHeaderComp: FC<{}> = observer(({}) => {
       <G center horizontal gap='var(--space-md)' jc='flex-end'>
         <CommandPaletteButton />
         <Collaborators />
+        <SharePopover />
         <EditorHeaderHistoryComp />
         <EditorHeaderSettingComp />
         <EditorHeaderZoomComp />
@@ -93,7 +95,10 @@ const SessionStatusComp = observer(() => {
         <Text role='status' tone='secondary' className={cls('badge')}>
           {label}
         </Text>
-        {state === 'local-saved' && <ResetDraft />}
+        {state === 'local-saved' && session.sessionId.startsWith('template:') && (
+          <ResetDraft />
+        )}
+        {state === 'local-saved' && <SaveDraft />}
       </G>
     )
   }

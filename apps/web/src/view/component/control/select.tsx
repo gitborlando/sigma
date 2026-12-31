@@ -15,6 +15,7 @@ export interface SelectProps extends Omit<
   defaultValue?: string
   placeholder?: string
   disabled?: boolean
+  portalled?: boolean
   size?: 'xs' | 'sm' | 'md' | 'lg'
   onChange?: (value: string) => void
 }
@@ -28,6 +29,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
       defaultValue,
       placeholder,
       disabled,
+      portalled = true,
       size = 'sm',
       onChange,
       ...rest
@@ -74,7 +76,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
           </ArkSelect.Trigger>
         </ArkSelect.Control>
         <ArkSelect.HiddenSelect />
-        <Portal>
+        <Portal disabled={!portalled}>
           <ArkSelect.Positioner className={cls('positioner')}>
             <ArkSelect.Content className={cls('content')} data-size={size}>
               {options.map((option) => (

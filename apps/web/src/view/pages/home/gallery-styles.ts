@@ -4,6 +4,9 @@ import { classes } from 'src/view/styles/classes'
 export const sectionCls = classes(css`
   @layer local-components {
     padding: var(--space-2xl);
+    &-filters {
+      margin-bottom: var(--space-xl);
+    }
     & h2 {
       margin: 0 0 var(--space-md);
       color: var(--text-primary);
@@ -66,6 +69,14 @@ export const cardCls = classes(css`
       display: grid;
       gap: var(--space-sm);
       padding: var(--space-xl);
+    }
+    &-visibility {
+      position: absolute;
+      top: var(--space-md);
+      right: var(--space-md);
+      padding: var(--space-xs) var(--space-md);
+      background: var(--bg-surface);
+      border-radius: var(--radius-sm);
     }
   }
 `)

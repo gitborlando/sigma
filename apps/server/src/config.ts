@@ -27,6 +27,7 @@ const environment = z
       .default('postgresql://sigma:sigma@localhost:5432/sigma'),
     BETTER_AUTH_SECRET: optionalText,
     ENABLE_DEV_LOGIN: flag,
+    WEB_DIST_PATH: optionalText,
     GOOGLE_CLIENT_ID: optionalText,
     GOOGLE_CLIENT_SECRET: optionalText,
     STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
@@ -74,6 +75,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     betterAuthSecret:
       settings.BETTER_AUTH_SECRET ?? 'sigma-development-only-session-secret',
     enableDevLogin: settings.ENABLE_DEV_LOGIN,
+    webDistPath: settings.WEB_DIST_PATH,
     googleClientId: settings.GOOGLE_CLIENT_ID,
     googleClientSecret: settings.GOOGLE_CLIENT_SECRET,
     googleEnabled: Boolean(

@@ -132,7 +132,7 @@ component/
 补充基础 Token：`--space-xs/sm/md/lg/xl/2xl`、`--font-size-xs/sm/md/lg/xl`、
 `--icon-size-sm`、`--line-height-head`、`--border-width`、`--divider-width`、`--menu-width`（180px）、`--floating-panel-width`（240px）、`--font-weight-heading`（600）。
 
-浮窗层级从 `--z-panel`（100）起按交互顺序排列，并限制在 `--z-dropdown` 下；下拉菜单通过 Portal 展示。
+浮窗层级从 `--z-panel`（100）起按交互顺序排列，并限制在 `--z-dropdown` 下；下拉菜单默认通过 Portal 展示。`Popover` 内嵌 `Select` 时设 `portalled={false}`，让选项留在浮层内。
 业务包装 `src/view/editor/common/editor-panel.tsx` 兼容原面板 API，负责自动弹出菜单与持久化（坐标仅拖拽结束写入）；上传入口位于 `src/view/editor/common/uploader.tsx`。
 
 ## 4. 极简组件骨架

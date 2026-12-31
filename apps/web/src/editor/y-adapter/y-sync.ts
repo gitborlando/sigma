@@ -5,7 +5,7 @@ import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { AuthAPI } from 'src/global/api/auth'
 import { ApiError, NetworkError } from 'src/global/api/client'
 import { CollabAPI, type CollabConnection } from 'src/global/api/collab'
-import { FileAPI, type FileRole } from 'src/global/api/file'
+import { FileAPI, type FileRole, type FileDto } from 'src/global/api/file'
 import { StorageAPI } from 'src/global/api/storage'
 import { AssetStore } from 'src/global/resource/asset-store'
 import { DOC_MAP_KEY } from 'src/shared/constant'
@@ -34,6 +34,8 @@ const receipt = z.discriminatedUnion('type', [
 
 export class YSync extends Service {
   @observable status: SyncStatus = 'syncing'
+  @observable role?: FileRole
+  @observable visibility?: FileDto['visibility']
   private session?: CloudSession
   private connection?: CollabConnection
   private connected = false
@@ -64,6 +66,18 @@ export class YSync extends Service {
     this.status = status
   }
 
+  @action private setAccess(role?: FileRole, visibility?: FileDto['visibility']) {
+    this.role = role
+    this.visibility = visibility
+  }
+
+  async updateVisibility(visibility: FileDto['visibility']) {
+    const session = this.session
+    if (!session || this.role !== 'owner') return
+    const file = await this.fileAPI.updateFile(session.fileId, { visibility })
+    if (this.session === session) this.setAccess(this.role, file.visibility)
+  }
+
   async setup(
     fileId: string,
     onConnected: CloudSession['onConnected'],
@@ -83,7 +97,10 @@ export class YSync extends Service {
       const user = await this.authAPI.getUser()
       if (this.session !== session) return false
       session.account = user?.id ?? 'guest'
-      role = (await this.fileAPI.getFile(fileId)).role
+      const file = await this.fileAPI.getFile(fileId)
+      if (this.session !== session) return false
+      role = file.role
+      this.setAccess(role, file.visibility)
     } catch (error) {
       if (!(error instanceof NetworkError)) throw error
     }
@@ -193,8 +210,9 @@ export class YSync extends Service {
       const user = await this.authAPI.getUser()
       if ((user?.id ?? 'guest') !== session.account)
         throw new ApiError(401, 'ACCOUNT_CHANGED', 'Account changed')
-      const { role } = await this.fileAPI.getFile(session.fileId)
+      const { role, visibility } = await this.fileAPI.getFile(session.fileId)
       if (this.session !== session) return
+      this.setAccess(role, visibility)
       await this.yDoc.persistence!.set('role', role)
       if (this.session !== session) return
       this.yDoc.setReadOnlyReason(role === 'viewer' ? 'permission' : null)
@@ -306,6 +324,7 @@ export class YSync extends Service {
   close() {
     if (!this.session) return
     this.session = undefined
+    this.setAccess()
     window.removeEventListener('online', this.reauthorize)
     this.unsubscribe?.()
     this.unsubscribe = undefined

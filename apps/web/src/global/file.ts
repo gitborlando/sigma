@@ -2,31 +2,84 @@ import autoBind from 'auto-bind'
 import { AuthAPI } from 'src/global/api/auth'
 import { Service, inject } from '@gitborlando/di-service'
 import { FileAPI } from 'src/global/api/file'
-import { DocCreator } from 'src/editor/doc/creator'
-import { mock_doc } from 'src/editor/doc/mock'
+import { DocJsonParser, YDocCodec } from '@sigma/doc-core'
+import { AssetRef, StorageAPI } from 'src/global/api/storage'
+import { AssetStore } from 'src/global/resource/asset-store'
+import { t } from 'src/shared/i18n'
 import { ThumbnailStore } from 'src/global/resource/thumbnail-store'
-import { clearDocument } from 'y-indexeddb'
+import { clearDocument, IndexeddbPersistence } from 'y-indexeddb'
 
 export class FileAction extends Service {
   constructor(
-    private readonly docCreator = inject(DocCreator),
     private readonly fileAPI = inject(FileAPI),
     private readonly authAPI = inject(AuthAPI),
     private readonly thumbnailStore = inject(ThumbnailStore),
+    private readonly assetStore = inject(AssetStore),
+    private readonly storageAPI = inject(StorageAPI),
   ) {
     super()
     autoBind(this)
   }
 
-  async newFile(isMock: boolean) {
-    const doc = isMock ? mock_doc(this.docCreator) : this.docCreator.doc()
-    return this.fileAPI.createFile({ id: crypto.randomUUID(), json: doc })
+  newFile() {
+    return this.fileAPI.createFile()
   }
 
-  async deleteFile(id: string) {
+  async importJsonDoc(rawText: string) {
+    const parsed = DocJsonParser.parse(JSON.parse(rawText))
+    if (!parsed.success) {
+      if (parsed.stage === 'integrity') throw new Error(t('invalid graph'))
+      throw new Error(
+        t('invalid schema', { path: parsed.issues[0].path.join('.') || '$' }),
+      )
+    }
+    const { doc } = parsed
+    if (this.authAPI.getCachedUser()) {
+      const file = await this.fileAPI.createFile({ json: doc })
+      return { mode: 'cloud', id: file.id } as const
+    }
+
+    const id = crypto.randomUUID()
+    const { yDoc } = YDocCodec.create(doc)
+    const persistence = new IndexeddbPersistence(`draft:file:${id}`, yDoc)
+    try {
+      await persistence.whenSynced
+      return { mode: 'draft', id } as const
+    } finally {
+      await persistence.destroy()
+      yDoc.destroy()
+    }
+  }
+
+  async promoteDraftToCloud(doc: S.Doc) {
+    const assetIds = new Set<string>()
+    for (const graph of Object.values(doc.graphs)) {
+      if (graph.type === 'page') continue
+      for (const fill of [...graph.fills, ...graph.stroke.fills]) {
+        if (fill.type !== 'image') continue
+        const id = AssetRef.parse(fill.url)
+        if (id) assetIds.add(id)
+      }
+    }
+    const created = await this.fileAPI.createFile({ json: doc })
+    await this.assetStore.promoteAssets(assetIds, created.id, this.storageAPI)
+    return created
+  }
+
+  deleteFile(id: string) {
+    return this.fileAPI.deleteFile(id)
+  }
+
+  restoreFile(id: string) {
+    return this.fileAPI.restoreFile(id)
+  }
+
+  async permanentDeleteFile(id: string) {
     const account = this.authAPI.getCachedUser()?.id ?? 'guest'
-    await this.fileAPI.deleteFile(id)
-    await this.thumbnailStore.delete(id)
-    await clearDocument(`cloud:${account}:${id}`)
+    await this.fileAPI.permanentDeleteFile(id)
+    await Promise.all([
+      this.thumbnailStore.delete(id),
+      clearDocument(`cloud:${account}:${id}`),
+    ])
   }
 }
