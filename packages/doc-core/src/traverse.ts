@@ -1,15 +1,15 @@
-import { type AnyObject } from '@gitborlando/utils'
-import { DocGuards } from 'src/editor/doc/guards'
-import { GraphIndex } from 'src/editor/doc/graph-index'
+import type * as S from '#doc-core/model'
+import { DocGuards } from '#doc-core/guards'
+import { GraphIndex } from '#doc-core/graph-index'
 
-export type GraphTraverseOptions<ExtendCtx extends AnyObject = {}> = {
+export type GraphTraverseOptions<ExtendCtx extends object = {}> = {
   getDoc: () => S.Doc
   enter?: (ctx: GraphTraverseContext<ExtendCtx>) => boolean | void
   leave?: (ctx: GraphTraverseContext<ExtendCtx>) => void
   getChildIds?: (parentId: string) => readonly string[]
 }
 
-export type GraphTraverseContext<ExtendCtx extends AnyObject = {}> = {
+export type GraphTraverseContext<ExtendCtx extends object = {}> = {
   doc: S.Doc
   graph: S.Graph
   depth: number
@@ -22,8 +22,12 @@ export type GraphTraverseContext<ExtendCtx extends AnyObject = {}> = {
   forwardCtx?: GraphTraverseContext<ExtendCtx>
 } & ExtendCtx
 
-export class GraphTraverser<ExtendCtx extends AnyObject = {}> {
-  constructor(private readonly options: GraphTraverseOptions<ExtendCtx>) {}
+export class GraphTraverser<ExtendCtx extends object = {}> {
+  private readonly options: GraphTraverseOptions<ExtendCtx>
+
+  constructor(options: GraphTraverseOptions<ExtendCtx>) {
+    this.options = options
+  }
 
   traverse(ids: readonly string[]) {
     const { getDoc, getChildIds } = this.options

@@ -4,7 +4,7 @@ import { Service, inject } from '@gitborlando/di-service'
 import { FileAPI } from '@sigma/api'
 import { DocCreator } from 'src/editor/doc/creator'
 import { mock_doc } from 'src/editor/doc/mock'
-import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
+import { YDocCodec } from '@sigma/doc-core'
 import { ThumbnailStore } from 'src/global/resource/thumbnail-store'
 import { IndexeddbPersistence } from 'y-indexeddb'
 

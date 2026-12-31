@@ -1,5 +1,7 @@
+import type * as S from '#doc-core/model'
 import { YPlain, type YPlainOptions } from '@gitborlando/y-plain'
-import { DOC_MAP_KEY, GRAPHS } from 'src/shared/constant'
+import { DOC_MAP_KEY, GRAPHS } from '#doc-core/constants'
+import { DocIntegrity } from '#doc-core/integrity'
 import * as Y from 'yjs'
 
 export class YDocCodec {
@@ -19,6 +21,17 @@ export class YDocCodec {
     if (root.size === 0 && seed) return new YPlain(root, seed, YDocCodec.options)
 
     return new YPlain<S.Doc>(root, undefined, YDocCodec.options)
+  }
+
+  static readMetaName(yDoc: Y.Doc): string | undefined {
+    const meta = yDoc.getMap(DOC_MAP_KEY).get('meta')
+    if (!(meta instanceof Y.Map)) return
+    const name = meta.get('name')
+    return typeof name === 'string' ? name : undefined
+  }
+
+  static inspectYDoc(yDoc: Y.Doc) {
+    return DocIntegrity.inspect(this.open(yDoc).state)
   }
 
   static encode(doc: S.Doc) {

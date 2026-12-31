@@ -5,6 +5,7 @@
     "moduleResolution": "NodeNext",
     "lib": ["ESNext"],
     "types": ["node"],
+    "erasableSyntaxOnly": true,
     "noEmit": true
   },
   "include": ["src", "tests", "vitest.config.ts"]

@@ -1,12 +1,8 @@
+import type { IMRect } from '@sigma/doc-core'
 import { AABB, Angle, type IXY, XY } from '@gitborlando/geo'
 import { IMatrix, Matrix } from 'src/editor/geometry/matrix'
 
-export interface IMRect {
-  width: number
-  height: number
-  matrix: IMatrix
-  aspectRatio: number
-}
+export type { IMRect } from '@sigma/doc-core'
 
 /**
  * MRect: Matrix Rect

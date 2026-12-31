@@ -1,4 +1,5 @@
-import { DocGuards } from 'src/editor/doc/guards'
+import type * as S from '#doc-core/model'
+import { DocGuards } from '#doc-core/guards'
 
 export type DocIntegrityIssue = {
   severity: 'repairable' | 'fatal'

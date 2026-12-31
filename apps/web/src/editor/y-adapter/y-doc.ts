@@ -11,10 +11,13 @@ import {
   runInAction,
   type IAtom,
 } from 'mobx'
-import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
+import {
+  YDocCodec,
+  type StructureChange,
+  DocIntegrity,
+  type DocIntegrityReport,
+} from '@sigma/doc-core'
 import { DocIndex } from 'src/editor/doc/doc-index'
-import type { StructureChange } from 'src/editor/doc/graph-index'
-import { DocIntegrity, type DocIntegrityReport } from 'src/editor/doc/integrity'
 import { GRAPHS, Y_STATE_LOCAL_ORIGIN } from 'src/shared/constant'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import * as Y from 'yjs'

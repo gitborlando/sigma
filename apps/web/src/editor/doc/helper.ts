@@ -5,7 +5,7 @@ import { type IMRect, Matrix, MRect } from 'src/editor/geometry'
 import { getNodeRenderMatrix } from 'src/editor/geometry/matrix'
 import { mergeOverrideArray } from 'src/shared/export'
 import { DocFinder } from 'src/editor/doc/finder'
-import { DocGuards } from 'src/editor/doc/guards'
+import { DocGuards } from '@sigma/doc-core'
 import { DocIndex } from 'src/editor/doc/doc-index'
 
 export class DocHelper extends Service {

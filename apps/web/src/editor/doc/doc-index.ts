@@ -2,11 +2,7 @@ import { Service } from '@gitborlando/di-service'
 import autoBind from 'auto-bind'
 import type { YPlainPatch } from '@gitborlando/y-plain'
 import { createAtom, runInAction, type IAtom } from 'mobx'
-import {
-  GraphIndex,
-  type IndexedGraph,
-  type StructureChange,
-} from 'src/editor/doc/graph-index'
+import { GraphIndex, type IndexedGraph, type StructureChange } from '@sigma/doc-core'
 
 export class DocIndex extends Service {
   private readonly graphIndex = new GraphIndex()

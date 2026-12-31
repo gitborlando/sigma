@@ -1,0 +1,28 @@
+{
+  "name": "@sigma/doc-core",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#doc-core/*": "./src/*.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@gitborlando/y-plain": "workspace:*",
+    "fractional-indexing": "^4.0.0",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.9.1",
+    "yjs": "^13.6.27"
+  },
+  "peerDependencies": {
+    "yjs": "^13.6.27"
+  }
+}

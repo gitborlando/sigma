@@ -4,11 +4,14 @@ import { Service, inject } from '@gitborlando/di-service'
 import equal from 'fast-deep-equal'
 import { makeObservable } from 'mobx'
 import { DocCreator } from 'src/editor/doc/creator'
-import { DocGuards } from 'src/editor/doc/guards'
+import {
+  DocGuards,
+  OrderKey,
+  type OrderedEntry,
+  GraphTraverser,
+} from '@sigma/doc-core'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocIndex } from 'src/editor/doc/doc-index'
-import { OrderKey, type OrderedEntry } from 'src/editor/doc/order-key'
-import { GraphTraverser } from 'src/editor/doc/traverse'
 import type { IMatrix } from 'src/editor/geometry'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { GRAPHS } from 'src/shared/constant'

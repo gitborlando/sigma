@@ -1,5 +1,5 @@
 import type { YPlain } from '@gitborlando/y-plain'
-import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
+import { YDocCodec } from '@sigma/doc-core'
 import { DOC_MAP_KEY } from 'src/shared/constant'
 import { afterEach, assert, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'

@@ -1,9 +1,7 @@
-import { DocGuards } from 'src/editor/doc/guards'
+import { DocGuards, YDocCodec, GraphIndex } from '@sigma/doc-core'
 import { DocCreator } from 'src/editor/doc/creator'
-import { YDocCodec } from 'src/editor/y-adapter/y-doc-codec'
 import * as Y from 'yjs'
 import { describe, expect, it, vi } from 'vitest'
-import { GraphIndex } from 'src/editor/doc/graph-index'
 
 vi.mock('src/shared/i18n', () => ({ t: (key: string) => key }))
 

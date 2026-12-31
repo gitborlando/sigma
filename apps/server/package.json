@@ -21,6 +21,7 @@
     "@hocuspocus/server": "^4.11.0",
     "@hono/node-server": "^2.2.0",
     "@hono/zod-validator": "^0.9.4",
+    "@sigma/doc-core": "workspace:*",
     "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.7",

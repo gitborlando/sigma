@@ -7,6 +7,8 @@
     "prepare": "simple-git-hooks",
     "dev:web": "pnpm --filter @sigma/web dev",
     "dev:server": "pnpm --filter @sigma/server dev",
+    "typecheck:doc-core": "pnpm --filter @sigma/doc-core typecheck",
+    "test:doc-core": "pnpm --filter @sigma/doc-core test",
     "typecheck:server": "pnpm --filter @sigma/server typecheck",
     "test:server": "pnpm --filter @sigma/server test",
     "build:web": "pnpm --filter @sigma/web build",
@@ -16,6 +18,7 @@
     "edgeone": "pnpm --filter @sigma/web edgeone"
   },
   "devDependencies": {
+    "@sigma/doc-core": "workspace:*",
     "pretty-quick": "^4.2.2",
     "simple-git-hooks": "^2.13.1",
     "tsx": "^4.22.4",

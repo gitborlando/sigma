@@ -8,7 +8,7 @@ import {
   geometryFields,
   type GeometryInfo,
 } from 'src/editor/doc/geometry-fields'
-import { DocGuards } from 'src/editor/doc/guards'
+import { DocGuards } from '@sigma/doc-core'
 import { DocHelper } from 'src/editor/doc/helper'
 import { Select } from 'src/editor/select'
 import { YDoc } from 'src/editor/y-adapter/y-doc'

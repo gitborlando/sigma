@@ -1,5 +1,5 @@
 import { clone } from '@gitborlando/utils'
-import { GraphTraverser, type GraphTraverseContext } from 'src/editor/doc/traverse'
+import { GraphTraverser, type GraphTraverseContext } from '@sigma/doc-core'
 
 type Migration = {
   version: number

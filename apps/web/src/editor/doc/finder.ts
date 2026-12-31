@@ -1,5 +1,5 @@
 import { Service, inject } from '@gitborlando/di-service'
-import { DocGuards } from 'src/editor/doc/guards'
+import { DocGuards } from '@sigma/doc-core'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 
 export class DocFinder extends Service {

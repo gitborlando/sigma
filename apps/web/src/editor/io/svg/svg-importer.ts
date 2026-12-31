@@ -1,6 +1,6 @@
 import { Service, inject } from '@gitborlando/di-service'
 import { DocCreator } from 'src/editor/doc/creator'
-import { OrderKey } from 'src/editor/doc/order-key'
+import { OrderKey } from '@sigma/doc-core'
 import { Matrix } from 'src/editor/geometry'
 import { VectorPath } from 'src/editor/geometry/path'
 import { GraphicAsset } from 'src/editor/io/graphic-asset'

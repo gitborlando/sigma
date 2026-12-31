@@ -343,11 +343,10 @@ export class YPlain<T extends AnyObject = AnyObject> {
   private pendingTransaction?: Y.Transaction
   private pendingOrigin: unknown
 
-  constructor(
-    private yMap: Y.Map<unknown>,
-    initialState?: T,
-    options?: YPlainOptions,
-  ) {
+  private yMap: Y.Map<unknown>
+
+  constructor(yMap: Y.Map<unknown>, initialState?: T, options?: YPlainOptions) {
+    this.yMap = yMap
     if (options?.mutableContainers?.length) {
       this.mutableContainerPaths = new Set(
         options.mutableContainers.map(joinYPlainPath),

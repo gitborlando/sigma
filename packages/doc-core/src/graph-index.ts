@@ -1,8 +1,8 @@
 import type { YPlainPatch } from '@gitborlando/y-plain'
-import { OrderKey, type OrderedEntry } from 'src/editor/doc/order-key'
-import { GRAPHS } from 'src/shared/constant'
+import { OrderKey, type OrderedEntry } from '#doc-core/order-key'
+import { GRAPHS } from '#doc-core/constants'
+import type { NodeBelong } from '#doc-core/model'
 
-export type NodeBelong = { readonly parentId: string; readonly index: string }
 export type IndexedGraph = { id: string; type: string; belong?: unknown }
 export type StructureChange = {
   reset: boolean
@@ -31,7 +31,7 @@ const EMPTY_CHILDREN: readonly never[] = Object.freeze([])
 export class GraphIndex {
   private readonly childrenByParent = new Map<string, readonly OrderedEntry[]>()
   private readonly childIdsByParent = new Map<string, readonly string[]>()
-  private readonly belongByNode = new Map<string, NodeBelong>()
+  private readonly belongByNode = new Map<string, Readonly<NodeBelong>>()
 
   static fromGraphs(graphs: Record<string, IndexedGraph>) {
     const index = new GraphIndex()

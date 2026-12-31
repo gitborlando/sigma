@@ -7,7 +7,7 @@ import { createLine } from 'src/editor/geometry/point'
 import { COLOR, themeColor } from 'src/shared/color'
 import { mergeOverrideArray } from 'src/shared/export'
 import { t } from 'src/shared/i18n'
-import { OrderKey } from 'src/editor/doc/order-key'
+import { OrderKey } from '@sigma/doc-core'
 
 export class DocCreator extends Service {
   constructor() {

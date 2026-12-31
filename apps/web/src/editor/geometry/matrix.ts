@@ -1,13 +1,7 @@
+import type { IMatrix } from '@sigma/doc-core'
 import { AABB, Angle, type IXY, XY } from '@gitborlando/geo'
 
-export type IMatrix = {
-  a: number
-  b: number
-  c: number
-  d: number
-  tx: number
-  ty: number
-}
+export type { IMatrix } from '@sigma/doc-core'
 
 export type IMatrixTuple = [number, number, number, number, number, number]
 

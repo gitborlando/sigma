@@ -1,10 +1,8 @@
 import autoBind from 'auto-bind'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { DocIndex } from 'src/editor/doc/doc-index'
-import type { StructureChange } from 'src/editor/doc/graph-index'
+import { type StructureChange, DocGuards, GraphTraverser } from '@sigma/doc-core'
 import { computed, makeObservable, observable, runInAction } from 'mobx'
-import { DocGuards } from 'src/editor/doc/guards'
-import { GraphTraverser } from 'src/editor/doc/traverse'
 import { Select } from 'src/editor/select'
 import { Service, inject } from '@gitborlando/di-service'
 

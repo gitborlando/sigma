@@ -9,7 +9,7 @@ import {
   type GeometryKey,
   type NumberField,
 } from 'src/editor/doc/geometry-fields'
-import { DocGuards } from 'src/editor/doc/guards'
+import { DocGuards } from '@sigma/doc-core'
 import { DocHelper } from 'src/editor/doc/helper'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { Matrix, MRect } from 'src/editor/geometry'

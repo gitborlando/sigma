@@ -1,4 +1,4 @@
-import { OrderKey, type OrderedEntry } from 'src/editor/doc/order-key'
+import { OrderKey, type OrderedEntry } from '@sigma/doc-core'
 import { describe, expect, it } from 'vitest'
 
 const siblings = [
