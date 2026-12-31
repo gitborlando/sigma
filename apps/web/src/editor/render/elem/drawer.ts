@@ -3,7 +3,6 @@ import { Service, inject } from '@gitborlando/di-service'
 import { AABB, Angle, type IXY, XY } from '@gitborlando/geo'
 import { getSet, iife, match } from '@gitborlando/utils'
 import { VectorPath } from 'src/editor/geometry/path'
-import { StorageAPI } from '@sigma/api'
 import { clamp } from 'es-toolkit'
 import { Matrix } from 'src/editor/geometry'
 import type { Elem } from 'src/editor/render/elem/elem'
@@ -32,7 +31,6 @@ export class ElemDrawer extends Service {
     private readonly setting = inject(Setting),
     private readonly stageViewport = inject(StageViewport),
     private readonly imageMgr = inject(ImageMgr),
-    private readonly storageAPI = inject(StorageAPI),
   ) {
     super()
     autoBind(this)
@@ -273,7 +271,7 @@ export class ElemDrawer extends Service {
 
       case 'image':
         //Todo: rename as storageKey
-        const url = fill.url ? this.storageAPI.getUrl(fill.url) : DEFAULT_FILL_IMAGE
+        const url = fill.url || DEFAULT_FILL_IMAGE
         const image = this.imageMgr.getImage(url)
         if (!image) {
           const elem = this.elem
@@ -364,7 +362,7 @@ export class ElemDrawer extends Service {
   }
 
   private createImagePattern = (fill: S.FillImage) => {
-    const url = fill.url ? this.storageAPI.getUrl(fill.url) : DEFAULT_FILL_IMAGE
+    const url = fill.url || DEFAULT_FILL_IMAGE
     const image = this.imageMgr.getImage(url)
     if (!image) {
       const elem = this.elem

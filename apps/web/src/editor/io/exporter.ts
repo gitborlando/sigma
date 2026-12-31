@@ -4,7 +4,6 @@ import { Service, inject } from '@gitborlando/di-service'
 import { AABB } from '@gitborlando/geo'
 import { createTraverser } from '@gitborlando/toolkit/traverser'
 import { getSet } from '@gitborlando/utils'
-import { StorageAPI } from '@sigma/api'
 import { Matrix } from 'src/editor/geometry'
 import { SvgSerializer } from 'src/editor/io/svg/svg-serializer'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
@@ -12,6 +11,8 @@ import { Elem } from 'src/editor/render/elem/elem'
 import { RenderTree } from 'src/editor/render/tree'
 import { Select } from 'src/editor/select'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
+import { AssetRef, StorageAPI } from 'src/global/api/storage'
+import { AssetStore } from 'src/global/resource/asset-store'
 import { ImageMgr } from 'src/global/resource/image-mgr'
 import { ThumbnailStore } from 'src/global/resource/thumbnail-store'
 import { Uploader } from 'src/global/resource/uploader'
@@ -29,6 +30,7 @@ export class DocExporter extends Service {
     private readonly storageAPI = inject(StorageAPI),
     private readonly uploader = inject(Uploader),
     private readonly thumbnailStore = inject(ThumbnailStore),
+    private readonly assetStore = inject(AssetStore),
   ) {
     super()
     autoBind(this)
@@ -59,44 +61,51 @@ export class DocExporter extends Service {
     this.download(new Blob([json], { type: 'application/json' }), 'json')
   }
 
-  async captureThumbnailDataUrl(maxWidth = 600, maxHeight = 360) {
-    const background = this.pageBackground()
-    const source = await this.renderToCanvas(1, { wholePage: true })
-    if (!source.width || !source.height)
-      throw new Error('Thumbnail canvas unavailable')
-
-    const preview = this.containCanvas(source, maxWidth, maxHeight, background)
-    const webp = preview.toDataURL('image/webp', 0.85)
-    return webp.startsWith('data:image/webp')
-      ? webp
-      : preview.toDataURL('image/jpeg', 0.85)
-  }
-
-  async saveThumbnail(fileId: string) {
-    const generation = ++this.thumbnailGeneration
-    try {
-      const preview = await this.captureThumbnailDataUrl()
-      if (generation === this.thumbnailGeneration)
-        await this.thumbnailStore.set(fileId, preview)
-    } catch {
-      // A failed preview (e.g. an unavailable image) must not block saving.
+  private async captureThumbnail() {
+    const canvas = await this.renderToCanvas('thumbnail')
+    for (const type of ['image/webp', 'image/jpeg']) {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, type, 0.85),
+      )
+      if (blob?.type === type) return blob
     }
+    throw new Error('Thumbnail encoding unavailable')
   }
 
-  async renderToCanvas(scale: 1 | 2 = 1, { wholePage = false } = {}) {
-    const { roots, bounds, background } = this.prepareScene(wholePage)
+  async saveThumbnail(fileId: string, coverSeq: number): Promise<void> {
+    const generation = ++this.thumbnailGeneration
+    const blob = await this.captureThumbnail()
+    const preview = await this.uploader.readAs(
+      new File([blob], 'thumbnail', { type: blob.type }),
+      'DataURL',
+    )
+    if (generation !== this.thumbnailGeneration) return
+
+    await Promise.all([
+      this.thumbnailStore.set(fileId, preview),
+      this.storageAPI.uploadAsset(fileId, blob, { kind: 'thumbnail', coverSeq }),
+    ])
+  }
+
+  async renderToCanvas(output: 1 | 2 | 'thumbnail' = 1) {
+    const thumbnail = output === 'thumbnail'
+    const { roots, bounds, background } = this.prepareScene(thumbnail)
     const readyRoots = await this.prepareImages(roots)
     const canvas = document.createElement('canvas')
-    canvas.width = bounds.width * scale
-    canvas.height = bounds.height * scale
+    canvas.width = thumbnail ? 600 : bounds.width * output
+    canvas.height = thumbnail ? 360 : bounds.height * output
     const ctx = canvas.getContext('2d')!
     if (background) {
       ctx.fillStyle = background
       ctx.fillRect(0, 0, canvas.width, canvas.height)
     }
 
-    ctx.scale(scale, scale)
-    ctx.translate(-bounds.x, -bounds.y)
+    const scale = thumbnail
+      ? Math.min(canvas.width / bounds.width, canvas.height / bounds.height)
+      : output
+    const x = (canvas.width - bounds.width * scale) / 2 - bounds.x * scale
+    const y = (canvas.height - bounds.height * scale) / 2 - bounds.y * scale
+    ctx.setTransform(scale, 0, 0, scale, x, y)
     readyRoots.forEach((root) => this.drawBranch(root, ctx, scale))
     return canvas
   }
@@ -168,8 +177,12 @@ export class DocExporter extends Service {
     const prepareFill = async (fill: S.Fill): Promise<S.Fill> => {
       if (fill.type !== 'image' || !fill.visible) return fill
 
-      const url = this.imageUrl(fill)
-      const embeddedUrl = getSet(imageUrls, url, () => this.embedImage(url))
+      const embeddedUrl = getSet(imageUrls, fill.url, async () => {
+        const assetId = AssetRef.parse(fill.url)
+        if (assetId)
+          await this.assetStore.hydrateLocalUrl(assetId).catch(() => undefined)
+        return this.embedImage(this.imageUrl(fill))
+      })
       return { ...fill, url: await embeddedUrl }
     }
 
@@ -229,31 +242,5 @@ export class DocExporter extends Service {
       `${this.yDoc.doc.meta.name}${suffix}.${extension}`,
       new File([blob], '', { type: blob.type }),
     )
-  }
-
-  private containCanvas(
-    source: HTMLCanvasElement,
-    width: number,
-    height: number,
-    background: string,
-  ) {
-    const preview = document.createElement('canvas')
-    preview.width = width
-    preview.height = height
-    const ctx = preview.getContext('2d')!
-    const scale = Math.min(width / source.width, height / source.height)
-    const scaledWidth = source.width * scale
-    const scaledHeight = source.height * scale
-
-    ctx.fillStyle = background
-    ctx.fillRect(0, 0, width, height)
-    ctx.drawImage(
-      source,
-      (width - scaledWidth) / 2,
-      (height - scaledHeight) / 2,
-      scaledWidth,
-      scaledHeight,
-    )
-    return preview
   }
 }

@@ -1,5 +1,6 @@
 import { css } from '@emotion/css'
 import { observer } from 'mobx-react-lite'
+import { useQuery } from '@tanstack/react-query'
 import { Assets } from 'src/view/assets/assets'
 import { G } from 'src/view/component/primitive/grid'
 import { classes } from 'src/view/styles/classes'
@@ -12,7 +13,11 @@ import { getLanguage, setLanguage, t } from 'src/shared/i18n'
 import { invalidateQuery, QUERY_KEY } from 'src/view/query'
 
 export const HomeHeaderComp = observer(() => {
-  const { fileAction } = useGlobalServices()
+  const { fileAction, authAPI } = useGlobalServices()
+  const { data: user } = useQuery({
+    queryKey: [QUERY_KEY.getUser],
+    queryFn: authAPI.getUser,
+  })
 
   const handleLanguageChange = () => {
     setLanguage(getLanguage() === 'zh' ? 'en' : 'zh')
@@ -36,6 +41,7 @@ export const HomeHeaderComp = observer(() => {
       <G className={cls('right')} horizontal fit center gap={16}>
         <Btn
           variant='solid'
+          disabled={!user}
           onClick={async () => {
             await fileAction.newFile(false)
             invalidateQuery([QUERY_KEY.listFiles])

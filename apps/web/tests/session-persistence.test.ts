@@ -9,7 +9,7 @@ import { autorun } from 'mobx'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
-import { Y_REALTIME_ORIGIN } from 'src/shared/constant'
+import { ApiError, NetworkError } from 'src/global/api/client'
 import { assert, expect, it, vi } from 'vitest'
 
 const creator = new DocCreator()
@@ -34,11 +34,10 @@ it.each([
     session.onCanvasInited()
     yDoc.set(['meta', 'name'], 'edited')
     await session.saveCurrentFile()
-    window.dispatchEvent(new Event('pagehide'))
     dispose()
     if (mode === 'cloud') {
       expect(saveNow).toHaveBeenCalledOnce()
-      expect(canvas.saveThumbnail).toHaveBeenCalledWith('file')
+      expect(canvas.saveThumbnail).toHaveBeenCalledWith('file', 1)
     } else {
       expect(saveNow).not.toHaveBeenCalled()
       expect(canvas.saveThumbnail).not.toHaveBeenCalled()
@@ -47,12 +46,75 @@ it.each([
 )
 
 it('shows a load error without connecting to realtime on a cache miss', async () => {
-  const { session, file, channel } = setupCloud(creator.doc())
-  file.getContent.mockRejectedValue(new Error('offline'))
+  const { session, file, connect } = setupCloud(creator.doc())
+  file.getFile.mockRejectedValue(new NetworkError(new TypeError()))
   expect(await session.openCloudFile('file')).toBeUndefined()
   expect(session.loadState).toBe('error')
   expect(session.loadError).toBe('file load failed')
-  expect(channel.subscribe).not.toHaveBeenCalled()
+  expect(connect).not.toHaveBeenCalled()
+})
+
+it.each([
+  [401, 'file login required'],
+  [403, 'file access denied'],
+  [404, 'file not found'],
+  [410, 'file deleted'],
+] as const)('never falls back to cache after HTTP %i', async (status, message) => {
+  const doc = creator.doc()
+  const first = setupCloud(doc)
+  await first.session.openCloudFile('file')
+  first.dispose()
+  expect(snapshots.has('cloud:user:file')).toBe(true)
+
+  const { session, file, connect } = setupCloud(doc)
+  file.getFile.mockRejectedValue(new ApiError(status, 'HTTP_ERROR', 'denied'))
+  expect(await session.openCloudFile('file')).toBeUndefined()
+  expect(session.loadState).toBe('error')
+  expect(session.loadError).toBe(message)
+  expect(connect).not.toHaveBeenCalled()
+})
+
+it('isolates offline cloud documents by user and file', async () => {
+  const doc = creator.doc()
+  const first = setupCloud(doc, 'editor', 'alice')
+  await first.session.openCloudFile('file')
+  first.dispose()
+  expect(snapshots.has('cloud:alice:file')).toBe(true)
+
+  for (const [userId, fileId] of [
+    ['bob', 'file'],
+    ['alice', 'other'],
+  ]) {
+    const { session, file, connect, dispose } = setupCloud(doc, 'editor', userId)
+    file.getFile.mockRejectedValue(new NetworkError(new TypeError()))
+    expect(await session.openCloudFile(fileId)).toBeUndefined()
+    expect(session.loadState).toBe('error')
+    expect(connect).not.toHaveBeenCalled()
+    dispose()
+  }
+})
+
+it('keeps viewers read-only online and offline without flushing', async () => {
+  const doc = creator.doc()
+  const viewer = setupCloud(doc, 'viewer')
+  await viewer.session.openCloudFile('file')
+  expect(viewer.connect.mock.calls[0][0].readOnly).toBe(true)
+  expect(viewer.yDoc.readOnlyReason).toBe('permission')
+  expect(viewer.session.saveState).toBe('read-only')
+  expect(viewer.session.canUploadAssets).toBe(false)
+  viewer.session.onCanvasInited()
+  await viewer.session.saveCurrentFile()
+  await viewer.sync.saveNow()
+  viewer.dispose()
+  expect(viewer.sendStateless).not.toHaveBeenCalled()
+  expect(viewer.canvas.saveThumbnail).not.toHaveBeenCalled()
+
+  const offline = setupCloud(doc)
+  offline.file.getFile.mockRejectedValue(new NetworkError(new TypeError()))
+  expect(await offline.session.openCloudFile('file')).toEqual(doc)
+  expect(offline.yDoc.readOnlyReason).toBe('permission')
+  expect(offline.session.saveState).toBe('read-only')
+  expect(offline.connect).not.toHaveBeenCalled()
 })
 
 it('reports a failed draft open atomically', async ({ onTestFinished }) => {
@@ -128,23 +190,115 @@ it('restores a draft and resets persistent content, canvas and editing state', a
   expect(canvas.applyChange).toHaveBeenCalledOnce()
 })
 
-it('keeps realtime edits pending until manual save when autosave is off', async () => {
-  vi.useFakeTimers()
-  const { session, sync, setting, yDoc, file } = setupCloud(creator.doc())
+it('keeps remote changes and cache replay synced without flushing or capturing a cover', async () => {
+  const { session, yDoc, remoteOrigin, persisted, sendStateless, canvas } =
+    setupCloud(creator.doc())
   await session.openCloudFile('file')
-  setting.values.autosave = false
-  yDoc.transact(() => yDoc.set(['meta', 'name'], 'remote'), Y_REALTIME_ORIGIN)
-  expect(sync.status).toBe('pending')
-  expect(session.saveState).toBe('cloud-pending')
-  await vi.advanceTimersByTimeAsync(10_000)
-  expect(file.getRevision).not.toHaveBeenCalled()
-  expect(file.saveContent).not.toHaveBeenCalled()
-  await sync.saveNow()
-  expect(file.saveContent).toHaveBeenCalledOnce()
+  session.onCanvasInited()
+  sendStateless.mockClear()
+
+  yDoc.transact(() => yDoc.set(['meta', 'name'], 'peer edit'), remoteOrigin)
   expect(session.saveState).toBe('cloud-synced')
-  yDoc.set(['meta', 'name'], 'last edit')
-  window.dispatchEvent(new Event('pagehide'))
-  expect(file.saveContent).toHaveBeenCalledTimes(2)
+  yDoc.transact(() => yDoc.set(['meta', 'name'], 'cache replay'), yDoc.persistence)
+  expect(session.saveState).toBe('cloud-synced')
+  persisted(2)
+  await Promise.resolve()
+  expect(sendStateless).not.toHaveBeenCalled()
+  expect(canvas.saveThumbnail).not.toHaveBeenCalled()
+})
+
+it('requires a matching persisted receipt covering the latest edit', async () => {
+  const { session, yDoc, sendStateless, persisted } = setupCloud(creator.doc())
+  await session.openCloudFile('file')
+  expect(session.saveState).toBe('cloud-synced')
+  sendStateless.mockClear().mockImplementation(() => {})
+
+  yDoc.set(['meta', 'name'], 'edited')
+  expect(session.saveState).toBe('cloud-pending')
+  persisted(2)
+  const first = JSON.parse(sendStateless.mock.calls[0][0])
+  expect(first).toMatchObject({ type: 'flush', requestId: expect.any(String) })
+  persisted(2, 'unrelated')
+  expect(session.saveState).toBe('cloud-pending')
+  yDoc.set(['meta', 'name'], 'newer edit')
+  persisted(2, first.requestId)
+  expect(session.saveState).toBe('cloud-pending')
+
+  persisted(3)
+  const latest = JSON.parse(sendStateless.mock.calls.at(-1)![0])
+  expect(latest.requestId).not.toBe(first.requestId)
+  persisted(3, latest.requestId)
+  expect(session.saveState).toBe('cloud-synced')
+})
+
+it('waits for the Ctrl+S flush receipt and saves one cover per sequence', async () => {
+  const { session, yDoc, canvas, sendStateless, persisted } = setupCloud(
+    creator.doc(),
+  )
+  await session.openCloudFile('file')
+  session.onCanvasInited()
+  yDoc.set(['meta', 'name'], 'edited')
+  canvas.saveThumbnail.mockClear()
+  sendStateless.mockClear().mockImplementation(() => {})
+  const finished = vi.fn()
+  const saving = session.saveCurrentFile().then(finished)
+  await vi.waitFor(() => expect(sendStateless).toHaveBeenCalledOnce())
+  const flush = JSON.parse(sendStateless.mock.calls[0][0])
+  expect(flush).toMatchObject({ type: 'flush', requestId: expect.any(String) })
+  expect(finished).not.toHaveBeenCalled()
+  expect(canvas.saveThumbnail).not.toHaveBeenCalled()
+
+  persisted(2, flush.requestId)
+  await saving
+  const repeated = session.saveCurrentFile()
+  await vi.waitFor(() => expect(sendStateless).toHaveBeenCalledTimes(2))
+  const next = JSON.parse(sendStateless.mock.calls[1][0])
+  persisted(2, next.requestId)
+  await repeated
+  expect(canvas.saveThumbnail).toHaveBeenCalledWith('file', 2)
+  expect(canvas.saveThumbnail).toHaveBeenCalledOnce()
+})
+
+it('flushes images on reconnect and stops after deletion', async () => {
+  const cloud = setupCloud(creator.doc())
+  await cloud.session.openCloudFile('file')
+  const connection = cloud.connect.mock.calls[0][0]
+  connection.onClose(1006)
+  expect(cloud.sync.status).toBe('error')
+  connection.onSynced()
+  expect(cloud.assets.flushPending).toHaveBeenCalledTimes(2)
+  connection.onClose(4404)
+  expect(cloud.yDoc.readOnlyReason).toBe('deleted')
+  expect(cloud.destroy).toHaveBeenCalledOnce()
+  connection.onSynced()
+  expect(cloud.assets.flushPending).toHaveBeenCalledTimes(2)
+})
+
+it('rechecks the account and role when sharing changes', async () => {
+  const cloud = setupCloud(creator.doc())
+  await cloud.session.openCloudFile('file')
+  cloud.file.getFile.mockResolvedValue({ role: 'viewer' })
+  cloud.connect.mock.calls[0][0].onClose(4403)
+  expect(cloud.session.canUploadAssets).toBe(false)
+  await vi.waitFor(() => expect(cloud.connect).toHaveBeenCalledTimes(2))
+  expect(cloud.auth.getUser).toHaveBeenCalledTimes(2)
+  expect(cloud.yDoc.readOnlyReason).toBe('permission')
+  expect(cloud.connect.mock.calls[1][0].readOnly).toBe(true)
+})
+
+it('reports persistence failures without saving a cover', async () => {
+  const cloud = setupCloud(creator.doc())
+  await cloud.session.openCloudFile('file')
+  cloud.session.onCanvasInited()
+  cloud.sendStateless.mockImplementation((payload) => {
+    const { requestId } = JSON.parse(payload)
+    cloud.connect.mock.calls[0][0].onStateless(
+      JSON.stringify({ type: 'persist-error', code: 'PERSIST_FAILED', requestId }),
+    )
+  })
+  await cloud.session.saveCurrentFile()
+  expect(cloud.sync.status).toBe('error')
+  expect(cloud.canvas.saveThumbnail).not.toHaveBeenCalled()
 })
 
 it('destroys an opening Y.Doc when its owner is disposed during sync', async () => {

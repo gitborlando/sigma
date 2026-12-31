@@ -1,16 +1,18 @@
-import { nanoid } from 'nanoid'
-import { useGlobalServices } from 'src/view/hooks/use-services'
+import { useEditorServices, useGlobalServices } from 'src/view/hooks/use-services'
 
 export const useUpload = () => {
-  const { uploader, storageAPI } = useGlobalServices()
+  const { uploader } = useGlobalServices()
+  const { graphicImporter, session, yDoc } = useEditorServices()
 
   const handleUploadObject = async () => {
+    if (yDoc.readOnly) return
+    const fileId = session.sessionId
     await uploader.open({ accept: 'image/*', multiple: false })
     const file = uploader.files[0]
-    if (!file) return
+    if (!file || yDoc.readOnly || session.sessionId !== fileId) return
 
-    const fileId = nanoid(16)
-    return await storageAPI.upload(fileId, file)
+    const ref = await graphicImporter.storeFillImage(file)
+    if (!yDoc.readOnly && session.sessionId === fileId) return ref
   }
 
   return handleUploadObject

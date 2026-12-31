@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
 const storedSettings = z.object({
-  autosave: z.boolean().catch(true),
   snapToGrid: z.boolean().catch(false),
   devMode: z.boolean().catch(import.meta.env.DEV),
   showFPS: z.boolean().catch(false),
@@ -56,13 +55,6 @@ export const settingSchema: SettingFieldSchema[] = [
       { label: 'English', value: 'en' },
       { label: '中文', value: 'zh' },
     ],
-  },
-  {
-    group: 'general',
-    key: 'autosave',
-    control: 'switch',
-    labelKey: 'auto save',
-    descriptionKey: 'auto save description',
   },
   {
     group: 'canvas',

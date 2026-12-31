@@ -15,8 +15,17 @@ import { useContextMenu } from 'src/view/features/context-menu'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { classes, withCssVars } from 'src/view/styles/classes'
 
+const readOnlyNotices = {
+  corrupted: 'read only notice',
+  permission: 'read only share notice',
+  deleted: 'read only deleted notice',
+  'auth-expired': 'read only auth expired notice',
+} as const
+
 export const StageComp: FC<{}> = observer(({}) => {
   const { session, yDoc } = useEditorServices()
+  const reason =
+    yDoc.integrityReport?.status === 'corrupted' ? 'corrupted' : yDoc.readOnlyReason
 
   useEffect(() => {
     session.onCanvasInited()
@@ -27,9 +36,9 @@ export const StageComp: FC<{}> = observer(({}) => {
       <SurfaceComp />
       <FPSComp />
       <CooperateObservingBorderComp />
-      {yDoc.readOnly && (
+      {reason && (
         <div role='status' className={readOnlyNoticeCls()}>
-          {t('read only notice')}
+          {t(readOnlyNotices[reason])}
         </div>
       )}
     </G>

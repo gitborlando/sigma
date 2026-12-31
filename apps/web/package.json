@@ -23,9 +23,7 @@
     "@gitborlando/y-plain": "workspace:*",
     "@hocuspocus/provider": "^4.11.0",
     "@rc-component/input-number": "^1.6.2",
-    "@sigma/api": "workspace:^",
     "@sigma/doc-core": "workspace:*",
-    "@sigma/supabase": "workspace:^",
     "@tanstack/react-query": "^5.90.5",
     "@tanstack/react-virtual": "^3.13.12",
     "auto-bind": "^5.0.1",
@@ -63,6 +61,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "4.7.0",
     "edgeone": "^1.1.18",
+    "fake-indexeddb": "^6.2.9",
     "vite": "^7.3.5"
   }
 }

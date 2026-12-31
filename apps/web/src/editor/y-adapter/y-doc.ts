@@ -1,6 +1,5 @@
 import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
-import { Signal } from '@gitborlando/signal'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import type { YPlain, YPlainChange, YPlainPatch } from '@gitborlando/y-plain'
 import {
@@ -37,9 +36,14 @@ export class YDoc extends Service {
   @observable.ref plain!: YPlain<S.Doc>
   persistence?: IndexeddbPersistence
   @observable.ref integrityReport?: DocIntegrityReport
+  @observable readOnlyReason:
+    | 'corrupted'
+    | 'permission'
+    | 'deleted'
+    | 'auth-expired'
+    | null = null
   private disposed = false
 
-  beforeDestroy$ = Signal.create()
   private readonly docScope = new Disposer()
   private projection?: { apply: DocumentProjection }
   private pendingChanges?: DocumentChange[]
@@ -109,16 +113,22 @@ export class YDoc extends Service {
   }
 
   get readOnly() {
-    return this.integrityReport?.status === 'corrupted'
+    return (
+      this.integrityReport?.status === 'corrupted' || this.readOnlyReason !== null
+    )
+  }
+
+  @action setReadOnlyReason(reason: YDoc['readOnlyReason']) {
+    this.readOnlyReason = reason
   }
 
   get saveBlocked() {
     return this.readOnly
   }
 
-  @action checkIntegrity() {
+  @action checkIntegrity({ allowRepair = true } = {}) {
     let report = DocIntegrity.inspect(this.doc)
-    if (report.status === 'repairable') {
+    if (allowRepair && report.status === 'repairable') {
       const { repairedPageIds } = report
       this.transact(() => this.set(['meta', 'pageIds'], repairedPageIds))
       report = DocIntegrity.inspect(this.doc)
@@ -183,6 +193,7 @@ export class YDoc extends Service {
   @action private bind(yDoc: Y.Doc, plain: YPlain<S.Doc>) {
     this.docScope.dispose()
     this.integrityReport = undefined
+    this.readOnlyReason = null
     this.yDoc = yDoc
     this.plain = autoBind(plain)
     this.docIndex.rebuild(this.doc.graphs ?? {})
@@ -196,11 +207,7 @@ export class YDoc extends Service {
       this.graphAtomMap.clear()
       this.graphFieldAtomMap.clear()
       this.metaFieldAtomMap.clear()
-      try {
-        this.beforeDestroy$.dispatch()
-      } finally {
-        yDoc.destroy()
-      }
+      yDoc.destroy()
     })
   }
 
@@ -208,7 +215,7 @@ export class YDoc extends Service {
     this.plain.transact(origin, callback)
   }
 
-  onUpdate(listener: () => void) {
+  onUpdate(listener: (update: Uint8Array, origin: unknown) => void) {
     const doc = this.yDoc
     doc.on('update', listener)
     return () => doc.off('update', listener)

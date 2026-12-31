@@ -1,5 +1,7 @@
-import { Service } from '@gitborlando/di-service'
+import { Service, inject } from '@gitborlando/di-service'
 import autoBind from 'auto-bind'
+import { AssetRef } from 'src/global/api/storage'
+import { AssetStore } from 'src/global/resource/asset-store'
 import { LRU } from 'tiny-lru'
 
 /**
@@ -11,7 +13,7 @@ export class ImageMgr extends Service {
   private imageRTCache = new LRU<ImageRT>(300)
   private pending = new Map<string, Promise<ImageRT | undefined>>()
 
-  constructor() {
+  constructor(private readonly assetStore = inject(AssetStore)) {
     super()
     autoBind(this)
   }
@@ -40,7 +42,21 @@ export class ImageMgr extends Service {
     return task
   }
 
-  private loadImage(key: string) {
+  private async loadImage(key: string) {
+    const assetId = AssetRef.parse(key)
+    if (!assetId) return this.decode(key)
+
+    const local = await this.assetStore
+      .hydrateLocalUrl(assetId)
+      .catch(() => undefined)
+    if (local) {
+      const image = await this.decode(local)
+      if (image) return image
+    }
+    return this.decode(`/api/assets/${assetId}/content`)
+  }
+
+  private decode(key: string) {
     const htmlImage = new globalThis.Image()
     return new Promise<ImageRT | undefined>((resolve) => {
       htmlImage.onload = () => {

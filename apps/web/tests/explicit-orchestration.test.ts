@@ -1,5 +1,5 @@
 import { getServicesProxy, ServiceContainer } from '@gitborlando/di-service'
-import { AuthAPI } from '@sigma/api'
+import { AuthAPI } from 'src/global/api/auth'
 import hotkeys from 'hotkeys-js'
 import { Command, type ICommand } from 'src/editor/action/command'
 import { HistoryAction } from 'src/editor/action/history'
@@ -112,7 +112,10 @@ const setup = () => {
     },
     {
       providers: [
-        { provide: AuthAPI, useValue: { getExistedUser: () => null } },
+        {
+          provide: AuthAPI,
+          useValue: { getCachedUser: () => null, getUser: async () => null },
+        },
         { provide: Session, useValue: session },
         { provide: DocExporter, useValue: {} },
         { provide: GraphicImporter, useValue: importer },

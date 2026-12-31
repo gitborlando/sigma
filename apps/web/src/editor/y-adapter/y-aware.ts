@@ -4,7 +4,7 @@ import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { listen } from '@gitborlando/utils/browser'
-import { AuthAPI, type AuthSchema } from '@sigma/api'
+import { AuthAPI } from 'src/global/api/auth'
 import { throttle } from 'es-toolkit'
 import {
   comparer,
@@ -105,7 +105,13 @@ export class YAware extends Service {
       this.client.sceneMatrix = this.stageViewport.sceneMatrix
       this.syncSelectState()
     })
-    this.loadUser(option.awareness)
+    const user = this.authAPI.getCachedUser()
+    if (user)
+      runInAction(() => {
+        this.client.userId = user.id
+        this.client.userName = user.name
+        this.client.userAvatar = user.avatar ?? undefined
+      })
 
     this.awarenessScope.register(
       reaction(
@@ -126,26 +132,6 @@ export class YAware extends Service {
       this.syncSelf(),
       this.syncOthers(),
     )
-  }
-
-  private loadUser(awareness: Awareness) {
-    const setUser = (user: AuthSchema['user'] | null) => {
-      if (!user || this.awareness !== awareness) return
-      runInAction(() => {
-        this.client.userId = user.id
-        this.client.userName = user.name
-        this.client.userAvatar = user.avatar
-      })
-    }
-
-    try {
-      setUser(this.authAPI.getExistedUser())
-    } catch {
-      void this.authAPI
-        .getUser()
-        .then(setUser)
-        .catch(() => {})
-    }
   }
 
   destroyAware(fromDestroy = false) {

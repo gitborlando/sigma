@@ -1,9 +1,10 @@
-import { setupCloud, snapshots } from './session-fixture'
+import { setupCloud } from './session-fixture'
 import { DocCreator } from 'src/editor/doc/creator'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { DocFinder } from 'src/editor/doc/finder'
 import { DocHelper } from 'src/editor/doc/helper'
-import { DocIntegrity, GraphTraverser, YDocCodec } from '@sigma/doc-core'
+import { DocIntegrity, GraphTraverser } from '@sigma/doc-core'
+import { NetworkError } from 'src/global/api/client'
 import { DocMutator } from 'src/editor/doc/mutator'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { afterEach, assert, describe, expect, it, vi } from 'vitest'
@@ -206,8 +207,12 @@ it('visits each graph and ancestor once despite a parent cycle', () => {
   expect(helper.getRootMatrix(rect).tx).toBe(20)
 })
 
-const expectBlocked = ({ yDoc, sync, file }: ReturnType<typeof setupCloud>) => {
-  expect(file.saveContent).not.toHaveBeenCalled()
+const expectBlocked = ({
+  yDoc,
+  sync,
+  sendStateless,
+}: ReturnType<typeof setupCloud>) => {
+  expect(sendStateless).not.toHaveBeenCalled()
   expect(sync.status).toBe('error')
   expect(yDoc.integrityReport?.status).toBe('corrupted')
   expect(yDoc.readOnly).toBe(true)
@@ -220,11 +225,9 @@ describe('YSync save gates', () => {
     frame.belong.parentId = frame.id
     const cloud = setupCloud(doc)
 
-    await cloud.yDoc.open('file')
-    await cloud.sync.setup('file')
+    await cloud.session.openCloudFile('file')
     expectBlocked(cloud)
 
-    cloud.error.mockClear()
     cloud.yDoc.set(['graphs', frame.id, 'belong'], {
       ...frame.belong,
       parentId: doc.meta.pageIds[0],
@@ -232,66 +235,43 @@ describe('YSync save gates', () => {
     expect(DocIntegrity.inspect(cloud.yDoc.doc).status).toBe('healthy')
     await cloud.sync.saveNow()
     expectBlocked(cloud)
-    expect(cloud.error).toHaveBeenCalled()
   })
 
-  it.each(['saveNow', 'timer', 'pagehide', 'close'])(
-    'blocks fresh damage on %s',
-    async (path) => {
-      vi.useFakeTimers()
-      const { doc, frame } = fixture()
-      const cloud = setupCloud(doc)
-      const { yDoc, sync } = cloud
-      await cloud.session.openCloudFile('file')
+  it('checks for fresh damage before flushing on saveNow', async () => {
+    const { doc, frame } = fixture()
+    const cloud = setupCloud(doc)
+    const { yDoc, sync, sendStateless } = cloud
+    await cloud.session.openCloudFile('file')
+    sendStateless.mockClear()
 
-      yDoc.set(['graphs', frame.id, 'belong'], {
-        ...frame.belong,
-        parentId: frame.id,
-      })
-      expect(sync.status).toBe('pending')
-
-      if (path === 'saveNow') await sync.saveNow()
-      if (path === 'timer') await vi.advanceTimersByTimeAsync(10_000)
-      if (path === 'pagehide') window.dispatchEvent(new Event('pagehide'))
-      if (path === 'close') sync.close()
-      await vi.advanceTimersByTimeAsync(0)
-
-      expectBlocked(cloud)
-      expect(cloud.error).toHaveBeenCalled()
-    },
-  )
-
-  it('repairs a cloud page list, marks it dirty and saves all nodes', async () => {
-    const { doc, expected } = repairableFixture()
-    const { yDoc, sync, file } = setupCloud(doc)
-
-    await yDoc.open('file')
-    await sync.setup('file')
-    expect(yDoc.doc).toEqual(expected)
-    expect(yDoc.integrityReport?.status).toBe('healthy')
+    yDoc.set(['graphs', frame.id, 'belong'], { ...frame.belong, parentId: frame.id })
     expect(sync.status).toBe('pending')
-
     await sync.saveNow()
+    expectBlocked(cloud)
+  })
 
-    expect(file.saveContent).toHaveBeenCalledTimes(1)
-    expect(sync.status).toBe('synced')
+  it('leaves repairable cloud metadata intact', async () => {
+    const { doc } = repairableFixture()
+    const { yDoc, session } = setupCloud(doc)
 
-    const saved = new Y.Doc()
-    cleanup.push(() => saved.destroy())
-    Y.applyUpdate(saved, file.saveContent.mock.calls[0][1])
-    expect(YDocCodec.open(saved).state).toEqual(expected)
+    await session.openCloudFile('file')
+    expect(yDoc.doc).toEqual(doc)
+    expect(yDoc.integrityReport?.status).toBe('repairable')
   })
 })
 
 describe('Session', () => {
   it('opens a cached file when the cloud is unavailable', async () => {
     const doc = creator.doc()
-    snapshots.set('file', YDocCodec.encode(doc))
-    const { session, file } = setupCloud(doc)
-    file.getContent.mockRejectedValue(new Error('offline'))
+    const online = setupCloud(doc)
+    await online.session.openCloudFile('file')
+    online.dispose()
+    const { session, file, connect } = setupCloud(doc)
+    file.getFile.mockRejectedValue(new NetworkError(new TypeError()))
     expect(await session.openCloudFile('file')).toEqual(doc)
     expect(session.loadState).toBe('ready')
     expect(session.saveState).toBe('cloud-error')
+    expect(connect).not.toHaveBeenCalled()
   })
 
   it('initializes the viewport and switches it when the current page disappears', () => {
@@ -343,7 +323,6 @@ describe('Session', () => {
     session.onCanvasInited()
     yDoc.set(['meta', 'name'], 'changed')
     await session.saveCurrentFile()
-    window.dispatchEvent(new Event('pagehide'))
 
     expect(saveNow).not.toHaveBeenCalled()
     expect(canvas.saveThumbnail).not.toHaveBeenCalled()
@@ -375,14 +354,15 @@ describe('Session', () => {
 
   it('still saves healthy content and its cover through the session', async () => {
     const { doc } = fixture()
-    const { session, yDoc, file, canvas } = setupCloud(doc)
+    const { session, yDoc, sendStateless, canvas } = setupCloud(doc)
 
     await session.openCloudFile('file')
     session.onCanvasInited()
+    sendStateless.mockClear()
     yDoc.set(['meta', 'name'], 'updated')
     await session.saveCurrentFile()
 
-    expect(file.saveContent).toHaveBeenCalledTimes(1)
-    expect(canvas.saveThumbnail).toHaveBeenCalledWith('file')
+    expect(sendStateless).toHaveBeenCalledOnce()
+    expect(canvas.saveThumbnail).toHaveBeenCalledWith('file', 1)
   })
 })

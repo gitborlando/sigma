@@ -1,5 +1,4 @@
 import { getServicesProxy, ServiceContainer } from '@gitborlando/di-service'
-import type { RealtimeChannel } from '@sigma/api'
 import { PageAction } from 'src/editor/action/page'
 import { Undo } from 'src/editor/action/undo'
 import { DocCreator } from 'src/editor/doc/creator'
@@ -13,9 +12,7 @@ import { StagePen } from 'src/editor/stage/interact/pen'
 import { NodeAction } from 'src/editor/action/node'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
-import { encodeBase64, YRealtime } from 'src/editor/y-adapter/y-realtime'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-import * as Y from 'yjs'
 
 vi.mock('src/shared/i18n', () => ({ t: (key: string) => key }))
 vi.mock('src/editor/projection/sync', () => ({ EditorProjection: class {} }))
@@ -335,44 +332,4 @@ it('keeps document rename untracked and normalizes the page background once', ()
   expect(finder.findPage(page.id).background).toBeUndefined()
   expect(yDoc.doc.meta.name).toBe('Project')
   expect(undo.canUndo).toBe(false)
-})
-
-it('blocks live, queued and sync-reply document broadcasts while read-only', async () => {
-  const { editor } = setup()
-  const { yDoc } = editor
-  const broadcasts = new Map<string, (payload: unknown) => void>()
-  const send = vi.fn<RealtimeChannel['send']>()
-  const channel: RealtimeChannel = {
-    send,
-    onBroadcast: (event, listener) => broadcasts.set(event, listener),
-    onPresenceLeave: vi.fn(),
-    onPresenceSync: vi.fn(),
-    track: async () => {},
-    subscribe: async () => {},
-    close: async () => {},
-  }
-  vi.useFakeTimers()
-  const realtime = new YRealtime(yDoc.yDoc, channel, () => !yDoc.saveBlocked)
-  onTestFinished(async () => {
-    await realtime.close()
-    vi.useRealTimers()
-  })
-  await realtime.connect(async () => ({ clientId: yDoc.yDoc.clientID }))
-  yDoc.set(['meta', 'name'], 'writable')
-  vi.advanceTimersByTime(35)
-  expect(send).toHaveBeenCalledWith('y-update', expect.anything())
-  send.mockClear()
-  yDoc.set(['meta', 'name'], 'queued')
-  yDoc.integrityReport = { status: 'corrupted', issues: [] }
-  vi.advanceTimersByTime(35)
-  yDoc.set(['meta', 'name'], 'bypass')
-  broadcasts.get('y-sync-step-1')!({
-    from: 1,
-    bytes: encodeBase64(Y.encodeStateVector(new Map())),
-  })
-  yDoc.integrityReport = undefined
-  vi.advanceTimersByTime(35)
-  expect(send).not.toHaveBeenCalledWith('y-update', expect.anything())
-  expect(send).not.toHaveBeenCalledWith('y-sync-step-2', expect.anything())
-  expect(send).toHaveBeenCalledWith('y-awareness', expect.anything())
 })

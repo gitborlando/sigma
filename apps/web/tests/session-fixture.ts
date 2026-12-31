@@ -1,5 +1,9 @@
 import { ServiceContainer } from '@gitborlando/di-service'
-import { AuthAPI, FileAPI, RealtimeAPI } from '@sigma/api'
+import { AuthAPI } from 'src/global/api/auth'
+import { CollabAPI, type CollabOptions } from 'src/global/api/collab'
+import { FileAPI, type FileRole } from 'src/global/api/file'
+import { StorageAPI } from 'src/global/api/storage'
+import { AssetStore } from 'src/global/resource/asset-store'
 import { Undo } from 'src/editor/action/undo'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { DocFinder } from 'src/editor/doc/finder'
@@ -7,7 +11,6 @@ import { LayerNodeTree } from 'src/editor/projection/layer-tree'
 import { EditorProjection } from 'src/editor/projection/sync'
 import { Select } from 'src/editor/select'
 import { Session } from 'src/editor/session'
-import { Setting } from 'src/editor/setting'
 import { StageTextEditor } from 'src/editor/stage/text-editor'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { YDocCodec } from '@sigma/doc-core'
@@ -18,6 +21,7 @@ import * as Y from 'yjs'
 vi.mock('src/shared/i18n', () => ({ t: (key: string) => key }))
 
 export const snapshots = new Map<string, Uint8Array>()
+const metadata = new Map<string, Map<string, string>>()
 export const destroyed = vi.fn()
 export const persistenceDestroyed = vi.fn()
 vi.mock('y-indexeddb', () => ({
@@ -35,7 +39,18 @@ vi.mock('y-indexeddb', () => ({
       doc.on('destroy', destroyed)
     }
 
+    async get(key: string) {
+      return metadata.get(this.id)?.get(key)
+    }
+
+    async set(key: string, value: string) {
+      const entries = metadata.get(this.id) ?? new Map<string, string>()
+      entries.set(key, value)
+      metadata.set(this.id, entries)
+    }
+
     async clearData() {
+      metadata.delete(this.id)
       snapshots.delete(this.id)
     }
   },
@@ -63,6 +78,7 @@ const cleanup = new Set<() => void>()
 afterEach(() => {
   for (const dispose of cleanup) dispose()
   snapshots.clear()
+  metadata.clear()
   destroyed.mockClear()
   persistenceDestroyed.mockClear()
   vi.restoreAllMocks()
@@ -70,24 +86,39 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-export const setupCloud = (doc: S.Doc) => {
+export const setupCloud = (
+  doc: S.Doc,
+  role: FileRole = 'editor',
+  userId = 'user',
+) => {
   vi.stubGlobal('window', new EventTarget())
   const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-  const setting = { values: { autosave: true } }
-  const file = {
-    getContent: vi
-      .fn<FileAPI['getContent']>()
-      .mockResolvedValue({ content: YDocCodec.encode(doc), revision: 1 }),
-    getRevision: vi.fn<FileAPI['getRevision']>().mockResolvedValue(1),
-    saveContent: vi.fn<FileAPI['saveContent']>().mockResolvedValue(true),
-  }
-  const channel = {
-    onBroadcast: vi.fn(),
-    onPresenceLeave: vi.fn(),
-    send: vi.fn(),
-    subscribe: vi.fn(),
-    track: vi.fn(),
-    close: vi.fn(),
+  const user = { id: userId }
+  const auth = { getUser: vi.fn(async () => user), getCachedUser: () => user }
+  const file = { getFile: vi.fn(async () => ({ role })) }
+  const assets = { flushPending: vi.fn(async () => {}) }
+  const destroy = vi.fn()
+  const remoteOrigin = Symbol('provider')
+  const sendStateless = vi.fn((payload: string) => {
+    const { requestId } = JSON.parse(payload)
+    queueMicrotask(() => persisted(1, requestId))
+  })
+  const connect = vi.fn((options: CollabOptions) => {
+    queueMicrotask(() => {
+      Y.applyUpdate(options.document, YDocCodec.encode(doc), remoteOrigin)
+      options.onSynced()
+    })
+    return {
+      awareness: null,
+      sendStateless,
+      destroy,
+      isRemoteOrigin: (origin: unknown) => origin === remoteOrigin,
+    }
+  })
+  const persisted = (seq: number, requestId?: string) => {
+    connect.mock.calls[0][0].onStateless(
+      JSON.stringify({ type: 'persisted', requestId, seq }),
+    )
   }
   const canvas = {
     init: vi.fn(),
@@ -106,7 +137,7 @@ export const setupCloud = (doc: S.Doc) => {
     onInteract: vi.fn(),
     setCursor: vi.fn(),
     setInteraction: vi.fn(),
-    saveThumbnail: vi.fn(),
+    saveThumbnail: vi.fn(async (_fileId: string, _seq: number) => {}),
     zoomToFitAll: vi.fn(),
   }
   const container = new ServiceContainer(
@@ -124,10 +155,11 @@ export const setupCloud = (doc: S.Doc) => {
     },
     {
       providers: [
-        { provide: Setting, useValue: setting },
+        { provide: AssetStore, useValue: assets },
+        { provide: StorageAPI, useValue: {} },
         { provide: FileAPI, useValue: file },
-        { provide: RealtimeAPI, useValue: { joinFileRoom: () => channel } },
-        { provide: AuthAPI, useValue: { getUser: async () => null } },
+        { provide: CollabAPI, useValue: { connect } },
+        { provide: AuthAPI, useValue: auth },
         { provide: CanvasStub, useValue: canvas },
       ],
     },
@@ -148,8 +180,13 @@ export const setupCloud = (doc: S.Doc) => {
     canvas,
     file,
     error,
-    setting,
-    channel,
+    auth,
+    assets,
+    connect,
+    sendStateless,
+    persisted,
+    remoteOrigin,
+    destroy,
     dispose,
   }
 }

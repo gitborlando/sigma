@@ -1,7 +1,8 @@
 import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import { Disposer } from '@gitborlando/toolkit/disposer'
-import { listen } from '@gitborlando/utils/browser'
+import { ApiError } from 'src/global/api/client'
+import type { CollabConnection } from 'src/global/api/collab'
 import { action, computed, makeObservable, observable } from 'mobx'
 import { Undo } from 'src/editor/action/undo'
 import { ViewportAction } from 'src/editor/action/viewport'
@@ -58,7 +59,7 @@ export class Session extends Service {
   ) {
     super()
     autoBind(makeObservable(this))
-    this.effect(this.closeCover, this.docScope.dispose, () => {
+    this.effect(this.docScope.dispose, () => {
       this.disposed = true
     })
   }
@@ -72,7 +73,7 @@ export class Session extends Service {
   private draftSeed?: () => S.Doc
   private persistenceKey?: string
   private canvasReady = false
-  private coverDirty = false
+  private cover?: { seq: number; saving: Promise<void> }
 
   @computed get canUploadAssets() {
     return this.mode === 'cloud' && !this.yDoc.readOnly
@@ -87,7 +88,7 @@ export class Session extends Service {
 
   @action private beginOpen(mode: SessionMode) {
     this.docScope.dispose()
-    this.coverDirty = false
+    this.cover = undefined
     this.mode = mode
     this.loadState = 'loading'
     this.loadError = ''
@@ -142,34 +143,46 @@ export class Session extends Service {
   async openCloudFile(id: string) {
     this.beginOpen('cloud')
     try {
-      await this.yDoc.open(id)
-      if (this.disposed) return
-      const loaded = await this.ySync.setup(id)
+      this.docScope.register(this.ySync.close)
+      const loaded = await this.ySync.setup(
+        id,
+        this.connectAwareness,
+        this.saveCover,
+      )
       if (this.disposed) return
       if (!loaded) return this.failOpen()
 
-      this.yAware.init({
-        clientId: this.yDoc.yDoc.clientID,
-        awareness: this.ySync.awareness,
-      })
       this.docScope.register(
         this.yAware.onObservedViewChange(this.viewportAction.applyObservedView),
       )
       return this.finishOpen(id)
     } catch (error) {
-      this.failOpen(error)
+      if (!this.disposed) this.failOpen(error)
     }
+  }
+
+  private connectAwareness({ awareness }: CollabConnection) {
+    if (awareness) this.yAware.init({ clientId: awareness.clientID, awareness })
   }
 
   @action private failOpen(error?: unknown): undefined {
     if (error) console.error('Failed to open document', error)
-    this.loadError = t('file load failed')
+    this.docScope.dispose()
+    const messages: Record<number, string> = {
+      401: 'file login required',
+      403: 'file access denied',
+      404: 'file not found',
+      410: 'file deleted',
+    }
+    const key = error instanceof ApiError ? messages[error.status] : undefined
+    this.loadError = t(key ?? 'file load failed')
     this.loadState = 'error'
     return undefined
   }
 
   @action private finishOpen(id: string) {
-    if (!this.yDoc.integrityReport) this.yDoc.checkIntegrity()
+    if (!this.yDoc.integrityReport)
+      this.yDoc.checkIntegrity({ allowRepair: this.mode !== 'cloud' })
 
     const pageId = this.firstPageId()
     if (pageId) this.select.selectPage(pageId)
@@ -178,20 +191,8 @@ export class Session extends Service {
     this.sessionId = id
 
     this.editorProjection.bindDoc()
-    if (this.mode === 'cloud') this.bindCover()
     this.loadState = 'ready'
     return this.yDoc.doc
-  }
-
-  private bindCover() {
-    this.docScope.register(
-      this.yDoc.onUpdate(this.markCoverDirty),
-      this.ySync.saved$.hook((fileId) => {
-        if (fileId === this.sessionId && this.canvasReady) void this.saveCover()
-      }),
-      this.yDoc.beforeDestroy$.hook(this.closeCover),
-      listen('pagehide', this.closeCoverIfDirty),
-    )
   }
 
   private firstPageId() {
@@ -210,27 +211,22 @@ export class Session extends Service {
   async saveCurrentFile() {
     if (!this.canvasReady || this.mode !== 'cloud' || this.yDoc.saveBlocked) return
 
-    await Promise.all([this.ySync.saveNow(), this.saveCover()])
+    await this.ySync.saveNow()
+    await this.cover?.saving
   }
 
-  private markCoverDirty() {
-    this.coverDirty = true
-  }
-
-  private saveCover() {
-    if (this.mode !== 'cloud' || this.yDoc.saveBlocked) return
-
-    this.coverDirty = false
-    return this.docExporter.saveThumbnail(this.sessionId)
-  }
-
-  private closeCoverIfDirty() {
-    if (this.canvasReady && this.coverDirty) void this.saveCover()
-  }
-
-  private closeCover() {
-    this.closeCoverIfDirty()
-    this.canvasReady = false
+  private saveCover(seq: number) {
+    if (!this.canvasReady || this.loadState !== 'ready' || !this.canUploadAssets)
+      return
+    if (this.cover && this.cover.seq >= seq) return this.cover.saving
+    const saving = this.docExporter
+      .saveThumbnail(this.sessionId, seq)
+      .catch((error) => {
+        console.warn('Failed to save file thumbnail', error)
+        if (this.cover?.saving === saving) this.cover = undefined
+      })
+    this.cover = { seq, saving }
+    return saving
   }
 
   onCanvasInited() {

@@ -1,309 +1,317 @@
+import { inject, Service } from '@gitborlando/di-service'
 import autoBind from 'auto-bind'
-import { makeObservable, observable, runInAction } from 'mobx'
-import { Service, inject } from '@gitborlando/di-service'
-import { Signal } from '@gitborlando/signal'
-import { AuthAPI, FileAPI, RealtimeAPI } from '@sigma/api'
-import { DocIntegrity } from '@sigma/doc-core'
-import { Setting } from 'src/editor/setting'
+import { action, makeObservable, observable } from 'mobx'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
-import { YRealtime } from 'src/editor/y-adapter/y-realtime'
-import { DOC_MAP_KEY, Y_CLOUD_ORIGIN } from 'src/shared/constant'
-import * as Y from 'yjs'
-
-const SAVE_INTERVAL = 10_000
-const MAX_ATTEMPTS = 3
+import { AuthAPI } from 'src/global/api/auth'
+import { ApiError, NetworkError } from 'src/global/api/client'
+import { CollabAPI, type CollabConnection } from 'src/global/api/collab'
+import { FileAPI, type FileRole } from 'src/global/api/file'
+import { StorageAPI } from 'src/global/api/storage'
+import { AssetStore } from 'src/global/resource/asset-store'
+import { DOC_MAP_KEY } from 'src/shared/constant'
+import { z } from 'zod'
 
 type SyncStatus = 'pending' | 'syncing' | 'synced' | 'error'
-
-class FileSync {
-  private dirty = false
-  private generation = 0
-  private revision?: number
-  private requested = false
-  private running?: Promise<void>
-  private closed = false
-  private loadFailed = false
-  readonly ready: Promise<boolean>
-  private readonly timer: ReturnType<typeof setInterval>
-  private readonly unregister: () => void
-  private readonly document: Y.Doc
-
-  constructor(
-    private readonly fileAPI: FileAPI,
-    private readonly fileId: string,
-    private readonly yDoc: YDoc,
-    private readonly setStatus: (status: SyncStatus) => void,
-    private readonly onSaved: (fileId: string) => void,
-    shouldAutoSave: () => boolean,
-  ) {
-    this.document = yDoc.yDoc
-
-    this.document.on('update', this.onUpdate)
-    window.addEventListener('pagehide', this.onPageHide)
-    this.unregister = yDoc.beforeDestroy$.hook(this.close)
-    this.timer = setInterval(() => {
-      if (shouldAutoSave() && !this.yDoc.saveBlocked) this.requestSync()
-    }, SAVE_INTERVAL)
-
-    this.ready = this.load()
-  }
-
-  private onUpdate = (_update: Uint8Array, origin: unknown) => {
-    if (origin === Y_CLOUD_ORIGIN) return
-
-    this.dirty = true
-    this.generation++
-    this.setStatus(this.yDoc.saveBlocked ? 'error' : 'pending')
-  }
-
-  private async load() {
-    try {
-      const { content, revision } = await this.fileAPI.getContent(this.fileId)
-      if (this.closed) return false
-
-      const remote = new Y.Doc()
-      try {
-        Y.applyUpdate(remote, content)
-        Y.applyUpdate(this.document, content, Y_CLOUD_ORIGIN)
-
-        const report = this.yDoc.checkIntegrity()
-        if (report.status === 'corrupted') {
-          this.setStatus('error')
-          console.error('Corrupted cloud file', this.fileId, report.issues)
-          return true
-        }
-
-        this.dirty = !Y.equalSnapshots(Y.snapshot(this.document), Y.snapshot(remote))
-      } finally {
-        remote.destroy()
-      }
-
-      this.revision = revision
-      this.setStatus(this.dirty ? 'pending' : 'synced')
-    } catch (error) {
-      if (this.closed) return false
-      console.error('Failed to load cloud file', error)
-      this.loadFailed = this.document.getMap(DOC_MAP_KEY).size === 0
-      this.dirty = !this.loadFailed
-      this.setStatus('error')
-    }
-    return !this.loadFailed
-  }
-
-  private canSave() {
-    const report = this.yDoc.saveBlocked
-      ? this.yDoc.integrityReport
-      : DocIntegrity.inspect(this.yDoc.doc)
-    if (report?.status !== 'corrupted') return true
-
-    runInAction(() => (this.yDoc.integrityReport = report))
-    this.setStatus('error')
-    console.error('Blocked saving corrupted document', this.fileId, report.issues)
-    return false
-  }
-
-  private onPageHide = () => {
-    if (this.running || !this.dirty || this.revision === undefined) return
-    if (!this.canSave()) return
-
-    const snapshot = Y.encodeStateAsUpdate(this.document)
-    const generation = this.generation
-
-    this.running = this.fileAPI
-      .saveContent(this.fileId, snapshot, this.revision, true)
-      .then((saved) => {
-        if (saved) this.finishSave(generation)
-      })
-      .catch((error) => console.error('Failed to send file on pagehide', error))
-      .finally(() => {
-        this.running = undefined
-        if (this.requested) this.requestSync()
-      })
-  }
-
-  requestSync = () => {
-    if (this.closed) return
-
-    this.requested = true
-    if (this.running) return this.running
-
-    return (this.running = this.run().finally(() => {
-      this.running = undefined
-      if (this.requested) this.requestSync()
-    }))
-  }
-
-  private finishSave(generation: number) {
-    if (this.revision !== undefined) this.revision++
-    this.dirty = this.generation !== generation
-    this.setStatus(this.dirty ? 'pending' : 'synced')
-    this.onSaved(this.fileId)
-  }
-
-  private async run() {
-    await this.ready
-
-    try {
-      do {
-        this.requested = false
-        if (!(await this.sync())) return
-      } while (this.requested || this.dirty)
-    } catch (error) {
-      this.requested = false
-      console.error('Failed to sync cloud file', error)
-      this.setStatus('error')
-    }
-  }
-
-  private async sync() {
-    if (this.closed) return false
-    if (this.yDoc.saveBlocked) return this.canSave()
-
-    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-      const revision = await this.fileAPI.getRevision(this.fileId)
-      if (this.closed) return false
-
-      const changed = revision !== this.revision
-      if (changed) {
-        const remote = await this.fileAPI.getContent(this.fileId)
-        if (this.closed) return false
-
-        Y.applyUpdate(this.document, remote.content, Y_CLOUD_ORIGIN)
-        this.revision = remote.revision
-      }
-
-      if ((changed || this.dirty) && !this.canSave()) return false
-      if (!this.dirty) {
-        this.setStatus('synced')
-        return true
-      }
-
-      if (this.revision === undefined) throw new Error('File content is unavailable')
-      this.setStatus('syncing')
-
-      const generation = this.generation
-      const saved = await this.fileAPI.saveContent(
-        this.fileId,
-        Y.encodeStateAsUpdate(this.document),
-        this.revision,
-      )
-      if (!saved) continue
-
-      this.finishSave(generation)
-      return true
-    }
-    throw new Error('File changed repeatedly while saving')
-  }
-
-  close = () => {
-    if (this.closed) return
-
-    this.closed = true
-    clearInterval(this.timer)
-    window.removeEventListener('pagehide', this.onPageHide)
-    this.unregister()
-    this.document.off('update', this.onUpdate)
-
-    this.onPageHide()
-  }
+type CloudSession = {
+  fileId: string
+  account: string
+  onConnected: (connection: CollabConnection) => void
+  onSaved: (seq: number) => Promise<void> | undefined
 }
+
+const receipt = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('persisted'),
+    seq: z.number().int().nonnegative(),
+    requestId: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('persist-error'),
+    code: z.string(),
+    requestId: z.string().optional(),
+  }),
+])
 
 export class YSync extends Service {
   @observable status: SyncStatus = 'syncing'
-  readonly saved$ = Signal.create<string>()
-  private current?: FileSync
-  private realtime?: YRealtime
-  private unregisterRealtime?: () => void
-  private disposed = false
-
-  get awareness() {
-    return this.realtime?.awareness
+  private session?: CloudSession
+  private connection?: CollabConnection
+  private connected = false
+  private generation = 0
+  private unsubscribe?: () => void
+  private finishOpening?: (ready: boolean) => void
+  private flush?: {
+    requestId: string
+    generation: number
+    promise: Promise<void>
+    finish: () => void
   }
 
   constructor(
     private readonly fileAPI = inject(FileAPI),
     private readonly yDoc = inject(YDoc),
-    private readonly realtimeAPI = inject(RealtimeAPI),
+    private readonly collabAPI = inject(CollabAPI),
     private readonly authAPI = inject(AuthAPI),
-    private readonly setting = inject(Setting),
+    private readonly assets = inject(AssetStore),
+    private readonly storage = inject(StorageAPI),
   ) {
     super()
     autoBind(makeObservable(this))
-    this.effect(() => {
-      this.disposed = true
-      this.close()
-    })
+    this.effect(this.close)
   }
 
-  async setup(fileId: string): Promise<boolean> {
-    if (this.disposed) return false
+  @action private setStatus(status: SyncStatus) {
+    this.status = status
+  }
+
+  async setup(
+    fileId: string,
+    onConnected: CloudSession['onConnected'],
+    onSaved: CloudSession['onSaved'],
+  ) {
     this.close()
-
-    const sync = new FileSync(
-      this.fileAPI,
+    this.setStatus('syncing')
+    const session = {
       fileId,
-      this.yDoc,
-      (status) => {
-        if (this.current === sync) runInAction(() => (this.status = status))
-      },
-      (savedFileId) => this.saved$.dispatch(savedFileId),
-      () => this.setting.values.autosave,
-    )
-
-    this.current = sync
-    const loaded = await sync.ready
-    if (this.current !== sync) return false
-    if (!loaded) {
-      this.close()
-      return false
+      onConnected,
+      onSaved,
+      account: this.authAPI.getCachedUser()?.id ?? 'guest',
     }
-    void this.connectRealtime(fileId)
-    return true
+    this.session = session
+    let role: FileRole | undefined
+    try {
+      const user = await this.authAPI.getUser()
+      if (this.session !== session) return false
+      session.account = user?.id ?? 'guest'
+      role = (await this.fileAPI.getFile(fileId)).role
+    } catch (error) {
+      if (!(error instanceof NetworkError)) throw error
+    }
+    if (this.session !== session) return false
+    await this.yDoc.open(`cloud:${session.account}:${fileId}`)
+    if (this.session !== session) return false
+    return this.openCache(session, role)
   }
 
-  saveNow() {
-    return this.current?.requestSync()
+  private async openCache(session: CloudSession, role?: FileRole) {
+    const cached = this.hasContent()
+    if (!role && !cached) return false
+    if (cached) this.inspect()
+    const persistence = this.yDoc.persistence!
+    if (role) await persistence.set('role', role)
+    const viewer = (role ?? (await persistence.get('role'))) === 'viewer'
+    if (this.session !== session) return false
+    if (viewer && !this.yDoc.readOnly) this.yDoc.setReadOnlyReason('permission')
+    this.unsubscribe = this.yDoc.onUpdate(this.onUpdate)
+    if (!role) {
+      this.setStatus('error')
+      window.addEventListener('online', this.reauthorize)
+      return true
+    }
+
+    const ready = new Promise<boolean>((resolve) => {
+      this.finishOpening = resolve
+    })
+    this.connect(session)
+    return ready
+  }
+
+  private hasContent() {
+    return this.yDoc.yDoc.getMap(DOC_MAP_KEY).size > 0
+  }
+
+  private inspect() {
+    if (this.yDoc.integrityReport?.status === 'corrupted') return
+    if (this.yDoc.checkIntegrity({ allowRepair: false }).status !== 'corrupted')
+      return
+    this.yDoc.setReadOnlyReason('corrupted')
+    this.setStatus('error')
+  }
+
+  private connect(session: CloudSession) {
+    const connection = this.collabAPI.connect({
+      fileId: session.fileId,
+      document: this.yDoc.yDoc,
+      readOnly: this.yDoc.readOnly,
+      onReadOnly: () => {
+        if (this.connection === connection && !this.yDoc.readOnly)
+          this.yDoc.setReadOnlyReason('permission')
+      },
+      onClose: (code) => {
+        if (this.connection === connection) this.onClose(code)
+      },
+      onSynced: () => {
+        if (this.connection === connection) this.onSynced(session, connection)
+      },
+      onStateless: (payload) => {
+        if (this.connection === connection) this.onStateless(payload)
+      },
+    })
+    this.connection = connection
+  }
+
+  private onSynced(session: CloudSession, connection: CollabConnection) {
+    this.connected = true
+    this.inspect()
+    session.onConnected(connection)
+    this.finishOpening?.(this.hasContent())
+    this.finishOpening = undefined
+    if (this.yDoc.readOnly) return
+    this.setStatus('pending')
+    void this.flushPending(session)
+    void this.requestFlush()
+  }
+
+  private onUpdate(_update: Uint8Array, origin: unknown) {
+    if (this.yDoc.readOnly) return
+    if (this.connection?.isRemoteOrigin(origin)) return
+    if (this.yDoc.persistence && origin === this.yDoc.persistence) return
+
+    this.generation++
+    this.setStatus('pending')
+  }
+
+  private onClose(code: number) {
+    this.connected = false
+    this.flush?.finish()
+    this.setStatus('error')
+    if (code === 4403 || code === 4404 || code === 401) {
+      this.disconnect()
+      if (code === 4404) this.yDoc.setReadOnlyReason('deleted')
+      else this.yDoc.setReadOnlyReason('auth-expired')
+      if (code === 4403) return void this.reauthorize()
+    }
+    this.finishOpening?.(this.hasContent() && code !== 401 && code !== 4404)
+    this.finishOpening = undefined
+  }
+
+  private async reauthorize() {
+    const session = this.session
+    if (!session || this.connection) return
+    window.removeEventListener('online', this.reauthorize)
+    try {
+      const user = await this.authAPI.getUser()
+      if ((user?.id ?? 'guest') !== session.account)
+        throw new ApiError(401, 'ACCOUNT_CHANGED', 'Account changed')
+      const { role } = await this.fileAPI.getFile(session.fileId)
+      if (this.session !== session) return
+      await this.yDoc.persistence!.set('role', role)
+      if (this.session !== session) return
+      this.yDoc.setReadOnlyReason(role === 'viewer' ? 'permission' : null)
+      this.connect(session)
+    } catch (error) {
+      if (this.session !== session) return
+      if (error instanceof NetworkError)
+        window.addEventListener('online', this.reauthorize)
+      if (error instanceof ApiError) {
+        if (error.status === 403) this.yDoc.setReadOnlyReason('permission')
+        else if ([404, 410].includes(error.status))
+          this.yDoc.setReadOnlyReason('deleted')
+        else this.yDoc.setReadOnlyReason('auth-expired')
+      }
+      this.finishOpening?.(false)
+      this.finishOpening = undefined
+      console.error('Failed to reauthorize collaboration', error)
+    }
+  }
+
+  private onStateless(payload: string) {
+    let message: unknown
+    try {
+      message = JSON.parse(payload)
+    } catch {
+      return
+    }
+    const parsed = receipt.safeParse(message)
+    if (!parsed.success) return
+    const ack = parsed.data
+    const flush = this.flush
+    if (ack.type === 'persist-error') {
+      if (ack.code === 'DOCUMENT_CORRUPTED') this.yDoc.setReadOnlyReason('corrupted')
+      if (ack.code === 'FILE_DELETED') this.yDoc.setReadOnlyReason('deleted')
+      this.setStatus('error')
+      if (this.yDoc.readOnly || !ack.requestId || flush?.requestId === ack.requestId)
+        flush?.finish()
+      return
+    }
+    if (!this.connected || this.yDoc.readOnly) return
+    // An unsolicited seq cannot prove which local updates the append included.
+    if (!flush || flush.requestId !== ack.requestId) {
+      if (!flush && this.status !== 'synced') void this.requestFlush()
+      return
+    }
+    flush.finish()
+    if (flush.generation !== this.generation) {
+      this.setStatus('pending')
+      void this.requestFlush()
+      return
+    }
+    this.setStatus('synced')
+    void this.session?.onSaved(ack.seq)
+  }
+
+  private requestFlush() {
+    if (!this.connected || !this.connection || this.yDoc.readOnly) return
+    if (this.flush) return this.flush.promise
+    const requestId = crypto.randomUUID()
+    let resolve!: () => void
+    const promise = new Promise<void>((done) => {
+      resolve = done
+    })
+    const finish = () => {
+      clearTimeout(timeout)
+      this.flush = undefined
+      resolve()
+    }
+    const timeout = setTimeout(() => {
+      this.setStatus('error')
+      finish()
+    }, 15000)
+    this.flush = { requestId, generation: this.generation, promise, finish }
+    try {
+      this.connection.sendStateless(JSON.stringify({ type: 'flush', requestId }))
+    } catch (error) {
+      finish()
+      this.setStatus('error')
+      console.error('Failed to request persistence', error)
+    }
+    return promise
+  }
+
+  async saveNow() {
+    if (!this.session || this.yDoc.readOnly) return
+    this.inspect()
+    if (this.yDoc.readOnly) return
+    const pending = this.flushPending(this.session)
+    const previous = this.flush
+    if (previous && previous.generation !== this.generation) await previous.promise
+    await Promise.all([pending, this.requestFlush()])
+  }
+
+  private async flushPending(session: CloudSession) {
+    try {
+      await this.assets.flushPending(session.fileId, this.storage)
+    } catch (error) {
+      console.error('Failed to upload pending images', error)
+    }
+  }
+
+  private disconnect() {
+    const connection = this.connection
+    this.connection = undefined
+    this.connected = false
+    connection?.destroy()
   }
 
   close() {
-    this.current?.close()
-    this.current = undefined
-    this.closeRealtime()
-  }
-
-  private async connectRealtime(fileId: string) {
-    let realtime: YRealtime | undefined
-    try {
-      const document = this.yDoc.yDoc
-      const clientId = document.clientID
-      const channel = this.realtimeAPI.joinFileRoom(fileId, String(clientId))
-      realtime = new YRealtime(document, channel, () => !this.yDoc.saveBlocked)
-      this.realtime = realtime
-      this.unregisterRealtime = this.yDoc.beforeDestroy$.hook(this.closeRealtime)
-
-      await realtime.connect(async () => {
-        const user = await this.authAPI.getUser().catch(() => null)
-        return {
-          clientId,
-          userId: user?.id,
-          userName: user?.name,
-          userAvatar: user?.avatar,
-        }
-      })
-    } catch (error) {
-      if (this.realtime !== realtime) return
-      console.warn('Failed to connect realtime collaboration', error)
-      this.closeRealtime()
-    }
-  }
-
-  private closeRealtime() {
-    const realtime = this.realtime
-    this.realtime = undefined
-    this.unregisterRealtime?.()
-    this.unregisterRealtime = undefined
-    void realtime?.close().catch((error) => {
-      console.warn('Failed to close realtime', error)
-    })
+    if (!this.session) return
+    this.session = undefined
+    window.removeEventListener('online', this.reauthorize)
+    this.unsubscribe?.()
+    this.unsubscribe = undefined
+    this.finishOpening?.(false)
+    this.finishOpening = undefined
+    this.flush?.finish()
+    this.disconnect()
   }
 }

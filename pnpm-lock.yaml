@@ -135,15 +135,9 @@ importers:
       '@rc-component/input-number':
         specifier: ^1.6.2
         version: 1.6.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      '@sigma/api':
-        specifier: workspace:^
-        version: link:../../packages/api
       '@sigma/doc-core':
         specifier: workspace:*
         version: link:../../packages/doc-core
-      '@sigma/supabase':
-        specifier: workspace:^
-        version: link:../../adapters/supabase
       '@tanstack/react-query':
         specifier: ^5.90.5
         version: 5.101.0(react@18.3.1)
@@ -250,6 +244,9 @@ importers:
       edgeone:
         specifier: ^1.1.18
         version: 1.6.3(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(happy-dom@15.11.7)(ink@7.1.0(@types/react@18.3.31)(react@18.3.1))(jiti@2.7.0)(lightningcss@1.32.0)(react@18.3.1)(rollup@4.62.2)(tsx@4.22.4)(vite@7.3.5(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.22.4))
+      fake-indexeddb:
+        specifier: ^6.2.9
+        version: 6.2.9
       vite:
         specifier: ^7.3.5
         version: 7.3.5(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.22.4)
@@ -3468,6 +3465,10 @@ packages:
   extsprintf@1.3.0:
     resolution: {integrity: sha512-11Ndz7Nv+mvAC1j0ktTa7fAb0vLyGGX+rMHNBYQviQDGU0Hw7lhctJANqbPhu9nV9/izT/IntTgZ7Im/9LJs9g==}
     engines: {'0': node >=0.6.0}
+
+  fake-indexeddb@6.2.9:
+    resolution: {integrity: sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg==}
+    engines: {node: '>=18'}
 
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
@@ -9289,6 +9290,8 @@ snapshots:
       - supports-color
 
   extsprintf@1.3.0: {}
+
+  fake-indexeddb@6.2.9: {}
 
   fast-deep-equal@3.1.3: {}
 

@@ -4,7 +4,6 @@ import { parseSettingValues, settingSchema } from 'src/editor/setting-schema'
 describe('editor settings', () => {
   it('derives defaults without storing the external language preference', () => {
     expect(parseSettingValues()).toEqual({
-      autosave: true,
       snapToGrid: false,
       devMode: import.meta.env.DEV,
       showFPS: false,
@@ -19,7 +18,6 @@ describe('editor settings', () => {
   it('recovers invalid fields independently and retains valid preferences', () => {
     expect(
       parseSettingValues({
-        autosave: false,
         snapToGrid: true,
         showFPS: 'true',
         needSliceRender: 0,
@@ -28,7 +26,6 @@ describe('editor settings', () => {
       }),
     ).toEqual({
       ...parseSettingValues(),
-      autosave: false,
       snapToGrid: true,
       dev: { logUndoRedoInfo: true },
     })

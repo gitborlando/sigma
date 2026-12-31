@@ -1,6 +1,37 @@
 import type { AppType } from '@sigma/server/rpc'
 import { hc, type InferRequestType, type InferResponseType } from 'hono/client'
-import { expectTypeOf, it } from 'vitest'
+import { AuthAPI } from 'src/global/api/auth'
+import { expect, expectTypeOf, it, vi } from 'vitest'
+
+it.each([undefined, 'https://editor.example.org'])(
+  'lets Better Auth parse error responses with location %s',
+  async (origin) => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json(
+          { code: 'SESSION_EXPIRED', message: 'Expired' },
+          { status: 401 },
+        ),
+      )
+    vi.stubGlobal('location', origin ? new URL(origin) : undefined)
+    vi.stubGlobal('fetch', fetch)
+    const auth = new AuthAPI()
+    try {
+      await expect(auth.signOut()).rejects.toMatchObject({
+        status: 401,
+        code: 'SESSION_EXPIRED',
+        message: 'Expired',
+      })
+      expect(String(fetch.mock.calls[0][0])).toBe(
+        `${origin ?? 'http://localhost:5173'}/api/auth/sign-out`,
+      )
+    } finally {
+      auth.dispose()
+      vi.unstubAllGlobals()
+    }
+  },
+)
 
 it('infers the health DTO from the server route', () => {
   const client = hc<AppType>('/api')

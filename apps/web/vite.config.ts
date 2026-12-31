@@ -4,6 +4,7 @@ import { defineConfig } from 'vite'
 import { webAlias } from './web-alias'
 
 export default defineConfig(() => {
+  const target = process.env.VITE_API_TARGET ?? 'http://localhost:3000'
   return {
     plugins: [
       vitePluginNestedAssets({ base: 'src/view/assets' }),
@@ -18,6 +19,12 @@ export default defineConfig(() => {
     ],
     resolve: { alias: webAlias },
     build: { commonjsOptions: { transformMixedEsModules: true } },
-    server: { open: true },
+    server: {
+      open: true,
+      proxy: {
+        '/api': { target, changeOrigin: false },
+        '/collab': { target, changeOrigin: false, ws: true },
+      },
+    },
   }
 })

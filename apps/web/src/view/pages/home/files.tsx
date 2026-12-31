@@ -1,11 +1,12 @@
 import { observer } from 'mobx-react-lite'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { t } from 'src/shared/i18n'
-import type { FileSchema } from '@sigma/api'
-import { useQuery } from '@tanstack/react-query'
+import type { FileDto } from 'src/global/api/file'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 import { Link } from 'react-router'
 import { ScrollArea } from 'src/view/component/control/scroll-area'
+import { Btn } from 'src/view/component/primitive/btn'
 import { Text } from 'src/view/component/primitive/text'
 import { useContextMenu } from 'src/view/features/context-menu'
 import { useGlobalServices } from 'src/view/hooks/use-services'
@@ -20,14 +21,19 @@ export const HomeFilesComp = observer(() => {
     queryFn: authAPI.getUser,
   })
   const {
-    data: files,
+    data: pages,
+    hasNextPage,
+    fetchNextPage,
     isError,
     isFetching,
-  } = useQuery({
-    queryKey: [QUERY_KEY.listFiles],
-    queryFn: () => fileAPI.listFiles(),
+  } = useInfiniteQuery({
+    queryKey: [QUERY_KEY.listFiles, user?.id],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => fileAPI.listFiles({ cursor: pageParam }),
+    getNextPageParam: (page) => page.nextCursor,
     enabled: !!user,
   })
+  const files = pages?.pages.flatMap((page) => page.items)
 
   let emptyMessage = t('sign in to view files')
   if (user) emptyMessage = t('no files')
@@ -44,6 +50,11 @@ export const HomeFilesComp = observer(() => {
             {files.map((file) => (
               <FileCard key={file.id} file={file} />
             ))}
+            {hasNextPage && (
+              <Btn disabled={isFetching} onClick={() => void fetchNextPage()}>
+                {t('load more')}
+              </Btn>
+            )}
           </div>
         ) : (
           <Text tone='muted'>{emptyMessage}</Text>
@@ -53,13 +64,17 @@ export const HomeFilesComp = observer(() => {
   )
 })
 
-const FileCard = observer(({ file }: { file: FileSchema['file'] }) => {
+const FileCard = observer(({ file }: { file: FileDto }) => {
   const contextMenu = useContextMenu()
   const { fileAction, thumbnailStore } = useGlobalServices()
-  const cover = thumbnailStore.previews.get(file.id)
+  const [failedCover, setFailedCover] = useState<string>()
+  const remoteId = file.coverAssetId !== failedCover && file.coverAssetId
+  const cover = remoteId
+    ? `/api/assets/${remoteId}/content`
+    : thumbnailStore.previews.get(file.id)
   useEffect(() => {
-    void thumbnailStore.get(file.id)
-  }, [file.id, thumbnailStore])
+    if (!remoteId) void thumbnailStore.get(file.id)
+  }, [file.id, remoteId, thumbnailStore])
 
   const showMenu = (event: React.MouseEvent) => {
     contextMenu.context = {}
@@ -80,13 +95,20 @@ const FileCard = observer(({ file }: { file: FileSchema['file'] }) => {
   return (
     <Link className={cardCls()} to={`/fileId/${file.id}`} onContextMenu={showMenu}>
       <div className={cardCls('cover')}>
-        {cover && <img draggable={false} src={cover} alt='' />}
+        {cover && (
+          <img
+            draggable={false}
+            src={cover}
+            alt=''
+            onError={() => remoteId && setFailedCover(remoteId)}
+          />
+        )}
       </div>
       <div className={cardCls('caption')}>
         <Text variant='head' truncate>
           {file.name || t('untitled')}
         </Text>
-        <Text tone='muted'>{dayjs(file.createAt).format('YYYY/MM/DD')}</Text>
+        <Text tone='muted'>{dayjs(file.editedAt).format('YYYY/MM/DD')}</Text>
       </div>
     </Link>
   )

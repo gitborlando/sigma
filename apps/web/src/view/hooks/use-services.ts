@@ -7,6 +7,7 @@ type ViewYDoc = Pick<
   EditorServices['yDoc'],
   | 'doc'
   | 'readOnly'
+  | 'readOnlyReason'
   | 'saveBlocked'
   | 'integrityReport'
   | 'observedMeta'

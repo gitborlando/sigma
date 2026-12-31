@@ -1,18 +1,27 @@
 import { Service, inject } from '@gitborlando/di-service'
-import { AuthAPI, StorageAPI } from '@sigma/api'
-import { nanoid } from 'nanoid'
 import { DocCreator } from 'src/editor/doc/creator'
 import { GraphicAsset } from 'src/editor/io/graphic-asset'
 import { SvgDocument } from 'src/editor/io/svg/svg-document'
 import { SvgImporter } from 'src/editor/io/svg/svg-importer'
 import type { ImportedGraphic } from 'src/editor/io/types'
-import { Uploader } from 'src/global/resource/uploader'
+import { Session } from 'src/editor/session'
+import { StorageAPI } from 'src/global/api/storage'
+import { AssetStore } from 'src/global/resource/asset-store'
+
+type ImageStorage = { fileId?: string; persist: boolean }
+const uploadTypes = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+] as const
 
 export class GraphicImporter extends Service {
   constructor(
-    private readonly authAPI = inject(AuthAPI),
+    private readonly session = inject(Session),
+    private readonly assetStore = inject(AssetStore),
     private readonly storageAPI = inject(StorageAPI),
-    private readonly uploader = inject(Uploader),
     private readonly docCreator = inject(DocCreator),
     private readonly svgImporter = inject(SvgImporter),
   ) {
@@ -24,13 +33,13 @@ export class GraphicImporter extends Service {
     options: { allowUpload: boolean },
   ): Promise<ImportedGraphic[]> {
     const images = files.filter(GraphicAsset.isImageFile)
-    const canUpload =
-      options.allowUpload &&
-      images.some((file) => !GraphicAsset.isSvgFile(file)) &&
-      !!(await this.authAPI.getUser().catch(() => null))
+    const storage = this.imageStorage
     const prepared = await Promise.allSettled(
-      images.map((file) => this.prepareGraphic(file, canUpload)),
+      images.map((file) => this.prepareGraphic(file, storage)),
     )
+    if (options.allowUpload && images.some((file) => !GraphicAsset.isSvgFile(file)))
+      this.flushImages(storage.fileId)
+
     return prepared.flatMap((graphic) =>
       graphic.status === 'fulfilled' && graphic.value ? [graphic.value] : [],
     )
@@ -47,30 +56,58 @@ export class GraphicImporter extends Service {
     if (markup) return this.svgImporter.parse(markup, 'SVG')
   }
 
+  private get imageStorage(): ImageStorage {
+    const { mode, sessionId } = this.session
+    return {
+      fileId: mode === 'cloud' ? sessionId : undefined,
+      persist: mode !== 'ephemeral',
+    }
+  }
+
   private async prepareGraphic(
     file: File,
-    canUpload: boolean,
+    storage: ImageStorage,
   ): Promise<ImportedGraphic | undefined> {
     if (GraphicAsset.isSvgFile(file))
       return this.svgImporter.parse(await file.text(), file.name || 'SVG')
-    return { root: await this.prepareImage(file, canUpload), children: [] }
+    return { root: await this.prepareImage(file, storage), children: [] }
   }
 
-  private async prepareImage(file: File, canUpload: boolean) {
+  private async decodeImage(file: File) {
     const image = new Image()
     const url = URL.createObjectURL(file)
     try {
       image.src = url
       await image.decode()
+      return image
     } finally {
       URL.revokeObjectURL(url)
     }
+  }
 
+  private async uploadableImage(file: File, decoded?: HTMLImageElement) {
+    if (uploadTypes.some((type) => type === file.type)) return file
+
+    const image = decoded ?? (await this.decodeImage(file))
+    const canvas = document.createElement('canvas')
+    canvas.width = image.naturalWidth
+    canvas.height = image.naturalHeight
+    canvas.getContext('2d')!.drawImage(image, 0, 0)
+    const png = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/png'),
+    )
+    if (!png) throw new Error('Failed to encode image as PNG')
+    return png
+  }
+
+  private async prepareImage(file: File, storage: ImageStorage) {
+    const image = await this.decodeImage(file)
     const { naturalWidth, naturalHeight } = image
     const ratio = GraphicAsset.fitImportScale(naturalWidth, naturalHeight)
     const width = Math.max(1, Math.round(naturalWidth * ratio))
     const height = Math.max(1, Math.round(naturalHeight * ratio))
-    const assetUrl = await this.storeImage(file, image, canUpload, width, height)
+    const blob = await this.uploadableImage(file, image)
+    const assetUrl = await this.assetStore.putLocal(blob, storage)
     return this.docCreator.rect({
       name: file.name,
       width,
@@ -79,28 +116,19 @@ export class GraphicImporter extends Service {
     })
   }
 
-  private async storeImage(
-    file: File,
-    image: HTMLImageElement,
-    canUpload: boolean,
-    width: number,
-    height: number,
-  ) {
-    if (canUpload) {
-      const key = nanoid(16)
-      try {
-        await this.storageAPI.upload(key, file)
-        return key
-      } catch {
-        // Keep the image available offline if cloud storage is unavailable.
-      }
-    }
+  async storeFillImage(file: File) {
+    const storage = this.imageStorage
+    const blob = await this.uploadableImage(file)
+    const ref = await this.assetStore.putLocal(blob, storage)
+    this.flushImages(storage.fileId)
+    return ref
+  }
 
-    if (file.size <= 512 * 1024) return this.uploader.readAs(file, 'DataURL')
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    canvas.getContext('2d')?.drawImage(image, 0, 0, width, height)
-    return canvas.toDataURL('image/webp', 0.85)
+  private flushImages(fileId?: string) {
+    if (fileId !== this.session.sessionId || !this.session.canUploadAssets) return
+
+    void this.assetStore.flushPending(fileId, this.storageAPI).catch((error) => {
+      console.warn('Image upload pending', error)
+    })
   }
 }
