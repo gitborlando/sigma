@@ -6,6 +6,9 @@
   "scripts": {
     "prepare": "simple-git-hooks",
     "dev:web": "pnpm --filter @sigma/web dev",
+    "dev:server": "pnpm --filter @sigma/server dev",
+    "typecheck:server": "pnpm --filter @sigma/server typecheck",
+    "test:server": "pnpm --filter @sigma/server test",
     "build:web": "pnpm --filter @sigma/web build",
     "typecheck": "pnpm -r --if-present typecheck",
     "typecheck:web": "pnpm --filter @sigma/web typecheck",

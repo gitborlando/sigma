@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: sigma
+      POSTGRES_PASSWORD: sigma
+      POSTGRES_DB: sigma
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - sigma_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U sigma -d sigma']
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  sigma_pgdata:
