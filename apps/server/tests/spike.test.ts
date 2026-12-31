@@ -14,7 +14,8 @@ import { Client } from 'pg'
 import { expect, it } from 'vitest'
 import { WebSocket, WebSocketServer } from 'ws'
 import * as Y from 'yjs'
-import { app } from '#server/app'
+import { Hono } from 'hono'
+import { createHealthRoutes } from '#server/app'
 
 const createAuth = () =>
   betterAuth({
@@ -53,6 +54,7 @@ const createCollaboration = (auth: ReturnType<typeof createAuth>, db: Client) =>
   })
 
 const listen = async (collaboration: Hocuspocus) => {
+  const app = new Hono().route('/api', createHealthRoutes())
   const server = createServer(getRequestListener(app.fetch))
   const sockets = new WebSocketServer({ server, path: '/collab' })
   sockets.on('connection', (socket, incoming) => {

@@ -1,3 +1,3 @@
-import type { apiRoutes } from '#server/app'
+import type { createApiRoutes } from '#server/app'
 
-export type AppType = typeof apiRoutes
+export type AppType = ReturnType<typeof createApiRoutes>

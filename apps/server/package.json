@@ -11,6 +11,8 @@
     }
   },
   "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=../../.env src/db/migrate.ts",
     "dev": "node --env-file-if-exists=../../.env --watch src/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

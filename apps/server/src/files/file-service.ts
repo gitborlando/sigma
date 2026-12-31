@@ -1,0 +1,217 @@
+import { createEmptyDoc, DocJsonParser, YDocCodec } from '@sigma/doc-core'
+import { and, desc, eq, ilike, isNotNull, isNull, lt, or } from 'drizzle-orm'
+import { z } from 'zod'
+import type { ObjectStorage } from '#server/assets/storage'
+import type { Actor } from '#server/auth/index'
+import type { Database } from '#server/db/client'
+import { assets, fileDocuments, files } from '#server/db/schema/index'
+import type { FileAccess } from '#server/files/file-access'
+import { HttpError } from '#server/shared/errors'
+
+type FileRow = typeof files.$inferSelect
+export type FileDto = {
+  id: string
+  ownerId: string
+  name: string
+  visibility: 'private' | 'link_view' | 'link_edit'
+  coverAssetId: string | null
+  coverSeq: number
+  createdAt: string
+  editedAt: string
+  deletedAt: string | null
+}
+
+type CreateInput = { id?: string; name?: string; json?: unknown }
+type FilePatch = Partial<Pick<FileDto, 'visibility' | 'name'>>
+type ListQuery = {
+  scope?: 'active' | 'trash'
+  q?: string
+  cursor?: string
+  limit?: number
+}
+
+const toDto = (file: FileRow): FileDto => ({
+  id: file.id,
+  ownerId: file.ownerId,
+  name: file.name,
+  visibility: file.visibility,
+  coverAssetId: file.coverAssetId,
+  coverSeq: file.coverSeq,
+  createdAt: file.createdAt.toISOString(),
+  editedAt: file.editedAt.toISOString(),
+  deletedAt: file.deletedAt?.toISOString() ?? null,
+})
+
+const requireActor = (actor: Actor | null) => {
+  if (!actor) throw new HttpError(401, 'UNAUTHORIZED', 'Sign in required')
+  return actor
+}
+
+const cursorSchema = z.tuple([z.string().datetime(), z.string().uuid()])
+
+const decodeCursor = (cursor: string) => {
+  const decoded = Buffer.from(cursor, 'base64url').toString().split('|')
+  const parsed = cursorSchema.safeParse(decoded)
+  if (!parsed.success)
+    throw new HttpError(400, 'INVALID_CURSOR', 'Invalid file cursor')
+  const [time, id] = parsed.data
+  return { time: new Date(time), id }
+}
+
+const initialDocument = (
+  id: string,
+  ownerId: string,
+  { name, json }: CreateInput,
+) => {
+  const parsed = json === undefined ? undefined : DocJsonParser.parse(json)
+  if (parsed && !parsed.success) {
+    throw new HttpError(400, 'INVALID_DOCUMENT', 'Invalid document', {
+      stage: parsed.stage,
+      issues: parsed.issues,
+    })
+  }
+  const doc = parsed?.doc ?? createEmptyDoc({ id, name })
+  doc.meta.id = id
+  doc.meta.userId = ownerId
+  doc.meta.name = name ?? doc.meta.name
+  return { name: doc.meta.name, snapshot: Buffer.from(YDocCodec.encode(doc)) }
+}
+
+export class FileService {
+  private readonly db: Database
+  private readonly access: FileAccess
+  private readonly storage: ObjectStorage
+
+  constructor(db: Database, access: FileAccess, storage: ObjectStorage) {
+    this.db = db
+    this.access = access
+    this.storage = storage
+  }
+
+  async list(actor: Actor | null, { scope, q, cursor, limit = 20 }: ListQuery) {
+    const owner = requireActor(actor)
+    const trash = scope === 'trash'
+    const orderTime = trash ? files.deletedAt : files.editedAt
+    const after = cursor === undefined ? undefined : decodeCursor(cursor)
+    const rows = await this.db
+      .select()
+      .from(files)
+      .where(
+        and(
+          eq(files.ownerId, owner.id),
+          trash ? isNotNull(files.deletedAt) : isNull(files.deletedAt),
+          q ? ilike(files.name, `%${q.replace(/[\\%_]/g, '\\$&')}%`) : undefined,
+          after &&
+            or(
+              lt(orderTime, after.time),
+              and(eq(orderTime, after.time), lt(files.id, after.id)),
+            ),
+        ),
+      )
+      .orderBy(desc(orderTime), desc(files.id))
+      .limit(limit + 1)
+
+    const items = rows.slice(0, limit).map(toDto)
+    const last = items.at(-1)
+    if (!last || rows.length <= limit) return { items, nextCursor: null }
+    const time = trash ? last.deletedAt : last.editedAt
+    return {
+      items,
+      nextCursor: Buffer.from(`${time}|${last.id}`).toString('base64url'),
+    }
+  }
+
+  async create(actor: Actor | null, input: CreateInput) {
+    const ownerId = requireActor(actor).id
+    const id = input.id ?? crypto.randomUUID()
+    const { name, snapshot } = initialDocument(id, ownerId, input)
+    return this.db.transaction(async (tx) => {
+      const [file] = await tx
+        .insert(files)
+        .values({ id, ownerId, name })
+        .onConflictDoNothing()
+        .returning()
+      if (!file) {
+        const [existing] = await tx.select().from(files).where(eq(files.id, id))
+        if (existing?.ownerId === ownerId) return { file: toDto(existing) }
+        throw new HttpError(409, 'FILE_ID_CONFLICT', 'File ID already in use')
+      }
+      await tx.insert(fileDocuments).values({ fileId: id, snapshot })
+      return { file: toDto(file) }
+    })
+  }
+
+  async get(actor: Actor | null, fileId: string) {
+    const { file, role } = await this.access.requireRead(actor, fileId)
+    return { file: toDto(file), role }
+  }
+
+  async patch(actor: Actor | null, fileId: string, patch: FilePatch) {
+    const { file } = await this.access.requireOwner(actor, fileId)
+    return this.update(file, {
+      name: patch.name,
+      visibility: patch.visibility,
+      editedAt: patch.name !== undefined ? new Date() : undefined,
+    })
+  }
+
+  async softDelete(actor: Actor | null, fileId: string) {
+    const { file } = await this.access.requireOwner(actor, fileId)
+    await this.update(file, { deletedAt: new Date() })
+    return { ok: true }
+  }
+
+  async restore(actor: Actor | null, fileId: string) {
+    const { file } = await this.access.requireOwner(actor, fileId, {
+      allowDeleted: true,
+    })
+    return this.update(file, { deletedAt: null })
+  }
+
+  private async update(
+    file: FileRow,
+    patch: FilePatch & { deletedAt?: Date | null; editedAt?: Date },
+  ) {
+    const [updated] = await this.db
+      .update(files)
+      .set(patch)
+      .where(
+        and(
+          eq(files.id, file.id),
+          eq(files.ownerId, file.ownerId),
+          file.deletedAt
+            ? eq(files.deletedAt, file.deletedAt)
+            : isNull(files.deletedAt),
+        ),
+      )
+      .returning()
+    if (!updated)
+      throw new HttpError(409, 'FILE_STATE_CHANGED', 'File state changed')
+    return { file: toDto(updated) }
+  }
+
+  async permanentDelete(actor: Actor | null, fileId: string) {
+    const { file } = await this.access.requireOwner(actor, fileId, {
+      allowDeleted: true,
+    })
+    const objects = await this.db.transaction(async (tx) => {
+      const condition = and(eq(files.id, fileId), eq(files.ownerId, file.ownerId))
+      const [locked] = await tx
+        .select({ id: files.id })
+        .from(files)
+        .where(condition)
+        .for('update')
+      if (!locked) throw new HttpError(404, 'FILE_NOT_FOUND', 'File not found')
+      const keys = await tx
+        .select({ objectKey: assets.objectKey })
+        .from(assets)
+        .where(eq(assets.fileId, fileId))
+      await tx.delete(files).where(condition)
+      return keys
+    })
+    await Promise.allSettled(
+      objects.map(async ({ objectKey }) => this.storage.delete(objectKey)),
+    )
+    return { ok: true }
+  }
+}
