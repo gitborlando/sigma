@@ -57,6 +57,25 @@ const setup = () => {
   }
 }
 
+it('retains the last known epoch only in the current FileAPI', async ({
+  onTestFinished,
+}) => {
+  const api = new FileAPI()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({ file: { id: 'file', docEpoch: 7 }, role: 'owner' }),
+    ),
+  )
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+
+  await api.getFile('file')
+  expect(api.knownEpoch('file')).toBe(7)
+  expect(new FileAPI().knownEpoch('file')).toBe(1)
+})
+
 it('imports guest JSON into a draft readable by the editor', async () => {
   const { action, doc, create } = setup()
   const imported = await action.importJsonDoc(JSON.stringify(doc))
@@ -98,8 +117,8 @@ it('promotes unique image assets from fills and strokes only', async () => {
     }),
   })
   doc.graphs[rect.id] = rect
-  expect((await action.promoteDraftToCloud(doc)).id).toBe(id)
-  expect(create).toHaveBeenCalledWith({ json: doc })
+  expect((await action.promoteDraftToCloud(doc, id)).id).toBe(id)
+  expect(create).toHaveBeenCalledWith({ id, json: doc })
   expect(promote).toHaveBeenCalledWith(new Set([fill, stroke]), id, storage)
 })
 
@@ -108,7 +127,7 @@ it('keeps local caches for restoration and clears them after permanent deletion'
   login()
   const remove = vi.spyOn(api, 'deleteFile').mockResolvedValue({ ok: true })
   const purge = vi.spyOn(api, 'permanentDeleteFile').mockResolvedValue({ ok: true })
-  const key = `cloud:alice:${id}`
+  const key = `cloud:alice:${id}:v4`
   const cloud = new YDoc(new DocIndex())
   await cloud.open(key, { seed: doc })
   cloud.dispose()
@@ -119,7 +138,7 @@ it('keeps local caches for restoration and clears them after permanent deletion'
   expect(await indexedDB.databases()).toContainEqual(
     expect.objectContaining({ name: key }),
   )
-  await action.permanentDeleteFile(id)
+  await action.permanentDeleteFile(id, 4)
   expect(purge).toHaveBeenCalledWith(id)
   expect(await thumbnails.get(id)).toBeUndefined()
   expect(await indexedDB.databases()).not.toContainEqual(

@@ -14,6 +14,7 @@ type AuthProps = { open: boolean; onOpenChange: (open: boolean) => void }
 export const AuthDialog = observer(({ open, onOpenChange }: AuthProps) => {
   const { authAPI } = useGlobalServices()
   const client = useQueryClient()
+
   const capabilities = useQuery({
     queryKey: ['authCapabilities'],
     queryFn: authAPI.getCapabilities,
@@ -23,12 +24,14 @@ export const AuthDialog = observer(({ open, onOpenChange }: AuthProps) => {
     mutationFn: async (provider: 'google' | 'alice' | 'bob') => {
       if (provider === 'google')
         return authAPI.signInWithGoogle(location.pathname + location.search)
+
       await authAPI.signInDev(provider)
       await client.invalidateQueries({ queryKey: [QUERY_KEY.getUser] })
       await client.invalidateQueries({ queryKey: [QUERY_KEY.listFiles] })
       onOpenChange(false)
     },
   })
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={t('sign in')}>
       <G vertical gap='var(--space-xl)'>

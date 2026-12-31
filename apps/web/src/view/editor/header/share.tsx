@@ -22,12 +22,16 @@ export const SharePopover = observer(() => {
     mutationFn: () => navigator.clipboard.writeText(location.href),
   })
   const { isSuccess, reset, submittedAt } = copy
+
   useEffect(() => {
     if (!isSuccess) return
+
     const timer = setTimeout(reset, 1800)
     return () => clearTimeout(timer)
   }, [isSuccess, reset, submittedAt])
+
   if (session.mode !== 'cloud' || ySync.role !== 'owner') return null
+
   const options = (['private', 'link_view', 'link_edit'] as const).map((value) => ({
     value,
     label: t(value),
@@ -60,18 +64,22 @@ export const SharePopover = observer(() => {
 })
 
 export const SaveDraft = observer(() => {
-  const { yDoc, session } = useEditorServices()
-  const { authAPI, fileAction } = useGlobalServices()
+  const { session } = useEditorServices()
+  const { authAPI } = useGlobalServices()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+
   const { data: user, isLoading } = useQuery({
     queryKey: [QUERY_KEY.getUser],
     queryFn: authAPI.getUser,
   })
   const save = useMutation({
-    mutationFn: () => fileAction.promoteDraftToCloud(yDoc.doc),
-    onSuccess: (created) => navigate(`/fileId/${created.id}`),
+    mutationFn: session.promoteDraftToCloud,
+    onSuccess: ({ id, changed }) => {
+      if (!changed) return navigate(`/fileId/${id}`)
+    },
   })
+
   return (
     <>
       <Btn
@@ -83,10 +91,15 @@ export const SaveDraft = observer(() => {
       </Btn>
       {open && <AuthDialog open onOpenChange={setOpen} />}
       <Dialog
-        open={save.isError}
-        title={t('operation failed')}
+        open={save.isError || !!save.data?.changed}
+        title={save.isError ? t('operation failed') : t('cloud copy created')}
         onOpenChange={() => save.reset()}>
-        <Text>{t('cloud save failed')}</Text>
+        <Text>{save.isError ? t('cloud save failed') : t('draft changed')}</Text>
+        {save.data?.changed && (
+          <Btn onClick={() => navigate(`/fileId/${save.data.id}`)}>
+            {t('open cloud copy')}
+          </Btn>
+        )}
         <Btn onClick={() => save.reset()}>{t('close')}</Btn>
       </Dialog>
     </>

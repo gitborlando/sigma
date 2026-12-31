@@ -1,4 +1,5 @@
 import { Service } from '@gitborlando/di-service'
+import { action, makeObservable, observable } from 'mobx'
 import { AssetRef, type StorageAPI } from 'src/global/api/storage'
 
 type LocalAsset = {
@@ -9,17 +10,43 @@ type LocalAsset = {
   fileId?: string
   // IndexedDB cannot index booleans. Only pending records carry this index key.
   pendingFileId?: string
-  uploaded: boolean
+  uploadedFileId?: string
   createdAt: number
 }
 
 type AssetUploader = Pick<StorageAPI, 'uploadAsset'>
 
 export class AssetStore extends Service {
+  @observable private pending = new Map<string, Set<string>>()
+  @observable private failed = new Map<string, Set<string>>()
   private database?: Promise<IDBDatabase>
   private readonly urls = new Map<string, string>()
   private readonly uploads = new Map<string, Promise<void>>()
   private disposed = false
+
+  constructor() {
+    super()
+    makeObservable(this)
+  }
+
+  uploadState(fileId: string) {
+    return {
+      pending: this.pending.get(fileId)?.size ?? 0,
+      failed: !!this.failed.get(fileId)?.size,
+    }
+  }
+
+  @action private track(fileId: string, assetId: string, failed = false) {
+    const records = failed ? this.failed : this.pending
+    if (!records.has(fileId)) records.set(fileId, new Set())
+
+    records.get(fileId)!.add(assetId)
+  }
+
+  @action private complete(fileId: string, assetId: string) {
+    this.pending.get(fileId)?.delete(assetId)
+    this.failed.get(fileId)?.delete(assetId)
+  }
 
   async putLocal(
     blob: Blob,
@@ -37,11 +64,12 @@ export class AssetStore extends Service {
       size: blob.size,
       fileId,
       pendingFileId: fileId,
-      uploaded: false,
       createdAt: Date.now(),
     }
 
     if (persist) await this.transaction('readwrite', (assets) => assets.add(asset))
+    if (persist && fileId) this.track(fileId, assetId)
+
     this.cacheUrl(asset)
     return ref
   }
@@ -62,8 +90,9 @@ export class AssetStore extends Service {
     const keys = await this.transaction('readonly', (assets) =>
       assets.index('pendingFileId').getAllKeys(fileId),
     )
+
     await Promise.all(
-      keys.map((key) => this.upload(String(key), fileId, storageAPI, false)),
+      keys.map((key) => this.upload(String(key), fileId, storageAPI)),
     )
   }
 
@@ -74,9 +103,26 @@ export class AssetStore extends Service {
   ) {
     await Promise.all(
       Array.from(assetIds, (assetId) =>
-        this.upload(assetId, cloudFileId, storageAPI, true),
+        this.upload(assetId, cloudFileId, storageAPI),
       ),
     )
+  }
+
+  async deleteByFile(fileId: string) {
+    const deleted = await this.transaction('readwrite', (assets) => {
+      const keys = assets.index('fileId').getAllKeys(fileId)
+      keys.onsuccess = () => keys.result.forEach((key) => assets.delete(key))
+      return keys
+    })
+
+    for (const key of deleted) {
+      const assetId = String(key)
+      const url = this.urls.get(assetId)
+      if (url) URL.revokeObjectURL(url)
+
+      this.urls.delete(assetId)
+      this.complete(fileId, assetId)
+    }
   }
 
   override dispose() {
@@ -101,19 +147,20 @@ export class AssetStore extends Service {
     return url
   }
 
-  private upload(
-    assetId: string,
-    fileId: string,
-    storageAPI: AssetUploader,
-    promote: boolean,
-  ) {
+  private upload(assetId: string, fileId: string, storageAPI: AssetUploader) {
     const key = `${fileId}:${assetId}`
     const existing = this.uploads.get(key)
     if (existing) return existing
 
-    const upload = this.uploadPending(assetId, fileId, storageAPI, promote).finally(
-      () => this.uploads.delete(key),
-    )
+    this.track(fileId, assetId)
+    const upload = this.uploadPending(assetId, fileId, storageAPI)
+      .then(() => this.complete(fileId, assetId))
+      .catch((error) => {
+        if (this.pending.get(fileId)?.has(assetId)) this.track(fileId, assetId, true)
+        throw error
+      })
+      .finally(() => this.uploads.delete(key))
+
     this.uploads.set(key, upload)
     return upload
   }
@@ -122,23 +169,29 @@ export class AssetStore extends Service {
     assetId: string,
     fileId: string,
     storageAPI: AssetUploader,
-    promote: boolean,
   ) {
     const asset = await this.get(assetId)
     if (!asset) return
-    if (asset.fileId !== fileId) {
-      if (!promote) return
-      asset.fileId = fileId
+    if (asset.uploadedFileId === fileId) return
+
+    if (asset.pendingFileId !== fileId) {
       asset.pendingFileId = fileId
-      asset.uploaded = false
       await this.transaction('readwrite', (assets) => assets.put(asset))
     }
-    if (asset.uploaded) return
 
     await storageAPI.uploadAsset(fileId, asset.blob, { kind: 'image', assetId })
-    asset.uploaded = true
-    delete asset.pendingFileId
-    await this.transaction('readwrite', (assets) => assets.put(asset))
+    await this.transaction('readwrite', (assets) => {
+      const current = assets.get(assetId)
+      current.onsuccess = () => {
+        const record: LocalAsset | undefined = current.result
+        if (record?.pendingFileId !== fileId) return
+
+        record.uploadedFileId = fileId
+        delete record.pendingFileId
+        assets.put(record)
+      }
+      return current
+    })
   }
 
   private get(assetId: string): Promise<LocalAsset | undefined> {
@@ -150,6 +203,7 @@ export class AssetStore extends Service {
     run: (assets: IDBObjectStore) => IDBRequest<Result>,
   ) {
     if (this.disposed) throw new Error('AssetStore disposed')
+
     const database = await this.open()
     return new Promise<Result>((resolve, reject) => {
       const transaction = database.transaction('assets', mode)
@@ -161,12 +215,16 @@ export class AssetStore extends Service {
 
   private open() {
     return (this.database ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('sigma-assets', 1)
-      request.onupgradeneeded = () => {
-        const assets = request.result.createObjectStore('assets', {
-          keyPath: 'assetId',
-        })
-        assets.createIndex('pendingFileId', 'pendingFileId')
+      const request = indexedDB.open('sigma-assets', 2)
+      request.onupgradeneeded = ({ oldVersion }) => {
+        if (!oldVersion) {
+          const assets = request.result.createObjectStore('assets', {
+            keyPath: 'assetId',
+          })
+          assets.createIndex('pendingFileId', 'pendingFileId')
+        }
+
+        request.transaction!.objectStore('assets').createIndex('fileId', 'fileId')
       }
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)

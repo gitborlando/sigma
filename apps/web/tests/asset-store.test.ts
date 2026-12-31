@@ -19,6 +19,49 @@ const openStore = () => {
 
 const image = new Blob(['offline content'], { type: 'image/png' })
 
+it('compresses an oversized bitmap or rejects it before queueing', async () => {
+  const container = new ServiceContainer(
+    {
+      importer: GraphicImporter,
+      assets: AssetStore,
+      creator: DocCreator,
+      svg: SvgImporter,
+    },
+    {
+      providers: [
+        { provide: Session, useValue: { mode: 'draft', sessionId: 'file' } },
+        { provide: StorageAPI, useValue: {} },
+      ],
+    },
+  )
+  const importer = container.resolve('importer')
+  const put = vi.spyOn(container.resolve('assets'), 'putLocal')
+  const oversized = new File([new Uint8Array(15 * 1024 * 1024 + 1)], 'large.png', {
+    type: 'image/png',
+  })
+  const encoded = new Blob(['small'], { type: 'image/webp' })
+  const toBlob = vi
+    .fn((done: BlobCallback) => done(oversized))
+    .mockImplementationOnce((done) => done(encoded))
+  vi.stubGlobal(
+    'Image',
+    class {
+      naturalWidth = 1024
+      naturalHeight = 512
+      async decode() {}
+    },
+  )
+  vi.stubGlobal('document', {
+    createElement: () => ({ getContext: () => ({ drawImage: vi.fn() }), toBlob }),
+  })
+
+  await importer.storeFillImage(oversized)
+  expect(put.mock.calls[0][0]).toBe(encoded)
+  await expect(importer.storeFillImage(oversized)).rejects.toThrow('15 MiB')
+  expect(put).toHaveBeenCalledOnce()
+  container.dispose()
+})
+
 vi.mock('src/editor/session', () => ({ Session: class {} }))
 
 it.each(['ephemeral', 'draft', 'cloud'] as const)(
@@ -143,6 +186,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -181,7 +225,9 @@ it('retries failed uploads, isolates files and remembers successful uploads afte
     .mockResolvedValue({})
   const flush = () => store.flushPending('cloud', { uploadAsset })
   await expect(flush()).rejects.toThrow('offline')
+  expect(store.uploadState('cloud')).toEqual({ pending: 1, failed: true })
   await Promise.all([flush(), flush()])
+  expect(store.uploadState('cloud')).toEqual({ pending: 0, failed: false })
   expect(uploadAsset).toHaveBeenLastCalledWith('cloud', expect.any(Blob), {
     kind: 'image',
     assetId,
@@ -237,7 +283,6 @@ it('prefers local image URLs and retries a missing cloud image after a load erro
   await mgr.getImageAsync(ref)
   const cloudId = crypto.randomUUID()
   const remote = AssetRef.format(cloudId)
-  expect(await mgr.getImageAsync(remote)).toBeUndefined()
   expect(await mgr.getImageAsync(remote)).toBeDefined()
   expect(sources).toEqual([
     store.resolveLocalUrl(AssetRef.parse(ref)!),
@@ -245,4 +290,49 @@ it('prefers local image URLs and retries a missing cloud image after a load erro
     `/api/assets/${cloudId}/content`,
   ])
   container.dispose()
+})
+
+it('deletes only owned cloud assets and revokes only their URLs', async () => {
+  const { container, store } = openStore()
+  const ids = await Promise.all(
+    ['cloud', 'other', undefined].map(
+      async (fileId) => AssetRef.parse(await store.putLocal(image, { fileId }))!,
+    ),
+  )
+  const urls = ids.map((id) => store.resolveLocalUrl(id))
+  const revoke = vi.spyOn(URL, 'revokeObjectURL')
+
+  await store.deleteByFile('cloud')
+  expect(revoke).toHaveBeenCalledExactlyOnceWith(urls[0])
+  expect(await Promise.all(ids.map((id) => store.hydrateLocalUrl(id)))).toEqual([
+    undefined,
+    ...urls.slice(1),
+  ])
+  container.dispose()
+})
+
+it('backs off failed asset decodes and cancels scheduled retries on disposal', async () => {
+  const { container, store } = openStore()
+  vi.spyOn(store, 'hydrateLocalUrl').mockResolvedValue(undefined)
+  vi.useFakeTimers()
+  const load = vi.fn()
+  vi.stubGlobal(
+    'Image',
+    class {
+      onerror!: () => void
+      set src(url: string) {
+        load(url)
+        this.onerror()
+      }
+    },
+  )
+  const mgr = container.resolve('imageMgr')
+  const pending = mgr.getImageAsync(AssetRef.format(crypto.randomUUID()))
+  await vi.advanceTimersByTimeAsync(2999)
+  expect(load).toHaveBeenCalledTimes(2)
+  await vi.advanceTimersByTimeAsync(1)
+  expect(load).toHaveBeenCalledTimes(3)
+  container.dispose()
+  expect(vi.getTimerCount()).toBe(0)
+  expect(await pending).toBeUndefined()
 })

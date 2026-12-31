@@ -3,6 +3,7 @@ import { XY } from '@gitborlando/geo'
 import { observer } from 'mobx-react-lite'
 import { type FC, useEffect, useState } from 'react'
 import { G } from 'src/view/component/primitive/grid'
+import { Btn } from 'src/view/component/primitive/btn'
 import { GraphicAsset } from 'src/editor/io/graphic-asset'
 import { t } from 'src/shared/i18n'
 import { StageCursorsComp } from 'src/view/editor/stage/cursor'
@@ -39,6 +40,11 @@ export const StageComp: FC<{}> = observer(({}) => {
       {reason && (
         <div role='status' className={readOnlyNoticeCls()}>
           {t(readOnlyNotices[reason])}
+          {reason === 'corrupted' && session.mode === 'cloud' && (
+            <Btn size='sm' onClick={session.reloadCloudFromServer}>
+              {t('reload from cloud')}
+            </Btn>
+          )}
         </div>
       )}
     </G>
@@ -174,6 +180,10 @@ const readOnlyNoticeCls = classes(css`
     font-size: var(--font-size-md);
     text-align: center;
     pointer-events: none;
+    & button {
+      pointer-events: auto;
+      margin-left: var(--space-md);
+    }
   }
 `)
 

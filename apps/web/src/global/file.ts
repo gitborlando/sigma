@@ -33,12 +33,17 @@ export class FileAction extends Service {
         t('invalid schema', { path: parsed.issues[0].path.join('.') || '$' }),
       )
     }
+
     const { doc } = parsed
     if (this.authAPI.getCachedUser()) {
       const file = await this.fileAPI.createFile({ json: doc })
       return { mode: 'cloud', id: file.id } as const
     }
 
+    return this.createLocalDraft(doc)
+  }
+
+  private async createLocalDraft(doc: S.Doc) {
     const id = crypto.randomUUID()
     const { yDoc } = YDocCodec.create(doc)
     const persistence = new IndexeddbPersistence(`draft:file:${id}`, yDoc)
@@ -51,17 +56,20 @@ export class FileAction extends Service {
     }
   }
 
-  async promoteDraftToCloud(doc: S.Doc) {
+  async promoteDraftToCloud(doc: S.Doc, targetFileId: string) {
     const assetIds = new Set<string>()
     for (const graph of Object.values(doc.graphs)) {
       if (graph.type === 'page') continue
+
       for (const fill of [...graph.fills, ...graph.stroke.fills]) {
         if (fill.type !== 'image') continue
+
         const id = AssetRef.parse(fill.url)
         if (id) assetIds.add(id)
       }
     }
-    const created = await this.fileAPI.createFile({ json: doc })
+
+    const created = await this.fileAPI.createFile({ id: targetFileId, json: doc })
     await this.assetStore.promoteAssets(assetIds, created.id, this.storageAPI)
     return created
   }
@@ -74,12 +82,14 @@ export class FileAction extends Service {
     return this.fileAPI.restoreFile(id)
   }
 
-  async permanentDeleteFile(id: string) {
+  async permanentDeleteFile(id: string, docEpoch: number) {
     const account = this.authAPI.getCachedUser()?.id ?? 'guest'
+
     await this.fileAPI.permanentDeleteFile(id)
     await Promise.all([
       this.thumbnailStore.delete(id),
-      clearDocument(`cloud:${account}:${id}`),
+      this.assetStore.deleteByFile(id),
+      clearDocument(`cloud:${account}:${id}:v${docEpoch}`),
     ])
   }
 }

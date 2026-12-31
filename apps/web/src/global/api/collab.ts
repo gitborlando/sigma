@@ -28,26 +28,26 @@ export class CollabAPI extends Service {
     const receive = (update: Uint8Array) =>
       Y.applyUpdate(options.document, update, inbound)
     inbound?.on('update', receive)
-    let readOnly = options.readOnly
+
     let ready = false
     const notifyReady = () => {
-      if (ready || !provider.synced || (!readOnly && provider.hasUnsyncedChanges))
-        return
+      if (ready || !provider.synced) return
+
       ready = true
       options.onSynced()
     }
+
     const provider = new HocuspocusProvider({
       name: options.fileId,
       document: inbound ?? options.document,
       url: buildCollabUrl(),
       onAuthenticated: ({ scope }) => {
         if (scope !== 'readonly') return
-        readOnly = true
+
         options.onReadOnly()
       },
       onAuthenticationFailed: () => options.onClose(401),
       onSynced: notifyReady,
-      onUnsyncedChanges: notifyReady,
       onStateless: ({ payload }) => options.onStateless(payload),
       onClose: ({ event }) => {
         ready = false
@@ -57,6 +57,7 @@ export class CollabAPI extends Service {
         options.onClose(event.code)
       },
     })
+
     return {
       awareness: provider.awareness,
       isRemoteOrigin: (origin) =>

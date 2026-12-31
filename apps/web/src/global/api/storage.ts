@@ -21,6 +21,7 @@ export class AssetRef {
 
   static parse(ref: string) {
     if (!ref.startsWith('asset:')) return
+
     return this.uuid.safeParse(ref.slice(6)).data
   }
 }
@@ -33,6 +34,7 @@ export class StorageAPI extends Service {
   getUrl(ref: string) {
     const id = AssetRef.parse(ref)
     if (!id) return ref
+
     return this.store.resolveLocalUrl(id) ?? `/api/assets/${id}/content`
   }
 
@@ -44,6 +46,7 @@ export class StorageAPI extends Service {
 
     const { assetId, uploadMethod, uploadUrl, uploadHeaders } = ticket
     const sameOrigin = new URL(uploadUrl, location.origin).origin === location.origin
+
     await apiFetch(uploadUrl, {
       method: uploadMethod,
       headers: uploadHeaders,

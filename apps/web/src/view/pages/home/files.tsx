@@ -26,10 +26,12 @@ export const HomeFilesComp = observer(() => {
   const [search, setSearch] = useState('')
   const [q, setQuery] = useState('')
   const scope = trash ? 'trash' : 'active'
+
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 300)
     return () => clearTimeout(timer)
   }, [search])
+
   const { data: user } = useQuery({
     queryKey: [QUERY_KEY.getUser],
     queryFn: authAPI.getUser,
@@ -61,22 +63,12 @@ export const HomeFilesComp = observer(() => {
       <TemplateGallery />
       <section className={sectionCls()} aria-label={t('my files')}>
         {user ? (
-          <G horizontal fit gap='var(--space-xl)' className={sectionCls('filters')}>
-            <Segments
-              value={scope}
-              onChange={(value) => setTrash(value === 'trash')}
-              options={[
-                { label: t('my files'), value: 'active' },
-                { label: t('trash'), value: 'trash' },
-              ]}
-            />
-            <Input
-              aria-label={t('search files')}
-              placeholder={t('search files')}
-              value={search}
-              onChange={setSearch}
-            />
-          </G>
+          <FileFilters
+            scope={scope}
+            setTrash={setTrash}
+            search={search}
+            setSearch={setSearch}
+          />
         ) : (
           <h2>{t('my files')}</h2>
         )}
@@ -99,28 +91,65 @@ export const HomeFilesComp = observer(() => {
   )
 })
 
+type FilterProps = {
+  scope: string
+  setTrash: (trash: boolean) => void
+  search: string
+  setSearch: (search: string) => void
+}
+
+const FileFilters = ({ scope, setTrash, search, setSearch }: FilterProps) => (
+  <G horizontal fit gap='var(--space-xl)' className={sectionCls('filters')}>
+    <Segments
+      value={scope}
+      onChange={(value) => setTrash(value === 'trash')}
+      options={[
+        { label: t('my files'), value: 'active' },
+        { label: t('trash'), value: 'trash' },
+      ]}
+    />
+    <Input
+      aria-label={t('search files')}
+      placeholder={t('search files')}
+      value={search}
+      onChange={setSearch}
+    />
+  </G>
+)
+
 type FileCommand = 'rename' | 'permanent' | 'restore' | 'remove'
 
-const FileCard = observer(({ file, trash }: { file: FileDto; trash: boolean }) => {
-  const navigate = useNavigate()
+const useFileActions = (file: FileDto) => {
   const { fileAction, fileAPI } = useGlobalServices()
   const [dialog, setDialog] = useState<'rename' | 'permanent'>()
   const [name, setName] = useState(file.name)
-  const path = `/fileId/${file.id}`
+
   const mutation = useMutation({
     mutationFn: async (command: FileCommand) => {
       if (command === 'rename')
         await fileAPI.updateFile(file.id, { name: name.trim() })
-      if (command === 'permanent') await fileAction.permanentDeleteFile(file.id)
+      if (command === 'permanent')
+        await fileAction.permanentDeleteFile(file.id, file.docEpoch)
       if (command === 'restore') await fileAction.restoreFile(file.id)
       if (command === 'remove') await fileAction.deleteFile(file.id)
     },
     onSuccess: () => invalidateQuery([QUERY_KEY.listFiles]),
   })
+
   const changeDialog = (next?: 'rename' | 'permanent') => {
     mutation.reset()
     setDialog(next)
   }
+
+  return { mutation, dialog, changeDialog, name, setName }
+}
+
+const FileCard = observer(({ file, trash }: { file: FileDto; trash: boolean }) => {
+  const navigate = useNavigate()
+  const path = `/fileId/${file.id}`
+  const { mutation, dialog, changeDialog, name, setName } = useFileActions(file)
+  const preview = <FileCover file={file} />
+
   const menus = trash
     ? [
         [
@@ -141,7 +170,7 @@ const FileCard = observer(({ file, trash }: { file: FileDto; trash: boolean }) =
           { name: t('move to trash'), callback: () => mutation.mutate('remove') },
         ],
       ]
-  const preview = <FileCover file={file} />
+
   return (
     <>
       <Menu triggerType='context' menus={menus}>

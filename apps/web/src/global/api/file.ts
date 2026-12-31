@@ -11,24 +11,41 @@ export type FileDto = InferResponseType<typeof byId.$get>['file']
 export type FileRole = InferResponseType<typeof byId.$get>['role']
 
 export class FileAPI extends Service {
+  private readonly epochs = new Map<string, number>()
+
+  knownEpoch(id: string) {
+    return this.epochs.get(id) ?? 1
+  }
+
   async listFiles(query: ListQuery = {}) {
-    return (await files.$get({ query })).json()
+    const page = await (await files.$get({ query })).json()
+    for (const file of page.items) this.epochs.set(file.id, file.docEpoch)
+
+    return page
   }
 
   async getFile(id: string) {
     const response = await byId.$get({ param: { id } })
     const { file, role } = await response.json()
+
+    this.epochs.set(id, file.docEpoch)
     return { ...file, role }
   }
 
   async createFile(json: CreateFile = {}) {
     const response = await files.$post({ json })
-    return (await response.json()).file
+    const { file } = await response.json()
+
+    this.epochs.set(file.id, file.docEpoch)
+    return file
   }
 
   async updateFile(id: string, json: FilePatch) {
     const response = await byId.$patch({ param: { id }, json })
-    return (await response.json()).file
+    const { file } = await response.json()
+
+    this.epochs.set(id, file.docEpoch)
+    return file
   }
 
   async deleteFile(id: string) {
@@ -37,10 +54,15 @@ export class FileAPI extends Service {
 
   async restoreFile(id: string) {
     const response = await byId.restore.$post({ param: { id } })
-    return (await response.json()).file
+    const { file } = await response.json()
+
+    this.epochs.set(id, file.docEpoch)
+    return file
   }
 
   async permanentDeleteFile(id: string) {
-    return (await byId.permanent.$delete({ param: { id } })).json()
+    const response = await byId.permanent.$delete({ param: { id } })
+    this.epochs.delete(id)
+    return response.json()
   }
 }

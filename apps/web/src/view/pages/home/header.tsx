@@ -49,10 +49,19 @@ const FileControls = observer(() => {
   const navigate = useNavigate()
   const client = useQueryClient()
   const [authOpen, setAuthOpen] = useState(false)
+
   const { data: user, isLoading } = useQuery({
     queryKey: [QUERY_KEY.getUser],
     queryFn: authAPI.getUser,
   })
+  const importFile = async () => {
+    const [file] = await uploader.open({ accept: '.json,application/json' })
+    if (!file) return
+
+    const { mode, id } = await fileAction.importJsonDoc(await file.text())
+    return navigate(`/${mode === 'cloud' ? 'fileId' : 'draft'}/${id}`)
+  }
+
   const operation = useMutation({
     mutationFn: async (command: 'new' | 'import' | 'logout') => {
       if (command === 'logout') {
@@ -61,18 +70,16 @@ const FileControls = observer(() => {
         navigate(0)
         return
       }
-      if (command === 'import') {
-        const [file] = await uploader.open({ accept: '.json,application/json' })
-        if (!file) return
-        const { mode, id } = await fileAction.importJsonDoc(await file.text())
-        return navigate(`/${mode === 'cloud' ? 'fileId' : 'draft'}/${id}`)
-      }
+
+      if (command === 'import') return importFile()
       if (!user) return navigate(`/draft/${crypto.randomUUID()}`)
+
       const file = await fileAction.newFile()
       return navigate(`/fileId/${file.id}`)
     },
   })
   const busy = operation.isPending || isLoading
+
   return (
     <G className={cls('right')} horizontal fit center gap='var(--space-xl)'>
       {operation.isPending && <Loading />}

@@ -4,13 +4,13 @@ import { DocExporter } from 'src/editor/io/exporter'
 import { Elem } from 'src/editor/render/elem/elem'
 import { AssetRef, StorageAPI } from 'src/global/api/storage'
 import { AssetStore } from 'src/global/resource/asset-store'
+import { ImageMgr } from 'src/global/resource/image-mgr'
 import { ThumbnailStore } from 'src/global/resource/thumbnail-store'
 import { afterEach, expect, it, vi } from 'vitest'
 
 vi.mock('src/shared/i18n', () => ({ t: (key: string) => key }))
 vi.mock('src/editor/render/elem/drawer', () => ({ ElemDrawer: class {} }))
 vi.mock('src/editor/render/tree', () => ({ RenderTree: class {} }))
-vi.mock('src/global/resource/image-mgr', () => ({ ImageMgr: class {} }))
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -48,6 +48,18 @@ const setup = (webpSupported = true) => {
   root.node = new DocCreator().rect({ id: root.id })
   const draw = vi.fn()
   const assets = new AssetStore()
+  const imageMgr = new ImageMgr(assets)
+  vi.stubGlobal(
+    'Image',
+    class {
+      width = 1
+      height = 1
+      onload!: () => void
+      set src(_url: string) {
+        this.onload()
+      }
+    },
+  )
   const storage = new StorageAPI(assets)
   const uploadAsset = vi
     .spyOn(storage, 'uploadAsset')
@@ -67,7 +79,7 @@ const setup = (webpSupported = true) => {
           maxY: 220000,
         }),
       },
-      { getImageAsync: vi.fn() },
+      imageMgr,
       storage,
       { readAs: (file: File) => `data:${file.type};base64,cHJldmlldw==` },
       store,
@@ -76,6 +88,7 @@ const setup = (webpSupported = true) => {
   )
   return {
     exporter,
+    imageMgr,
     assets,
     root,
     createElement,
@@ -87,6 +100,25 @@ const setup = (webpSupported = true) => {
     toBlob,
   }
 }
+
+it('holds every decoded fill while drawing more than 300 images', async () => {
+  const { exporter, root, imageMgr, draw } = setup()
+  const creator = new DocCreator()
+  const urls = Array.from({ length: 301 }, (_, index) => `data:image/png,${index}`)
+  root.node.fills = urls.map((url) => creator.fillImage(url))
+  draw.mockImplementation(() => {
+    for (const url of urls) expect(imageMgr.getImage(url)).toBeDefined()
+  })
+
+  await exporter.renderToCanvas('thumbnail')
+  expect(draw).toHaveBeenCalledOnce()
+  expect(imageMgr.getImage(urls[0])).toBeUndefined()
+
+  vi.spyOn(imageMgr, 'getImageAsync').mockResolvedValue(undefined)
+  await expect(exporter.renderToCanvas('thumbnail')).rejects.toThrow(
+    'export image unavailable',
+  )
+})
 
 it('draws the whole page directly into one centered 600×360 thumbnail', async () => {
   const { exporter, createElement, sizes, context, draw, store, uploadAsset } =

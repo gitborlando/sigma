@@ -73,6 +73,7 @@ export class YDoc extends Service {
       if (!atoms.size) onEmpty?.()
     })
     if (!atom.reportObserved()) return false
+
     atoms.set(key, atom)
     return true
   }
@@ -166,6 +167,7 @@ export class YDoc extends Service {
     const yDoc = new Y.Doc()
     const persistence = persist ? new IndexeddbPersistence(id, yDoc) : undefined
     if (persistence) await persistence.whenSynced
+
     if (this.disposed) {
       void persistence?.destroy()
       yDoc.destroy()
@@ -259,6 +261,42 @@ export class YDoc extends Service {
     const reset = structures.find((change) => change.reset)
     if (reset) return reset
 
+    const { initialParents, affectedParentIds, reorderedNodeIds } =
+      this.collectStructure(structures)
+    const addedIds = new Set<string>()
+    const removedIds = new Set<string>()
+    const movedIds = new Set<string>()
+    const previousParents = new Map<string, string>()
+
+    for (const [id, previous] of initialParents) {
+      const current = this.docIndex.parentOf(id)
+      reorderedNodeIds.delete(id)
+      if (!previous) {
+        if (current) addedIds.add(id)
+        continue
+      }
+      if (previous === current) {
+        reorderedNodeIds.add(id)
+        continue
+      }
+
+      previousParents.set(id, previous)
+      if (current) movedIds.add(id)
+      else removedIds.add(id)
+    }
+
+    return {
+      reset: false,
+      addedIds,
+      removedIds,
+      movedIds,
+      reorderedNodeIds,
+      affectedParentIds,
+      previousParents,
+    }
+  }
+
+  private collectStructure(structures: StructureChange[]) {
     // Classify each node by its first parent and its final indexed parent only.
     const initialParents = new Map<string, string | undefined>()
     const affectedParentIds = new Set<string>()
@@ -274,37 +312,13 @@ export class YDoc extends Service {
       }
     }
 
-    const addedIds = new Set<string>()
-    const removedIds = new Set<string>()
-    const movedIds = new Set<string>()
-    const previousParents = new Map<string, string>()
-    for (const [id, previous] of initialParents) {
-      const current = this.docIndex.parentOf(id)
-      reorderedNodeIds.delete(id)
-      if (!previous) {
-        if (current) addedIds.add(id)
-      } else if (previous === current) {
-        reorderedNodeIds.add(id)
-      } else {
-        previousParents.set(id, previous)
-        if (current) movedIds.add(id)
-        else removedIds.add(id)
-      }
-    }
-    return {
-      reset: false,
-      addedIds,
-      removedIds,
-      movedIds,
-      reorderedNodeIds,
-      affectedParentIds,
-      previousParents,
-    }
+    return { initialParents, affectedParentIds, reorderedNodeIds }
   }
 
   private distribute = ({ patches, origin }: YPlainChange<S.Doc>) => {
     runInAction(() => {
       if (!patches.length) return
+
       const structure = this.docIndex.applyPatches(this.doc.graphs ?? {}, patches)
 
       const changed = new Set<IAtom>()
@@ -328,6 +342,7 @@ export class YDoc extends Service {
       return
     }
     if (root !== GRAPHS) return
+
     if (keys.length === 1) {
       this.graphAtomMap.forEach(add)
       this.graphFieldAtomMap.forEach((fields) => fields.forEach(add))

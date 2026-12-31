@@ -7,12 +7,146 @@ import {
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { autorun } from 'mobx'
 import { DocCreator } from 'src/editor/doc/creator'
+import { YDocCodec } from '@sigma/doc-core'
 import { DocIndex } from 'src/editor/doc/doc-index'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { ApiError, NetworkError } from 'src/global/api/client'
 import { assert, expect, it, vi } from 'vitest'
 
 const creator = new DocCreator()
+
+it('opens a new epoch without replaying corrupted old state', async () => {
+  const damaged = creator.doc()
+  damaged.graphs = {}
+  snapshots.set('cloud:user:file:v1', YDocCodec.encode(damaged))
+  const cloud = setupCloud(creator.doc())
+  cloud.file.getFile.mockResolvedValue({ role: 'editor', docEpoch: 2 })
+
+  await cloud.session.openCloudFile('file')
+  expect(snapshots.has('cloud:user:file:v2')).toBe(true)
+  expect(cloud.connect.mock.calls[0][0].readOnly).toBe(false)
+  expect(cloud.yDoc.readOnly).toBe(false)
+})
+
+it('clears corrupted local state and connects a clean writable document', async () => {
+  const damaged = creator.doc()
+  damaged.graphs = {}
+  snapshots.set('cloud:user:file:v1', YDocCodec.encode(damaged))
+  const cloud = setupCloud(creator.doc())
+  await cloud.session.openCloudFile('file')
+  expect(cloud.yDoc.readOnlyReason).toBe('corrupted')
+  const original = cloud.yDoc.yDoc
+  const clear = vi.spyOn(cloud.yDoc.persistence!, 'clearData')
+
+  await cloud.session.reloadCloudFromServer()
+  expect(clear).toHaveBeenCalledOnce()
+  expect(cloud.yDoc.yDoc).not.toBe(original)
+  expect(cloud.session.saveState).toBe('cloud-synced')
+  expect(cloud.connect.mock.calls[1][0].readOnly).toBe(false)
+})
+
+it('retains the target on promotion failure and stays in a concurrently edited draft', async () => {
+  const { session, fileAction, yDoc } = setupCloud(creator.doc())
+  await session.openLocalDraft('draft', () => creator.doc())
+  fileAction.promoteDraftToCloud.mockRejectedValueOnce(new Error('partial upload'))
+  await expect(session.promoteDraftToCloud()).rejects.toThrow('partial upload')
+  const id = fileAction.promoteDraftToCloud.mock.calls[0][1]
+
+  const saving = session.promoteDraftToCloud()
+  yDoc.set(['meta', 'name'], 'new edit')
+  expect(await saving).toEqual({ id, changed: true })
+  expect(await session.promoteDraftToCloud()).toEqual({ id, changed: true })
+  expect(session.mode).toBe('draft')
+  expect(yDoc.doc.meta.name).toBe('new edit')
+})
+
+it('reports image failures and waits for a successful retry', async () => {
+  const { session, sync, uploads, assets } = setupCloud(creator.doc())
+  await session.openCloudFile('file')
+  uploads.pending = 1
+  expect(session.saveState).toBe('cloud-pending')
+  uploads.failed = true
+  assets.flushPending.mockRejectedValueOnce(new Error('upload failed'))
+  expect(await sync.saveNow()).toBe('error')
+  expect(session.saveState).toBe('cloud-error')
+
+  uploads.failed = false
+  uploads.pending = 0
+  expect(await sync.saveNow()).toBe('synced')
+  expect(session.saveState).toBe('cloud-synced')
+})
+
+it('rebuilds viewer connections on ordinary reconnect after a role change', async () => {
+  const cloud = setupCloud(creator.doc(), 'viewer')
+  await cloud.session.openCloudFile('file')
+  const connection = cloud.connect.mock.calls[0][0]
+  connection.onClose(1006)
+  cloud.file.getFile.mockResolvedValue({ role: 'editor', docEpoch: 1 })
+  connection.onSynced()
+
+  await vi.waitFor(() => expect(cloud.connect).toHaveBeenCalledTimes(2))
+  expect(cloud.destroy).toHaveBeenCalledOnce()
+  expect(cloud.connect.mock.calls[1][0].readOnly).toBe(false)
+  expect(cloud.session.canUploadAssets).toBe(true)
+})
+
+it('returns offline on disconnect and error on timeout or failed sends', async () => {
+  const cloud = setupCloud(creator.doc())
+  await cloud.session.openCloudFile('file')
+  vi.useFakeTimers()
+  cloud.sendStateless.mockImplementation(() => {})
+  const timed = cloud.sync.saveNow()
+  await vi.advanceTimersByTimeAsync(15000)
+  expect(await timed).toBe('error')
+  cloud.sendStateless.mockImplementationOnce(() => {
+    throw new Error('send failed')
+  })
+  expect(await cloud.sync.saveNow()).toBe('error')
+
+  const saving = cloud.sync.saveNow()
+  cloud.connect.mock.calls[0][0].onClose(1006)
+  expect(await saving).toBe('offline')
+  expect(await cloud.sync.saveNow()).toBe('offline')
+})
+
+it('waits for edits made after Ctrl+S before resolving', async () => {
+  const { session, sync, yDoc, sendStateless, persisted } = setupCloud(creator.doc())
+  await session.openCloudFile('file')
+  sendStateless.mockClear().mockImplementation(() => {})
+  const receipt = (index: number) =>
+    persisted(index + 2, JSON.parse(sendStateless.mock.calls[index][0]).requestId)
+  const done = vi.fn()
+  const saving = sync.saveNow().then(done)
+  yDoc.set(['meta', 'name'], 'latest')
+  receipt(0)
+  await vi.waitFor(() => expect(sendStateless).toHaveBeenCalledTimes(2))
+  expect(done).not.toHaveBeenCalled()
+  receipt(1)
+  await saving
+  expect(done).toHaveBeenCalledWith('synced')
+})
+
+it('saves the current page on demand and a dirty cover only once on exit', async () => {
+  const doc = creator.doc()
+  const other = creator.page()
+  creator.addPageToDoc(doc, other)
+  const { session, select, canvas, yDoc, persisted, dispose } = setupCloud(doc)
+  await session.openCloudFile('file')
+  session.onCanvasInited()
+  yDoc.set(['meta', 'name'], 'edited')
+  persisted(1)
+  await Promise.resolve()
+  expect(canvas.saveThumbnail).not.toHaveBeenCalled()
+
+  await session.saveCurrentFile()
+  select.selectPage(other.id)
+  await session.saveCurrentFile()
+  expect(canvas.saveThumbnail).toHaveBeenCalledTimes(2)
+  yDoc.set(['meta', 'name'], 'more edits')
+  window.dispatchEvent(new Event('pagehide'))
+  dispose()
+  expect(canvas.saveThumbnail).toHaveBeenCalledTimes(3)
+})
 
 it.each([
   ['ephemeral', 'ephemeral'],
@@ -64,7 +198,7 @@ it.each([
   const first = setupCloud(doc)
   await first.session.openCloudFile('file')
   first.dispose()
-  expect(snapshots.has('cloud:user:file')).toBe(true)
+  expect(snapshots.has('cloud:user:file:v1')).toBe(true)
 
   const { session, file, connect } = setupCloud(doc)
   file.getFile.mockRejectedValue(new ApiError(status, 'HTTP_ERROR', 'denied'))
@@ -79,7 +213,7 @@ it('isolates offline cloud documents by user and file', async () => {
   const first = setupCloud(doc, 'editor', 'alice')
   await first.session.openCloudFile('file')
   first.dispose()
-  expect(snapshots.has('cloud:alice:file')).toBe(true)
+  expect(snapshots.has('cloud:alice:file:v1')).toBe(true)
 
   for (const [userId, fileId] of [
     ['bob', 'file'],
@@ -266,7 +400,7 @@ it('flushes images on reconnect and stops after deletion', async () => {
   connection.onClose(1006)
   expect(cloud.sync.status).toBe('error')
   connection.onSynced()
-  expect(cloud.assets.flushPending).toHaveBeenCalledTimes(2)
+  await vi.waitFor(() => expect(cloud.assets.flushPending).toHaveBeenCalledTimes(2))
   connection.onClose(4404)
   expect(cloud.yDoc.readOnlyReason).toBe('deleted')
   expect(cloud.destroy).toHaveBeenCalledOnce()
@@ -277,7 +411,7 @@ it('flushes images on reconnect and stops after deletion', async () => {
 it('rechecks the account and role when sharing changes', async () => {
   const cloud = setupCloud(creator.doc())
   await cloud.session.openCloudFile('file')
-  cloud.file.getFile.mockResolvedValue({ role: 'viewer' })
+  cloud.file.getFile.mockResolvedValue({ role: 'viewer', docEpoch: 1 })
   cloud.connect.mock.calls[0][0].onClose(4403)
   expect(cloud.session.canUploadAssets).toBe(false)
   await vi.waitFor(() => expect(cloud.connect).toHaveBeenCalledTimes(2))

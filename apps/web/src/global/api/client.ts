@@ -25,10 +25,12 @@ export const apiFetch: typeof fetch = async (input, init) => {
     if (cause instanceof TypeError) throw new NetworkError(cause)
     throw cause
   })
+
   if (response.ok) return response
 
   const body = await response.json().catch(() => null)
   const error = body?.error ?? body
+
   throw new ApiError(
     response.status,
     error?.code ?? 'HTTP_ERROR',

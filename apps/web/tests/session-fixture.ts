@@ -2,6 +2,8 @@ import { ServiceContainer } from '@gitborlando/di-service'
 import { AuthAPI } from 'src/global/api/auth'
 import { CollabAPI, type CollabOptions } from 'src/global/api/collab'
 import { FileAPI, type FileRole } from 'src/global/api/file'
+import { FileAction } from 'src/global/file'
+import { observable } from 'mobx'
 import { StorageAPI } from 'src/global/api/storage'
 import { AssetStore } from 'src/global/resource/asset-store'
 import { Undo } from 'src/editor/action/undo'
@@ -95,8 +97,15 @@ export const setupCloud = (
   const error = vi.spyOn(console, 'error').mockImplementation(() => {})
   const user = { id: userId }
   const auth = { getUser: vi.fn(async () => user), getCachedUser: () => user }
-  const file = { getFile: vi.fn(async () => ({ role })) }
-  const assets = { flushPending: vi.fn(async () => {}) }
+  const file = {
+    getFile: vi.fn(async () => ({ role, docEpoch: 1 })),
+    knownEpoch: () => 1,
+  }
+  const fileAction = {
+    promoteDraftToCloud: vi.fn(async (_doc: S.Doc, id: string) => ({ id })),
+  }
+  const uploads = observable({ pending: 0, failed: false })
+  const assets = { flushPending: vi.fn(async () => {}), uploadState: () => uploads }
   const destroy = vi.fn()
   const remoteOrigin = Symbol('provider')
   const sendStateless = vi.fn((payload: string) => {
@@ -116,9 +125,9 @@ export const setupCloud = (
     }
   })
   const persisted = (seq: number, requestId?: string) => {
-    connect.mock.calls[0][0].onStateless(
-      JSON.stringify({ type: 'persisted', requestId, seq }),
-    )
+    connect.mock.calls
+      .at(-1)![0]
+      .onStateless(JSON.stringify({ type: 'persisted', requestId, seq }))
   }
   const canvas = {
     init: vi.fn(),
@@ -158,6 +167,7 @@ export const setupCloud = (
         { provide: AssetStore, useValue: assets },
         { provide: StorageAPI, useValue: {} },
         { provide: FileAPI, useValue: file },
+        { provide: FileAction, useValue: fileAction },
         { provide: CollabAPI, useValue: { connect } },
         { provide: AuthAPI, useValue: auth },
         { provide: CanvasStub, useValue: canvas },
@@ -179,6 +189,8 @@ export const setupCloud = (
     text: container.resolve('text'),
     canvas,
     file,
+    fileAction,
+    uploads,
     error,
     auth,
     assets,

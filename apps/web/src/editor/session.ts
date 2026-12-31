@@ -2,6 +2,7 @@ import autoBind from 'auto-bind'
 import { Service, inject } from '@gitborlando/di-service'
 import { Disposer } from '@gitborlando/toolkit/disposer'
 import { ApiError } from 'src/global/api/client'
+import { FileAction } from 'src/global/file'
 import type { CollabConnection } from 'src/global/api/collab'
 import { action, computed, makeObservable, observable } from 'mobx'
 import { Undo } from 'src/editor/action/undo'
@@ -56,6 +57,7 @@ export class Session extends Service {
     private readonly editorProjection = inject(EditorProjection),
     private readonly docExporter = inject(DocExporter),
     private readonly viewportAction = inject(ViewportAction),
+    private readonly fileAction = inject(FileAction),
   ) {
     super()
     autoBind(makeObservable(this))
@@ -73,7 +75,11 @@ export class Session extends Service {
   private draftSeed?: () => S.Doc
   private persistenceKey?: string
   private canvasReady = false
-  private cover?: { seq: number; saving: Promise<void> }
+  private cover?: { seq: number; pageId: string; saving: Promise<void> }
+  private coverDirty = false
+  private draftCloudTargetId?: string
+  private draftEditVersion = 0
+  private draftSnapshot?: { doc: S.Doc; version: number }
 
   @computed get canUploadAssets() {
     return this.mode === 'cloud' && !this.yDoc.readOnly
@@ -83,12 +89,17 @@ export class Session extends Service {
     if (this.yDoc.readOnly) return 'read-only'
     if (this.mode === 'ephemeral') return 'ephemeral'
     if (this.mode === 'draft') return 'local-saved'
+
     return `cloud-${this.ySync.status}`
   }
 
   @action private beginOpen(mode: SessionMode) {
     this.docScope.dispose()
     this.cover = undefined
+    this.coverDirty = false
+    this.draftCloudTargetId = undefined
+    this.draftSnapshot = undefined
+    this.draftEditVersion = 0
     this.mode = mode
     this.loadState = 'loading'
     this.loadError = ''
@@ -140,6 +151,47 @@ export class Session extends Service {
     }
   }
 
+  async promoteDraftToCloud() {
+    if (this.mode !== 'draft' || this.loadState !== 'ready')
+      throw new Error('Draft unavailable')
+
+    const startVersion = this.draftEditVersion
+    const targetFileId = (this.draftCloudTargetId ??= crypto.randomUUID())
+    const snapshot = (this.draftSnapshot ??= {
+      doc: this.yDoc.doc,
+      version: startVersion,
+    })
+
+    // An idempotent create returns the original snapshot even after a retry.
+    const { id } = await this.fileAction.promoteDraftToCloud(
+      snapshot.doc,
+      targetFileId,
+    )
+    const changed =
+      this.disposed ||
+      id !== this.draftCloudTargetId ||
+      this.draftEditVersion !== startVersion ||
+      snapshot.version !== startVersion
+    return { id, changed }
+  }
+
+  async reloadCloudFromServer() {
+    if (this.mode !== 'cloud' || this.loadState !== 'ready') return
+    if (
+      this.yDoc.readOnlyReason !== 'corrupted' &&
+      this.yDoc.integrityReport?.status !== 'corrupted'
+    )
+      return
+
+    this.beginOpen('cloud')
+    try {
+      await this.yDoc.clearPersistence()
+      if (!this.disposed) await this.openCloudFile(this.sessionId)
+    } catch (error) {
+      if (!this.disposed) this.failOpen(error)
+    }
+  }
+
   async openCloudFile(id: string) {
     this.beginOpen('cloud')
     try {
@@ -147,18 +199,33 @@ export class Session extends Service {
       const loaded = await this.ySync.setup(
         id,
         this.connectAwareness,
-        this.saveCover,
+        () => {
+          this.coverDirty = true
+        },
+        () => void this.openCloudFile(id),
       )
       if (this.disposed) return
       if (!loaded) return this.failOpen()
 
-      this.docScope.register(
-        this.yAware.onObservedViewChange(this.viewportAction.applyObservedView),
-      )
-      return this.finishOpen(id)
+      return this.finishCloudOpen(id)
     } catch (error) {
       if (!this.disposed) this.failOpen(error)
     }
+  }
+
+  private finishCloudOpen(id: string) {
+    window.addEventListener('pagehide', this.saveDirtyCover)
+    this.docScope.register(
+      this.yAware.onObservedViewChange(this.viewportAction.applyObservedView),
+      () => window.removeEventListener('pagehide', this.saveDirtyCover),
+    )
+
+    const doc = this.finishOpen(id)
+    if (!this.canvasReady) return doc
+
+    this.stageViewport.switchToPage(this.select.selectPageId, { animate: false })
+    this.editorProjection.resetForNewDoc()
+    return doc
   }
 
   private connectAwareness({ awareness }: CollabConnection) {
@@ -189,6 +256,13 @@ export class Session extends Service {
     this.undo.setup()
 
     this.sessionId = id
+    if (this.mode === 'draft') {
+      this.docScope.register(
+        this.yDoc.onUpdate((_update, origin) => {
+          if (origin !== this.yDoc.persistence) this.draftEditVersion++
+        }),
+      )
+    }
 
     this.editorProjection.bindDoc()
     this.loadState = 'ready'
@@ -211,21 +285,43 @@ export class Session extends Service {
   async saveCurrentFile() {
     if (!this.canvasReady || this.mode !== 'cloud' || this.yDoc.saveBlocked) return
 
-    await this.ySync.saveNow()
-    await this.cover?.saving
+    const doc = this.yDoc.yDoc
+    const result = await this.ySync.saveNow()
+    if (result === 'synced' && doc === this.yDoc.yDoc && !this.disposed)
+      await this.saveCover()
+
+    return result
   }
 
-  private saveCover(seq: number) {
+  override dispose() {
+    this.saveDirtyCover()
+    super.dispose()
+  }
+
+  private saveDirtyCover() {
+    if (this.coverDirty) void this.saveCover()
+  }
+
+  private saveCover() {
     if (!this.canvasReady || this.loadState !== 'ready' || !this.canUploadAssets)
       return
-    if (this.cover && this.cover.seq >= seq) return this.cover.saving
+
+    const seq = this.ySync.lastSeq
+    const pageId = this.select.selectPageId
+    if (!this.coverDirty && this.cover?.seq === seq && this.cover.pageId === pageId)
+      return this.cover.saving
+
+    this.coverDirty = false
     const saving = this.docExporter
       .saveThumbnail(this.sessionId, seq)
       .catch((error) => {
         console.warn('Failed to save file thumbnail', error)
-        if (this.cover?.saving === saving) this.cover = undefined
+        if (this.cover?.saving === saving) {
+          this.cover = undefined
+          this.coverDirty = true
+        }
       })
-    this.cover = { seq, saving }
+    this.cover = { seq, pageId, saving }
     return saving
   }
 

@@ -10,8 +10,11 @@ import { LRU } from 'tiny-lru'
 export type ImageRT = { width: number; height: number; image: HTMLImageElement }
 
 export class ImageMgr extends Service {
-  private imageRTCache = new LRU<ImageRT>(300)
-  private pending = new Map<string, Promise<ImageRT | undefined>>()
+  private readonly imageRTCache = new LRU<ImageRT>(300)
+  private readonly pending = new Map<string, Promise<ImageRT | undefined>>()
+  private readonly retries = new Map<ReturnType<typeof setTimeout>, () => void>()
+  private disposed = false
+  private exportImages?: ReadonlyMap<string, ImageRT>
 
   constructor(private readonly assetStore = inject(AssetStore)) {
     super()
@@ -20,7 +23,18 @@ export class ImageMgr extends Service {
 
   getImage(key: string) {
     if (!key) return
-    return this.imageRTCache.get(key)
+
+    return this.exportImages?.get(key) ?? this.imageRTCache.get(key)
+  }
+
+  drawWithImages(images: ReadonlyMap<string, ImageRT>, draw: () => void) {
+    const previous = this.exportImages
+    this.exportImages = images
+    try {
+      draw()
+    } finally {
+      this.exportImages = previous
+    }
   }
 
   async getImageAsync(key: string) {
@@ -53,22 +67,45 @@ export class ImageMgr extends Service {
       const image = await this.decode(local)
       if (image) return image
     }
-    return this.decode(`/api/assets/${assetId}/content`)
+
+    const url = `/api/assets/${assetId}/content`
+    for (let attempt = 0; attempt <= 4 && !this.disposed; attempt++) {
+      const image = await this.decode(url)
+      if (image || this.disposed || attempt === 4) return image
+
+      await this.waitForRetry(1000 * 2 ** attempt)
+    }
+  }
+
+  private waitForRetry(delay: number) {
+    return new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        this.retries.delete(timer)
+        resolve()
+      }, delay)
+      this.retries.set(timer, resolve)
+    })
+  }
+
+  override dispose() {
+    this.disposed = true
+    for (const [timer, resume] of this.retries) {
+      clearTimeout(timer)
+      resume()
+    }
+
+    this.retries.clear()
+    super.dispose()
   }
 
   private decode(key: string) {
     const htmlImage = new globalThis.Image()
     return new Promise<ImageRT | undefined>((resolve) => {
       htmlImage.onload = () => {
-        if (htmlImage.width > 0 && htmlImage.height > 0) {
-          resolve({
-            width: htmlImage.width,
-            height: htmlImage.height,
-            image: htmlImage,
-          })
-        } else {
-          resolve(undefined)
-        }
+        const { width, height } = htmlImage
+        if (!width || !height) return resolve(undefined)
+
+        resolve({ width, height, image: htmlImage })
       }
       htmlImage.onerror = () => resolve(undefined)
       htmlImage.src = key

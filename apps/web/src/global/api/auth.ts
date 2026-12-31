@@ -23,6 +23,7 @@ export class AuthAPI extends Service {
 
   getUser = async () => {
     const { user } = await (await api.session.me.$get()).json()
+
     this.user = user
     return user
   }
@@ -44,6 +45,7 @@ export class AuthAPI extends Service {
       body: JSON.stringify({ account }),
     })
     const { user }: Session = await response.json()
+
     this.user = user
     return user
   }
@@ -51,6 +53,7 @@ export class AuthAPI extends Service {
   signOut = async () => {
     const { error } = await this.auth.signOut()
     if (error) throw error
+
     this.user = null
   }
 }

@@ -1,6 +1,6 @@
 import { inject, Service } from '@gitborlando/di-service'
 import autoBind from 'auto-bind'
-import { action, makeObservable, observable } from 'mobx'
+import { action, makeObservable, observable, runInAction } from 'mobx'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 import { AuthAPI } from 'src/global/api/auth'
 import { ApiError, NetworkError } from 'src/global/api/client'
@@ -12,11 +12,14 @@ import { DOC_MAP_KEY } from 'src/shared/constant'
 import { z } from 'zod'
 
 type SyncStatus = 'pending' | 'syncing' | 'synced' | 'error'
+type SaveResult = 'synced' | 'offline' | 'error'
 type CloudSession = {
   fileId: string
   account: string
   onConnected: (connection: CollabConnection) => void
-  onSaved: (seq: number) => Promise<void> | undefined
+  docEpoch: number
+  onEpochChange: () => void
+  onEdited: () => void
 }
 
 const receipt = z.discriminatedUnion('type', [
@@ -33,7 +36,9 @@ const receipt = z.discriminatedUnion('type', [
 ])
 
 export class YSync extends Service {
-  @observable status: SyncStatus = 'syncing'
+  @observable private documentStatus: SyncStatus = 'syncing'
+  @observable private checkingAssets = false
+  lastSeq = 0
   @observable role?: FileRole
   @observable visibility?: FileDto['visibility']
   private session?: CloudSession
@@ -45,8 +50,8 @@ export class YSync extends Service {
   private flush?: {
     requestId: string
     generation: number
-    promise: Promise<void>
-    finish: () => void
+    promise: Promise<SaveResult>
+    finish: (result: SaveResult) => void
   }
 
   constructor(
@@ -62,8 +67,18 @@ export class YSync extends Service {
     this.effect(this.close)
   }
 
+  get status(): SyncStatus {
+    if (!this.session || this.documentStatus === 'error') return this.documentStatus
+
+    const images = this.assets.uploadState(this.session.fileId)
+    if (images.failed) return 'error'
+    if (images.pending || this.checkingAssets) return 'pending'
+
+    return this.documentStatus
+  }
+
   @action private setStatus(status: SyncStatus) {
-    this.status = status
+    this.documentStatus = status
   }
 
   @action private setAccess(role?: FileRole, visibility?: FileDto['visibility']) {
@@ -74,6 +89,7 @@ export class YSync extends Service {
   async updateVisibility(visibility: FileDto['visibility']) {
     const session = this.session
     if (!session || this.role !== 'owner') return
+
     const file = await this.fileAPI.updateFile(session.fileId, { visibility })
     if (this.session === session) this.setAccess(this.role, file.visibility)
   }
@@ -81,43 +97,59 @@ export class YSync extends Service {
   async setup(
     fileId: string,
     onConnected: CloudSession['onConnected'],
-    onSaved: CloudSession['onSaved'],
+    onEdited: CloudSession['onEdited'],
+    onEpochChange: CloudSession['onEpochChange'],
   ) {
     this.close()
+    this.lastSeq = 0
+    this.generation = 0
     this.setStatus('syncing')
+
     const session = {
       fileId,
       onConnected,
-      onSaved,
+      onEdited,
+      onEpochChange,
+      docEpoch: this.fileAPI.knownEpoch(fileId),
       account: this.authAPI.getCachedUser()?.id ?? 'guest',
     }
     this.session = session
-    let role: FileRole | undefined
+    const role = await this.fetchAccess(session)
+    if (this.session !== session) return false
+
+    await this.yDoc.open(`cloud:${session.account}:${fileId}:v${session.docEpoch}`)
+    if (this.session !== session) return false
+
+    return this.openCache(session, role)
+  }
+
+  private async fetchAccess(session: CloudSession) {
     try {
       const user = await this.authAPI.getUser()
-      if (this.session !== session) return false
+      if (this.session !== session) return
+
       session.account = user?.id ?? 'guest'
-      const file = await this.fileAPI.getFile(fileId)
-      if (this.session !== session) return false
-      role = file.role
-      this.setAccess(role, file.visibility)
+      const file = await this.fileAPI.getFile(session.fileId)
+      if (this.session !== session) return
+
+      session.docEpoch = file.docEpoch
+      this.setAccess(file.role, file.visibility)
+      return file.role
     } catch (error) {
       if (!(error instanceof NetworkError)) throw error
     }
-    if (this.session !== session) return false
-    await this.yDoc.open(`cloud:${session.account}:${fileId}`)
-    if (this.session !== session) return false
-    return this.openCache(session, role)
   }
 
   private async openCache(session: CloudSession, role?: FileRole) {
     const cached = this.hasContent()
     if (!role && !cached) return false
+
     if (cached) this.inspect()
     const persistence = this.yDoc.persistence!
     if (role) await persistence.set('role', role)
     const viewer = (role ?? (await persistence.get('role'))) === 'viewer'
     if (this.session !== session) return false
+
     if (viewer && !this.yDoc.readOnly) this.yDoc.setReadOnlyReason('permission')
     this.unsubscribe = this.yDoc.onUpdate(this.onUpdate)
     if (!role) {
@@ -141,11 +173,14 @@ export class YSync extends Service {
     if (this.yDoc.integrityReport?.status === 'corrupted') return
     if (this.yDoc.checkIntegrity({ allowRepair: false }).status !== 'corrupted')
       return
+
     this.yDoc.setReadOnlyReason('corrupted')
     this.setStatus('error')
   }
 
   private connect(session: CloudSession) {
+    let opened = false
+    let reconnect: AbortController | undefined
     const connection = this.collabAPI.connect({
       fileId: session.fileId,
       document: this.yDoc.yDoc,
@@ -155,10 +190,18 @@ export class YSync extends Service {
           this.yDoc.setReadOnlyReason('permission')
       },
       onClose: (code) => {
+        reconnect?.abort()
         if (this.connection === connection) this.onClose(code)
       },
       onSynced: () => {
-        if (this.connection === connection) this.onSynced(session, connection)
+        if (this.connection !== connection) return
+        if (opened) {
+          reconnect = new AbortController()
+          return void this.refreshAccess(session, connection, reconnect.signal)
+        }
+
+        opened = true
+        this.onSynced(session, connection)
       },
       onStateless: (payload) => {
         if (this.connection === connection) this.onStateless(payload)
@@ -174,9 +217,26 @@ export class YSync extends Service {
     this.finishOpening?.(this.hasContent())
     this.finishOpening = undefined
     if (this.yDoc.readOnly) return
+
     this.setStatus('pending')
-    void this.flushPending(session)
+    void this.checkAssets(session, connection)
     void this.requestFlush()
+  }
+
+  @action private async checkAssets(
+    session: CloudSession,
+    connection: CollabConnection,
+  ) {
+    this.checkingAssets = true
+    const uploaded = await this.flushPending(session)
+    if (this.connection !== connection) return
+
+    runInAction(() => {
+      this.checkingAssets = false
+      // Individual upload failures are tracked by AssetStore until retried.
+      if (!uploaded && !this.assets.uploadState(session.fileId).failed)
+        this.documentStatus = 'error'
+    })
   }
 
   private onUpdate(_update: Uint8Array, origin: unknown) {
@@ -185,12 +245,13 @@ export class YSync extends Service {
     if (this.yDoc.persistence && origin === this.yDoc.persistence) return
 
     this.generation++
+    this.session?.onEdited()
     this.setStatus('pending')
   }
 
   private onClose(code: number) {
     this.connected = false
-    this.flush?.finish()
+    this.flush?.finish('offline')
     this.setStatus('error')
     if (code === 4403 || code === 4404 || code === 401) {
       this.disconnect()
@@ -205,32 +266,61 @@ export class YSync extends Service {
   private async reauthorize() {
     const session = this.session
     if (!session || this.connection) return
+
     window.removeEventListener('online', this.reauthorize)
+    await this.refreshAccess(session)
+  }
+
+  private async refreshAccess(
+    session: CloudSession,
+    connection?: CollabConnection,
+    signal?: AbortSignal,
+  ) {
+    const expired = () =>
+      this.session !== session || this.connection !== connection || signal?.aborted
+
     try {
       const user = await this.authAPI.getUser()
       if ((user?.id ?? 'guest') !== session.account)
         throw new ApiError(401, 'ACCOUNT_CHANGED', 'Account changed')
-      const { role, visibility } = await this.fileAPI.getFile(session.fileId)
-      if (this.session !== session) return
-      this.setAccess(role, visibility)
-      await this.yDoc.persistence!.set('role', role)
-      if (this.session !== session) return
-      this.yDoc.setReadOnlyReason(role === 'viewer' ? 'permission' : null)
+
+      const file = await this.fileAPI.getFile(session.fileId)
+      if (expired()) return
+      if (session.docEpoch !== file.docEpoch) return session.onEpochChange()
+
+      const changed = (file.role === 'viewer') !== (this.role === 'viewer')
+      await this.yDoc.persistence!.set('role', file.role)
+      if (expired()) return
+
+      this.setAccess(file.role, file.visibility)
+      if (connection && !changed) return this.onSynced(session, connection)
+
+      this.disconnect()
+      if (this.yDoc.readOnlyReason !== 'corrupted')
+        this.yDoc.setReadOnlyReason(file.role === 'viewer' ? 'permission' : null)
       this.connect(session)
     } catch (error) {
-      if (this.session !== session) return
-      if (error instanceof NetworkError)
-        window.addEventListener('online', this.reauthorize)
-      if (error instanceof ApiError) {
-        if (error.status === 403) this.yDoc.setReadOnlyReason('permission')
-        else if ([404, 410].includes(error.status))
-          this.yDoc.setReadOnlyReason('deleted')
-        else this.yDoc.setReadOnlyReason('auth-expired')
-      }
-      this.finishOpening?.(false)
-      this.finishOpening = undefined
-      console.error('Failed to reauthorize collaboration', error)
+      if (expired()) return
+
+      this.accessFailed(error)
     }
+  }
+
+  private accessFailed(error: unknown) {
+    this.disconnect()
+    this.setStatus('error')
+    if (error instanceof NetworkError)
+      window.addEventListener('online', this.reauthorize)
+    if (error instanceof ApiError) {
+      if (error.status === 403) this.yDoc.setReadOnlyReason('permission')
+      else if ([404, 410].includes(error.status))
+        this.yDoc.setReadOnlyReason('deleted')
+      else this.yDoc.setReadOnlyReason('auth-expired')
+    }
+
+    this.finishOpening?.(false)
+    this.finishOpening = undefined
+    console.error('Failed to reauthorize collaboration', error)
   }
 
   private onStateless(payload: string) {
@@ -240,8 +330,10 @@ export class YSync extends Service {
     } catch {
       return
     }
+
     const parsed = receipt.safeParse(message)
     if (!parsed.success) return
+
     const ack = parsed.data
     const flush = this.flush
     if (ack.type === 'persist-error') {
@@ -249,73 +341,102 @@ export class YSync extends Service {
       if (ack.code === 'FILE_DELETED') this.yDoc.setReadOnlyReason('deleted')
       this.setStatus('error')
       if (this.yDoc.readOnly || !ack.requestId || flush?.requestId === ack.requestId)
-        flush?.finish()
+        flush?.finish('error')
       return
     }
+
+    this.persisted(ack.seq, ack.requestId)
+  }
+
+  private persisted(seq: number, requestId?: string) {
     if (!this.connected || this.yDoc.readOnly) return
+
+    const flush = this.flush
     // An unsolicited seq cannot prove which local updates the append included.
-    if (!flush || flush.requestId !== ack.requestId) {
-      if (!flush && this.status !== 'synced') void this.requestFlush()
+    if (!flush || flush.requestId !== requestId) {
+      if (!flush && this.documentStatus !== 'synced') void this.requestFlush()
       return
     }
-    flush.finish()
+
+    this.lastSeq = seq
+    flush.finish('synced')
     if (flush.generation !== this.generation) {
       this.setStatus('pending')
       void this.requestFlush()
       return
     }
     this.setStatus('synced')
-    void this.session?.onSaved(ack.seq)
   }
 
-  private requestFlush() {
-    if (!this.connected || !this.connection || this.yDoc.readOnly) return
+  private requestFlush(): Promise<SaveResult> {
+    if (this.yDoc.readOnly) return Promise.resolve('error')
+    if (!this.connected || !this.connection) return Promise.resolve('offline')
     if (this.flush) return this.flush.promise
+
     const requestId = crypto.randomUUID()
-    let resolve!: () => void
-    const promise = new Promise<void>((done) => {
+    let resolve!: (result: SaveResult) => void
+    const promise = new Promise<SaveResult>((done) => {
       resolve = done
     })
-    const finish = () => {
+    const finish = (result: SaveResult) => {
       clearTimeout(timeout)
       this.flush = undefined
-      resolve()
+      resolve(result)
     }
     const timeout = setTimeout(() => {
       this.setStatus('error')
-      finish()
+      finish('error')
     }, 15000)
     this.flush = { requestId, generation: this.generation, promise, finish }
+
     try {
       this.connection.sendStateless(JSON.stringify({ type: 'flush', requestId }))
     } catch (error) {
-      finish()
+      finish('error')
       this.setStatus('error')
       console.error('Failed to request persistence', error)
     }
     return promise
   }
 
-  async saveNow() {
-    if (!this.session || this.yDoc.readOnly) return
+  async saveNow(): Promise<SaveResult> {
+    const session = this.session
+    if (!session || this.yDoc.readOnly) return 'error'
+    if (!this.connected) return 'offline'
+
     this.inspect()
-    if (this.yDoc.readOnly) return
-    const pending = this.flushPending(this.session)
-    const previous = this.flush
-    if (previous && previous.generation !== this.generation) await previous.promise
-    await Promise.all([pending, this.requestFlush()])
+    if (this.yDoc.readOnly) return 'error'
+
+    while (this.session === session && this.connected) {
+      const uploading = this.flushPending(session)
+      const result = await this.requestFlush()
+      if (result !== 'synced') return result
+
+      const uploaded = await uploading
+      if (this.session !== session || !this.connected) return 'offline'
+      if (!uploaded || this.yDoc.readOnly || this.status === 'error') return 'error'
+
+      // A newer flush may have already completed while assets were uploading.
+      if (this.documentStatus === 'synced')
+        return this.status === 'synced' ? 'synced' : 'error'
+    }
+
+    return 'offline'
   }
 
   private async flushPending(session: CloudSession) {
     try {
       await this.assets.flushPending(session.fileId, this.storage)
+      return true
     } catch (error) {
       console.error('Failed to upload pending images', error)
+      return false
     }
   }
 
   private disconnect() {
     const connection = this.connection
+    this.flush?.finish('offline')
     this.connection = undefined
     this.connected = false
     connection?.destroy()
@@ -323,6 +444,7 @@ export class YSync extends Service {
 
   close() {
     if (!this.session) return
+
     this.session = undefined
     this.setAccess()
     window.removeEventListener('online', this.reauthorize)
@@ -330,7 +452,6 @@ export class YSync extends Service {
     this.unsubscribe = undefined
     this.finishOpening?.(false)
     this.finishOpening = undefined
-    this.flush?.finish()
     this.disconnect()
   }
 }
