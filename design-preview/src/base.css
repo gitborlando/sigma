@@ -1,0 +1,258 @@
+:root {
+  --blue:#514bfa; --selection:#5458f9; --ink:#20212b; --divider:#e9eaf0;
+  --label:#727782; --input:#f3f4f7; --space:18px;
+  font: 480 13px/1.4 Inter,'Noto Sans SC','Microsoft YaHei',sans-serif;
+  color:var(--ink); letter-spacing:-.18px;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+.surface {
+  position:relative; width:1600px; height:900px; overflow:hidden;
+  background:radial-gradient(circle,#79839e20 .68px,transparent .92px) 50% 50%/16px 16px,
+    radial-gradient(circle at 42% 16%,#f6f7fa 0,#f1f3f8 48%,#ebedf4 105%);
+}
+svg {flex:none; display:block}
+i {width:1px; height:20px; background:var(--divider); display:block; flex:none}
+.grow {flex:1}
+.island {
+  border-radius:17px; background:white;
+  box-shadow:0 0 0 1px #3338560b,0 1px 3px #303a5c0e,0 6px 13px -4px #242d500d,0 16px 34px -12px #24305b12;
+}
+
+/* 工程、视图和协作 */
+header {position:absolute; top:var(--space); left:var(--space); right:var(--space); display:flex; justify-content:space-between}
+header .island {height:52px; display:flex; align-items:center; border-radius:16px}
+.document {padding:0 15px 0 11px; width:262px; gap:8px}
+.document strong {font-size:14.2px; font-weight:660; letter-spacing:-.4px; white-space:nowrap}
+.document i {margin:0 3px 0 1px; height:22px; background:#e1e3ec}
+.document span {flex:1}
+.document svg:last-child {color:#818794}
+.history {justify-content:space-between; padding:0 10px 0 18px; width:291px; position:absolute; left:calc(var(--cx) - var(--space)); transform:translateX(-50%)}
+.history b {font-weight:600; display:flex; align-items:center; gap:7px; letter-spacing:-.1px}
+.history>svg:nth-child(2) {color:#b8bcc7}
+.ruler-toggle {display:grid; place-items:center; width:32px; height:32px; border-radius:9px; color:var(--blue); background:#eaeaff}
+.collaboration {padding:0 8px 0 12px; width:262px; justify-content:space-between}
+.avatar {
+  width:30px; height:30px; border-radius:50%; display:grid; place-items:center; position:relative;
+  background:linear-gradient(136deg,#ffcba9,#ff8d67 88%); color:#682117; font-size:14px; font-weight:660;
+}
+.avatar:after {content:'';position:absolute;bottom:-1px;right:-1px;width:7px;height:7px;background:#16b680;border-radius:50%;border:1.6px solid white}
+.collaboration b {
+  display:flex; align-items:center; justify-content:center; gap:7px; height:36px; width:83px; letter-spacing:.5px;
+  background:linear-gradient(#6562ff,#4d47f7); color:white; font-weight:550; border-radius:10px;
+  box-shadow:inset 0 1px 0 #ffffff42, 0 1px 2px #4641c533, 0 3px 6px #4641c51a;
+}
+
+/* 两侧操作面板 */
+aside {width:262px; position:absolute; top:86px; bottom:var(--space); display:flex; flex-direction:column}
+.tabs,.page-select,.layer,.filter,h3,.field,.clipping,.alignment,.style-row,.colors,.export-options,.export b {display:flex; align-items:center}
+.tabs {flex:none; height:54px; padding:0 18px; gap:22px; font-size:14px; color:var(--label); border-bottom:1px solid var(--divider)}
+.tabs strong {color:var(--ink); font-weight:650; height:100%; display:flex; align-items:center; position:relative}
+.tabs strong:after {content:''; height:2.5px; border-radius:2px; background:var(--blue); position:absolute; bottom:-1px; left:0; right:0}
+.tabs svg {color:#525665}
+.tabs svg+svg {margin-left:-5px}
+.navigator {left:var(--space)}
+.page-select {height:52px; margin:0 18px; gap:9px; font-weight:570; flex:none; font-size:13.5px}
+.page-select svg {color:#575a67}
+.layer-list {padding:0 9px; flex:1; position:relative}
+.layer {
+  height:35px; padding:0 10px 0 calc(5px + var(--depth)*18px); gap:9px;
+  font-weight:460; color:#414552; font-size:13px; letter-spacing:-.15px;
+}
+.layer svg {color:#767c8c}
+.layer .fold {width:13px; margin-right:-4px; display:block; flex:none}
+.branch {font-weight:550; color:#2b2c36}
+.branch svg {color:#5b6171}
+.layer:first-child {background:#e9eaff; color:#4742de; border-radius:8px; margin-bottom:3px; font-weight:600}
+.layer:first-child svg {color:#514bfa}
+.layer .layer-state {margin-left:auto}
+.layer .layer-state svg {color:#9da0ab}
+.layer:first-child .layer-state svg {color:#615ee7}
+.symbol svg {color:#8459ef}
+.filter {border-top:1px solid var(--divider); gap:9px; padding:0 18px; height:50px; color:var(--label); font-size:12.5px; flex:none}
+
+/* 属性检查器 */
+.inspector {right:var(--space)}
+section {padding:16px 18px; border-bottom:1px solid var(--divider); flex:none}
+h3 {font-size:13px; height:20px; font-weight:650; gap:8px; color:#22232d; letter-spacing:.05px}
+h3 svg {color:#4b4e5b}
+.selection h3 {font-size:14px}
+.selection h3 svg:first-child {color:#2d3040}
+.alignment {justify-content:space-between; padding:0 6px; margin-top:15px; height:23px; color:#454954}
+.alignment i {height:16px}
+.layout h3 svg:last-child {margin-left:6px}
+.matrix {display:grid;grid-template-columns:1fr 1fr; gap:8px 16px; margin:12px 0; position:relative}
+.field {
+  height:34px; border-radius:8px; background:var(--input); gap:10px; padding:0 10px;
+  font-weight:500; letter-spacing:0; color:#2d303a; font-size:12.8px;
+}
+.field em {display:grid; place-items:center; width:15px; font:510 12px Inter; color:var(--label)}
+.field>svg:last-child {margin-left:auto; color:#818694}
+.link {position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:white; padding:2px; color:#5d6070; border-radius:6px}
+.clipping {font-size:12.5px; gap:8px; color:#555864; height:18px; font-weight:450}
+.clipping b {background:var(--blue); color:white; border-radius:4px; height:14px; width:14px; display:grid; place-items:center}
+.style-row,.export-options {margin-top:12px; justify-content:space-between; gap:10px}
+.style-row .field:first-child {flex:1}
+.style-row .field:first-child svg:first-child {color:#656a78}
+.style-row .field:last-child {width:85px}
+.colors {margin-top:12px; gap:13px; color:#555865}
+.colors .field {padding-left:7px; font-size:12.2px; gap:8px; flex:1}
+.swatch {width:21px; height:21px; border-radius:5px; background:#fff; box-shadow:0 0 0 1px #d8dae1,0 2px 4px #19273f0c}
+.colors i {background:#dcdee5; height:16px; margin:0 2px 0 auto}
+.appearance,.fill {padding-block:14px}
+.collapsed {padding-block:14px}
+.export {display:flex; flex-direction:column; flex:1; border:none; padding:16px 18px 17px}
+.export-options {color:#575a65; gap:12px}
+.export-options .field:first-child {width:76px}
+.export-options .field:nth-child(2) {flex:1}
+.export b {
+  margin-top:auto; height:37px; font-size:12.5px; font-weight:590; gap:7px; letter-spacing:0;
+  color:#4e48ec; background:#eeefff; border-radius:9px; justify-content:center;
+}
+
+/* 只标出画板范围，纵尺也保持横排读数 */
+
+/* 画布与选区 */
+main {
+  position:absolute; left:var(--x); top:var(--y); width:calc(var(--board-w) * var(--zoom)); height:calc(var(--board-h) * var(--zoom)); color:var(--selection);
+  box-shadow:0 0 0 1.4px var(--selection),0 4px 12px -3px #1e25550b,0 24px 55px -23px #363c751a;
+}
+.frame-name {position:absolute; top:calc(100% + 12px); left:0; display:flex; gap:6px; align-items:center; font-weight:540; font-size:12.5px}
+main>s {width:8px; height:8px; border-radius:1px; background:white; border:1.5px solid var(--selection); position:absolute}
+.nw,.sw {left:-4.5px}
+.ne,.se {right:-4.5px}
+.nw,.ne {top:-4.5px}
+.sw,.se {bottom:-4.5px}
+.size {
+  position:absolute; top:calc(100% + 12px); right:0; color:#686e83; font-size:12.5px; font-weight:510; letter-spacing:0;
+}
+article {height:var(--board-h); width:var(--board-w); transform:scale(var(--zoom)); transform-origin:top left; position:relative; overflow:hidden; background:#fff; color:#10111b; font-family:DM,sans-serif}
+nav {position:absolute; top:32px; left:51px; right:52px; height:36px; display:flex; align-items:center; gap:31px; z-index:1}
+nav div {display:flex; align-items:center; gap:6px; font-size:26px; font-weight:850; letter-spacing:-1.75px; margin-right:auto}
+nav p,nav b {font-size:13px; letter-spacing:-.3px; font-weight:570}
+nav b {margin-left:auto; display:flex; gap:4px; align-items:center; font-weight:700}
+.hero-copy {position:absolute; left:53px; top:148px; z-index:2}
+.beta {
+  display:inline-flex; align-items:center; gap:9px; color:#5249ec; font:675 10.5px/1 Inter,sans-serif;
+  letter-spacing:1px; height:20px; margin-left:4px;
+}
+.beta s {width:6px; height:6px; background:#5b4efa; border-radius:50%; box-shadow:0 0 0 4px #eeedff}
+h1 {font-size:75px; font-weight:720; letter-spacing:-5.6px; line-height:.99; margin:21px 0 21px -3px}
+h1 span {color:#5945fc}
+.hero-copy p {font-size:16.3px; font-weight:455; line-height:1.48; color:#666979; letter-spacing:-.31px}
+.hero-copy b {display:inline-flex; align-items:center; gap:15px; padding:0 20px 0 23px; height:46px; background:#14141f; color:white; border-radius:32px; margin-top:29px; font-size:14px; font-weight:600; letter-spacing:-.3px}
+.sculpture {width:483px; height:483px; position:absolute; top:76px; right:13px}
+.activity {
+  position:absolute; bottom:63px; right:54px; padding:15px 17px 11px; width:181px; border-radius:19px;
+  background:linear-gradient(117deg,#ffffffcb,#fbfcffef 80%); backdrop-filter:blur(19px) saturate(135%);
+  box-shadow:inset 0 0 0 1.4px white,0 0 0 1px #858dd113,0 5px 14px -4px #41437215,0 19px 40px -10px #33336f30;
+}
+.caption,.number,.number span {display:flex; align-items:center}
+.caption {font:550 11px Inter; color:#606078; letter-spacing:-.15px; justify-content:space-between}
+.number {font-size:30px; font-weight:745; letter-spacing:-1.5px; gap:9px; line-height:1.1; margin:6px 0 4px}
+.number span {font:620 10.5px Inter; letter-spacing:-.25px; color:#02805b; background:#d5f9e8; padding:3.5px 6px 3.5px 4px; border-radius:20px; gap:1px}
+
+/* 绘图工具 */
+footer {
+  position:absolute; bottom:29px; left:var(--cx); transform:translateX(-50%); height:62px; border-radius:20px;
+  background:linear-gradient(173deg,#333440,#20212b); padding:0 21px 0 10px; display:flex; align-items:center; gap:26px; color:#f7f8ff;
+  box-shadow:inset 0 1px 1px #ffffff30,inset 0 0 0 1px #1c1d284f,0 2px 4px #15173317,0 7px 13px -3px #14163026,0 13px 25px -6px #181c3d33;
+}
+footer i {height:24px; background:#ffffff32; margin:0 -4px}
+footer span {display:flex; align-items:center; gap:6px}
+footer span svg+svg {color:#c3c4d0}
+.cursor {width:42px; height:42px; border-radius:12px; background:linear-gradient(#746dff,#5145f7); display:grid; place-items:center; margin-right:-8px; box-shadow:inset 0 1px 1px #ffffff4f,0 1px 4px #0b032c4d}
+.cursor svg {fill:white; color:white; transform:rotate(2deg)}
+
+/* 四个浮动区域共用一套间距，画板尺寸和位置保留原值。 */
+:root {--space:20px; --divider:#e9ebf1; --ink:#1b1e29; --input:#f4f5f8}
+.surface {
+  background:radial-gradient(circle,#828ca42b .66px,transparent .91px) 50% 50% / 16px 16px,
+    radial-gradient(ellipse at 47% 20%,#f7f8fb 0,#f1f3f8 65%,#edf0f6 100%);
+}
+.island {
+  border-radius:18px;
+  box-shadow:0 0 0 1px #323e590d,0 2px 4px -1px #2534520a,0 8px 20px -8px #26355810,0 18px 42px -18px #28346213;
+}
+aside {top:var(--space); width:270px}
+.document,.collaboration {width:100%; height:62px; display:flex; flex:none; align-items:center; border-bottom:1px solid var(--divider)}
+.document {padding:0 17px 0 13px;gap:8px}
+.document>svg:first-child {width:30px; height:30px; margin-right:1px}
+.document strong {font-size:14.2px; letter-spacing:-.46px; font-weight:675}
+.document .lucide-chevron-down {color:#535869; margin-left:-2px}
+.document .lucide-cloud-check {color:#707889}
+.collaboration {padding:0 14px 0 17px; color:#373c4b}
+.collaboration .avatar {width:29px; height:29px; font-size:13.5px}
+.collaboration b {width:77px; height:34px; border-radius:10px; gap:6px}
+.collaboration .lucide-history {width:18px; height:18px}
+.history {margin-top:4px; width:283px; padding:0 10px 0 17px}
+header .history {height:50px; border-radius:15px}
+.tabs {height:49px; padding:0 18px; gap:24px; font-size:13.5px}
+.tabs strong:after {height:2.3px}
+.tabs svg {width:17px;height:17px;color:#62697a}
+
+/* 页面与搜索 */
+.page-select {height:49px; padding:1px 0 0; font-size:13px; gap:8px}
+.page-select svg {color:#53596b}
+.page-select .lucide-plus {color:#343849}
+.filter {
+  margin:0 15px 14px; padding:0 11px; gap:8px; background:var(--input); color:#747b8c;
+  border:none; border-radius:9px; height:34px; font-size:12.5px; font-weight:440;
+}
+.filter svg {width:16px;height:16px}
+.filter svg:last-child {color:#5c6273}
+.layer-list {padding:0 11px}
+.layer {
+  position:relative; height:37px; padding:0 10px 0 calc(6px + var(--depth)*19px);
+  font-size:13px; font-weight:455; letter-spacing:-.13px; gap:9px; color:#414553;
+}
+.layer .fold {color:#787f8c}
+.branch {font-weight:555; color:#272b36}
+.layer:first-child {background:#ebecff; color:#4641db; border-radius:9px; font-weight:600; margin-bottom:3px}
+.layer.branch:before,.layer.child:after {position:absolute; content:''; pointer-events:none; border-color:#dfe3ed; border-style:solid}
+.layer.branch:before {
+  left:calc(12px + var(--depth)*19px); border-width:0 0 0 1px;
+  top:calc(50% + 10px); height:calc(var(--stem) - 15px);
+}
+.layer:first-child:before {top:100%;height:calc(var(--stem) - 23.5px)}
+.layer.child:after {
+  left:calc(-7px + var(--depth)*19px); top:calc(50% - 5px); width:23px; height:5px;
+  border-width:0 0 1px 1px; border-bottom-left-radius:5px;
+}
+.layer.child.branch:after {width:9px}
+.layer.symbol svg {color:#7c58ed}
+
+/* 右侧属性与导出预设 */
+.selection {padding-block:14px}
+.selection h3 {font-size:13.5px}
+.alignment {margin-top:13px;height:22px; padding:0 5px}
+.layout {padding-block:14px}
+.appearance,.fill {padding-block:13px}
+.style-row,.colors {margin-top:11px}
+.colors .field {padding-right:11px;gap:9px}
+.colors .field i {margin-right:4px}
+.collapsed {padding-block:12px}
+.export {padding:15px 18px 16px}
+.export h3 svg {width:17px;height:17px}
+.export-options {display:grid;grid-template-columns:1fr 1fr; gap:8px; margin-top:12px}
+.export-options span {
+  display:flex; align-items:center; justify-content:center; height:32px; color:#474b5a; gap:5px; border-radius:8px;
+  border:1px solid #e2e4ec; letter-spacing:-.08px; font-size:12.25px; font-weight:555;
+}
+.export-options span:first-child {background:#f0f0ff; border-color:#c9c9fe; color:#4945de; font-weight:610}
+.export-options .lucide-check {width:14px;height:14px;stroke-width:2.4}
+.export b {background:#5250ee; color:white; box-shadow:inset 0 0 0 1px #2b28c529,0 2px 3px #4441ce16; font-weight:550}
+
+/* 标尺用浅色刻度带标记范围，端点与选框保持同一色系。 */
+main {box-shadow:0 0 0 1.35px var(--selection),0 4px 12px -3px #1e25550b,0 24px 55px -23px #363c751a}
+.frame-name,.size {top:calc(100% + 13px)}
+.size {font-size:12px; letter-spacing:.08px}
+
+/* 深色工具栏沿用原来的选择状态，减轻投影。 */
+footer {
+  bottom:28px; height:60px; gap:23px; padding:0 18px 0 9px; border-radius:18px;
+  background:linear-gradient(177deg,#30313d,#22232d);
+  box-shadow:inset 0 1px 1px #ffffff2e,0 1px 3px #1517331f,0 5px 12px -4px #14163029,0 12px 23px -11px #181c3d38;
+}
+footer .cursor {border-radius:11px; margin-right:-5px}
+footer .lucide-circle,footer .lucide-slash {width:20px;height:20px}
+footer span {gap:4px}

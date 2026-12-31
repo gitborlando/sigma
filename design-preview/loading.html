@@ -1,0 +1,96 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sigma · Shift Light</title><style>body{margin:0;display:grid;place-items:center;height:100dvh;background:white}.sigma-loader {
+  display: block;
+  position: relative;
+  width: var(--size, 48px);
+  aspect-ratio: 1;
+  color: #7778ff;
+}
+.sigma-loader > span {
+  position: absolute;
+  inset: 0;
+  animation: sigma-split 1.8s cubic-bezier(0.55, 0, 0.18, 1) infinite;
+}
+.sigma-loader svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sigma-loader > span:first-child {
+  color: #80ccff;
+  --side: -1;
+}
+.sigma-loader > span:nth-child(2) {
+  color: #b6acff;
+  --side: 1;
+}
+.sigma-loader > span:nth-child(n + 3) {
+  animation-name: sigma-cut;
+}
+.sigma-loader > span:nth-child(3) {
+  clip-path: inset(0 0 62%);
+  --jump: -9%;
+}
+.sigma-loader > span:nth-child(4) {
+  clip-path: inset(37.5% 0 43%);
+  --jump: 19%;
+}
+.sigma-loader > span:nth-child(5) {
+  clip-path: inset(56.5% 0 0);
+  --jump: -4%;
+}
+@keyframes sigma-split {
+  0%,
+  69%,
+  100% {
+    transform: translate(calc(var(--side) * 5%), calc(var(--side) * 4%));
+  }
+  18% {
+    transform: translate(calc(var(--side) * 8%), calc(var(--side) * 6%));
+  }
+  24%,
+  28% {
+    transform: translateX(calc(var(--side) * 19%)) skewX(-5deg);
+  }
+  34% {
+    transform: translateX(calc(var(--side) * -9%));
+  }
+  40%,
+  47% {
+    transform: none;
+  }
+  52% {
+    transform: translate(calc(var(--side) * 11%), calc(var(--side) * 2%));
+  }
+}
+@keyframes sigma-cut {
+  0%,
+  20%,
+  39%,
+  49%,
+  59%,
+  100% {
+    transform: none;
+  }
+  23%,
+  28% {
+    transform: translateX(var(--jump));
+  }
+  32%,
+  34% {
+    transform: translateX(calc(var(--jump) * -0.65));
+  }
+  52%,
+  54% {
+    transform: translateX(calc(var(--jump) * 0.36));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sigma-loader > span:not(:last-child) {
+    display: none;
+  }
+  .sigma-loader > span:last-child {
+    animation: none;
+    clip-path: none;
+  }
+}
+</style><span role="status" aria-label="正在加载" class="sigma-loader"><span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="currentColor" width="96" height="96"><path d="M10 8H82L83 34H79C75 19 68 13 52 13H35L63 46L25 75H55C72 75 79 70 85 54H89L83 88H6V84L44 53L10 12Z"/></svg></span><span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="currentColor" width="96" height="96"><path d="M10 8H82L83 34H79C75 19 68 13 52 13H35L63 46L25 75H55C72 75 79 70 85 54H89L83 88H6V84L44 53L10 12Z"/></svg></span><span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="currentColor" width="96" height="96"><path d="M10 8H82L83 34H79C75 19 68 13 52 13H35L63 46L25 75H55C72 75 79 70 85 54H89L83 88H6V84L44 53L10 12Z"/></svg></span><span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="currentColor" width="96" height="96"><path d="M10 8H82L83 34H79C75 19 68 13 52 13H35L63 46L25 75H55C72 75 79 70 85 54H89L83 88H6V84L44 53L10 12Z"/></svg></span><span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="currentColor" width="96" height="96"><path d="M10 8H82L83 34H79C75 19 68 13 52 13H35L63 46L25 75H55C72 75 79 70 85 54H89L83 88H6V84L44 53L10 12Z"/></svg></span></span>

@@ -1,0 +1,146 @@
+footer .st-shape {
+  width: 17px;
+  height: 17px;
+  background: currentColor !important;
+}
+footer .st-tool {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 42px;
+  padding: 0;
+  margin: 0 -9.5px;
+  border: 0;
+  border-radius: 11px;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+footer .st-tool:hover {
+  background: var(--input);
+}
+footer .st-tool:focus-visible {
+  outline: 2px solid #bbbaff;
+}
+footer .st-tool[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--active);
+}
+footer .cursor {
+  background: none;
+  box-shadow: none;
+}
+footer .cursor .st-tool {
+  width: 42px;
+  margin: 0;
+}
+footer .cursor [aria-pressed='false'] svg {
+  fill: none;
+}
+footer span .st-tool:first-child {
+  width: 33px;
+  margin: 0 -2px 0 -10px;
+}
+footer span .st-arrow {
+  width: 19px;
+  margin: 0 -7px 0 -1px;
+  color: var(--label);
+  border-radius: 6px;
+}
+article[data-draw-tool]:where(
+    :not([data-draw-tool='select'], [data-draw-tool='hand'])
+  ) {
+  cursor: crosshair;
+  touch-action: none;
+}
+article[data-draw-tool='text'] {
+  cursor: text;
+}
+article[data-draw-tool='hand'] {
+  cursor: grab;
+}
+article[data-draw-tool]:not([data-draw-tool='select']) * {
+  cursor: inherit;
+}
+.surface:has(article[data-draw-tool]:not([data-draw-tool='select'])) .sg-bounds s {
+  pointer-events: none;
+}
+.st-preview {
+  position: fixed;
+  z-index: 999;
+  pointer-events: none;
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+.st-preview > div {
+  position: absolute;
+  outline: 1px solid #665cff;
+  opacity: 0.82;
+}
+.st-menu button {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+  border-radius: 8px;
+  min-height: var(--row);
+  padding: 4px 9px;
+  background: none;
+}
+.st-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.st-menu button:hover,
+.st-menu button:focus-visible {
+  background: #efefff;
+  color: #534be9;
+}
+.st-menu kbd {
+  font: 12px/1.5 system-ui;
+  color: #75768b;
+}
+.st-svg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.st-svg textarea {
+  grid-column: 1/-1;
+  min-height: 150px;
+  resize: vertical;
+  font: 12px/1.6 monospace;
+}
+.st-drop-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 9997;
+  display: grid;
+  place-items: center;
+  background: #504cf022;
+  pointer-events: none;
+  backdrop-filter: blur(2px);
+}
+.st-drop-guide::before {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border: 2px dashed #6462ff;
+  border-radius: 20px;
+}
+.st-drop-guide > div {
+  display: grid;
+  gap: 8px;
+  text-align: center;
+  padding: 26px 36px;
+  background: white;
+  color: #656777;
+  border-radius: 18px;
+  box-shadow: 0 12px 48px #22204024;
+}
+.st-drop-guide strong {
+  font-size: 17px;
+  color: #5145f7;
+}

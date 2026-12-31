@@ -1,0 +1,55 @@
+.scene-inspect {
+  position: absolute;
+  left: 50%;
+  bottom: 74px;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  background: white;
+  color: var(--body);
+  white-space: nowrap;
+  font: 550 12px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+.scene-inspect button {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border-radius: 8px;
+}
+.scene-inspect button:enabled:hover {
+  background: var(--input);
+}
+.scene-inspect button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--active);
+}
+.scene-inspect output {
+  padding-inline: 8px;
+  color: var(--label);
+}
+.sg-clean .scene-inspect {
+  display: none;
+}
+.surface.scene-inside main {
+  box-shadow: none;
+}
+.surface.scene-inside main article {
+  background: transparent !important;
+  overflow: visible;
+}
+.scene-inside main article > [data-outer-label] {
+  visibility: hidden;
+}
+.scene-inside main [data-infinity] {
+  rotate: none !important;
+  outline: 1px solid #8187a844;
+}
+.surface:not(.scene-inside) main [data-infinity] > * {
+  pointer-events: none;
+}

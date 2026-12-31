@@ -1,0 +1,343 @@
+body {
+  display: block;
+  overflow: auto;
+  user-select: none;
+}
+.surface {
+  width: 100%;
+  min-width: 960px;
+  min-height: 600px;
+  height: 100dvh;
+  --cx: 50% !important;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  accent-color: var(--blue);
+}
+button,
+[role='button'],
+.export svg,
+.export b,
+.export-options span {
+  cursor: pointer;
+}
+button {
+  border: 0;
+  background: none;
+}
+button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+input,
+textarea {
+  min-width: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--input);
+  padding: 7px 9px;
+}
+:focus-visible {
+  outline: 2px solid #716cfa;
+  outline-offset: 1px;
+}
+footer,
+aside {
+  z-index: 10;
+}
+.export b:hover {
+  filter: brightness(0.88);
+}
+.inspector {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.inspector > .collaboration,
+.inspector > .tabs {
+  position: sticky;
+  top: 0;
+  background: #fff;
+  z-index: 6;
+}
+.inspector > .tabs {
+  top: 62px;
+}
+.export {
+  gap: 10px;
+  flex-shrink: 0;
+}
+.export-options {
+  margin-top: 2px;
+}
+.export-options span:first-child {
+  background: white;
+  border-color: #e2e4ec;
+  color: #474b5a;
+  font-weight: 555;
+}
+.export-options span.active,
+.export-options span:hover {
+  background: #f0f0ff;
+  color: #4945de;
+  border-color: #c9c9fe;
+}
+.sg-panel {
+  position: fixed;
+  z-index: 9999;
+  background: white;
+  box-shadow:
+    0 0 0 1px #1719440d,
+    0 8px 48px #16183524,
+    0 2px 8px #1618350c;
+  border-radius: 15px;
+  overflow: auto;
+  max-height: calc(100dvh - 24px);
+  max-width: calc(100vw - 24px);
+}
+.sg-body {
+  padding: 14px;
+}
+.sg-body:focus {
+  outline: 0;
+}
+.sg-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.sg-row > input {
+  width: 60%;
+}
+.sg-row:last-child {
+  margin-bottom: 0;
+}
+.sg-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border-radius: 8px;
+  padding: 4px 9px;
+  min-height: var(--row);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.sg-action:hover,
+.sg-action:focus {
+  background: #efefff;
+  color: var(--blue);
+}
+.sg-action small {
+  color: var(--label);
+}
+.sg-primary {
+  background: var(--blue);
+  color: white;
+  width: 100%;
+  padding: 10px;
+  border-radius: 9px;
+}
+.sg-toast-undo {
+  pointer-events: auto;
+  margin-left: 12px;
+  color: #cfcbff;
+  font-weight: 600;
+}
+.sg-toast {
+  position: fixed;
+  z-index: 10001;
+  bottom: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #222535;
+  color: white;
+  padding: 10px 17px;
+  border-radius: 10px;
+  pointer-events: none;
+}
+main {
+  isolation: isolate;
+  box-shadow: 0 12px 45px #2733570d;
+}
+main > s {
+  display: none;
+}
+.frame-name {
+  cursor: pointer;
+}
+.sg-bounds {
+  position: absolute;
+  pointer-events: none;
+  border: 1.5px solid var(--selection);
+  z-index: 3;
+}
+.sg-bounds s {
+  pointer-events: auto;
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: white;
+  border: 1.4px solid var(--selection);
+  cursor: nwse-resize;
+  border-radius: 2px;
+}
+.sg-bounds .ne,
+.sg-bounds .sw {
+  cursor: nesw-resize;
+}
+.sg-ruler {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+.sg-grid {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(#7775bb25 1px, transparent 1px),
+    linear-gradient(90deg, #7775bb25 1px, transparent 1px);
+}
+article [data-id]:hover:not(:has([data-id]:hover)) {
+  outline: 1px solid #625df7aa;
+}
+article [contenteditable] {
+  cursor: text;
+  user-select: text;
+  outline: 2px solid var(--selection);
+}
+.sg-clean
+  :is(.sg-zoom, aside, footer, .sg-bounds, .sg-ruler, .frame-name, .size, .sg-grid) {
+  display: none !important;
+}
+.sg-back {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  padding: 10px 16px;
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 3px 16px #21224716;
+  z-index: 12;
+}
+.sg-highlight {
+  background: #efefff;
+  color: var(--blue);
+}
+.sg-panel.sg-modal {
+  max-height: calc(100dvh - 64px);
+}
+.sg-command {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 126px);
+}
+.sg-command > input {
+  flex: none;
+}
+.sg-command > div {
+  overflow: auto;
+}
+.sg-category {
+  color: #7b8095;
+  font-size: 11px;
+  font-weight: 650;
+  margin: 12px 9px 5px;
+}
+.sg-category:not(:first-child) {
+  border-top: 1px solid var(--divider);
+  padding-top: 10px;
+}
+.sg-action small:not(:empty) {
+  padding-left: 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.sg-panel [data-menu] button:focus-visible {
+  outline-offset: -2px;
+}
+.sg-disabled {
+  opacity: 0.52;
+}
+.sg-readonly footer button:disabled {
+  opacity: 0.28;
+}
+.sg-outline,
+.sg-marquee,
+.sg-geometry {
+  position: fixed;
+  pointer-events: none;
+  z-index: 4;
+}
+.sg-outline {
+  outline: 1px solid #6965f8b8;
+}
+.sg-marquee {
+  border: 1px solid var(--blue);
+  background: #534bfa14;
+}
+.sg-geometry {
+  background: #524aea;
+  color: white;
+  padding: 5px 9px;
+  border-radius: 7px;
+  font: 550 12px Inter;
+  white-space: pre;
+  box-shadow: 0 2px 10px #20254d16;
+}
+.sg-clean .sg-outlines,
+.sg-bounds.frozen s {
+  display: none;
+}
+.sg-bounds :is(.n, .s, .rotate) {
+  left: calc(50% - 4.5px);
+  cursor: ns-resize;
+}
+.sg-bounds .n {
+  top: -5px;
+}
+.sg-bounds .s {
+  bottom: -5px;
+}
+.sg-bounds :is(.e, .w) {
+  top: calc(50% - 4.5px);
+  cursor: ew-resize;
+}
+.sg-bounds .w {
+  left: -5px;
+}
+.sg-bounds .e {
+  right: -5px;
+}
+.sg-bounds .rotate {
+  position: absolute;
+  pointer-events: auto;
+  top: -19px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--selection);
+  background: white;
+  cursor: grab;
+  box-shadow: 0 0 0 3px #ffffff8c;
+}
+.sg-bounds .rotate:after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 3px;
+  width: 1px;
+  height: 10px;
+  background: var(--selection);
+}
+.sg-bounds.frozen .rotate {
+  display: none;
+}

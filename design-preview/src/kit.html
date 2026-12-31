@@ -1,0 +1,255 @@
+<aside class="index kit-scroll">
+  <a class="identity" href="#overview"><!-- logo -->Sigma <span>UI Kit</span></a>
+  <nav aria-label="设计系统">
+    <div>设计语言</div>
+    <a href="#overview">交互样板</a><a href="#palette">界面色彩</a
+    ><a href="#type">字体与间距</a>
+    <div>组件与状态</div>
+    <a href="#fields">输入与选择</a><a href="#buttons">按钮与反馈</a
+    ><a href="#layers">图层与滚动</a><a href="#overlays">菜单与浮层</a>
+  </nav>
+  <a class="editor-link" href="index.html"
+    >打开编辑器
+    <svg width="16" height="16" viewBox="0 0 16 16">
+      <path
+        d="M4 12l8-8m-8 0h8v8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.4"
+      /></svg
+  ></a>
+</aside>
+<main>
+  <section id="overview">
+    <div class="eyebrow">SIGMA DESIGN SYSTEM</div>
+    <h1>交互样板</h1>
+    <div class="playground">
+      <div class="sample-board" data-dots="true">
+        <span class="board-label">Orbit &nbsp; / &nbsp; App icon</span>
+        <div class="art">
+          <div class="spec-shape">
+            <svg
+              width="100%"
+              height="100%"
+              viewBox="0 0 180 180"
+              fill="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient
+                  id="loop"
+                  x1="48"
+                  y1="44"
+                  x2="130"
+                  y2="143"
+                  gradientUnits="userSpaceOnUse"
+                >
+                  <stop stop-color="#fff" />
+                  <stop offset="1" stop-color="#fff" stop-opacity=".28" />
+                </linearGradient>
+              </defs>
+              <g stroke="url(#loop)" stroke-width="5.8" transform="rotate(38 90 90)">
+                <ellipse cx="74" cy="90" rx="31" ry="57" />
+                <ellipse cx="82" cy="90" rx="31" ry="57" />
+                <ellipse cx="90" cy="90" rx="31" ry="57" />
+                <ellipse cx="98" cy="90" rx="31" ry="57" />
+                <ellipse cx="106" cy="90" rx="31" ry="57" />
+              </g>
+            </svg>
+          </div>
+          <i></i><i></i><i></i><i></i><output>168 × 168</output>
+        </div>
+        <button class="reset" data-tip="恢复初始样式" aria-label="恢复初始样式">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linejoin="round"
+          >
+            <path d="M3 1v5h5M3 6a5.5 5.5 0 1 1-.35 4" />
+          </svg>
+        </button>
+      </div>
+      <div class="properties">
+        <h3>图标样式</h3>
+        <div class="kit-segments" aria-label="图标形状">
+          <button aria-pressed="true" data-shape="36">圆角方形</button
+          ><button aria-pressed="false" data-shape="0">方形</button
+          ><button aria-pressed="false" data-shape="84">圆形</button>
+        </div>
+        <div class="line">
+          圆角<label class="kit-field" data-tip="拖动调整圆角"
+            ><em>R</em
+            ><input
+              type="number"
+              aria-label="圆角"
+              value="36"
+              min="0"
+              max="84"
+            /><span>px</span></label
+          >
+        </div>
+        <div class="line">
+          填充
+          <div class="paint-field">
+            <sg-color aria-label="修改填充" value="#554cf2"></sg-color
+            ><output>554CF2</output>
+          </div>
+        </div>
+        <div class="line alpha">
+          透明度<sg-slider
+            aria-label="图标透明度"
+            min="0"
+            max="100"
+            value="100"
+          ></sg-slider
+          ><output>100%</output>
+        </div>
+        <div class="line">
+          点阵背景<sg-switch checked aria-label="点阵背景"></sg-switch>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="palette">
+    <h2>界面色彩</h2>
+    <div class="swatches"></div>
+  </section>
+  <section id="type">
+    <h2>字体与间距</h2>
+    <div class="samples">
+      <div class="specimen">
+        <h3>文字层级</h3>
+        <div class="line"><b>画框与布局</b><code>13 / 640</code></div>
+        <div class="line">Landing page<code>12.5 / 460</code></div>
+        <div class="line"><small>960 × 570 px</small><code>11.5 / 500</code></div>
+      </div>
+      <div class="specimen">
+        <h3>间距与圆角 · px</h3>
+        <div class="rhythm"></div>
+        <div class="radii"></div>
+      </div>
+    </div>
+  </section>
+  <section id="fields">
+    <h2>输入与选择</h2>
+    <div class="samples">
+      <div class="specimen">
+        <h3>数值输入</h3>
+        <div class="line">
+          拖动标签<label class="kit-field"
+            ><em>X</em
+            ><input aria-label="水平位置" type="number" value="128" step="1" /><span
+              >px</span
+            ></label
+          >
+        </div>
+        <div class="line">
+          混合值<label class="kit-field"
+            ><em>W</em
+            ><input
+              aria-label="混合宽度"
+              type="number"
+              min="1"
+              placeholder="混合"
+            /><span>px</span></label
+          >
+        </div>
+        <div class="line">
+          只读<label class="kit-field"
+            ><em>H</em
+            ><input aria-label="只读高度" type="number" value="64" readonly /><span
+              >px</span
+            ></label
+          >
+        </div>
+      </div>
+      <div class="specimen">
+        <h3>排版预览</h3>
+        <div class="line">
+          字重<sg-select name="weight" aria-label="字重" value="600"></sg-select>
+        </div>
+        <div class="line">斜体<sg-switch aria-label="斜体"></sg-switch></div>
+        <div class="type-preview">Orbit 0123</div>
+      </div>
+    </div>
+  </section>
+  <section id="buttons">
+    <h2>按钮与反馈</h2>
+    <div class="specimen">
+      <div class="actions">
+        <button class="kit-button primary" data-feedback="已添加到画布">
+          添加到画布</button
+        ><button class="kit-button" data-feedback="已创建副本">创建副本</button
+        ><button
+          class="kit-button ghost"
+          data-tip="查看详情"
+          data-feedback="168 × 168 px · Orbit"
+        >
+          详情</button
+        ><button class="kit-button" disabled>不可用</button
+        ><button class="kit-button delete">删除</button>
+      </div>
+      <div class="line response" role="status">选择一个操作查看反馈</div>
+      <div class="line check-row">
+        <button role="checkbox" aria-checked="mixed" id="all-files">全部格式</button
+        ><button role="checkbox" aria-checked="true" data-file>PNG</button
+        ><button role="checkbox" aria-checked="false" data-file>SVG</button
+        ><button role="checkbox" aria-checked="false" data-file>JSON</button>
+      </div>
+    </div>
+  </section>
+  <section id="layers">
+    <h2>图层与滚动</h2>
+    <div class="samples">
+      <div class="specimen">
+        <h3>图层列表</h3>
+        <div class="tree kit-scroll" aria-label="示例图层"></div>
+      </div>
+      <div class="specimen">
+        <h3>选中状态</h3>
+        <div class="layer-inspect"></div>
+        <div class="line">
+          可见性<sg-switch aria-label="图层可见性" checked></sg-switch>
+        </div>
+        <div class="line">锁定<sg-switch aria-label="锁定图层"></sg-switch></div>
+      </div>
+    </div>
+  </section>
+  <section id="overlays">
+    <h2>菜单与浮层</h2>
+    <div class="specimen actions">
+      <button
+        class="kit-button"
+        data-tip="适应窗口"
+        data-shortcut="Shift 1"
+        id="tip"
+      >
+        悬停提示
+      </button>
+      <button class="kit-button" popovertarget="commands">操作菜单</button>
+      <div id="commands" popover>
+        <button>上移一层</button><button>下移一层</button>
+        <hr />
+        <button>置于顶层</button><button>置于底层</button>
+      </div>
+      <button class="kit-button" id="open-color">取色器</button
+      ><sg-color aria-label="浮层取色" value="#138365"></sg-color>
+      <button class="kit-button" id="open-dialog">对话框</button>
+    </div>
+  </section>
+</main>
+<dialog>
+  <form method="dialog">
+    <h3></h3>
+    <p></p>
+    <div class="actions">
+      <button class="kit-button" value="cancel" autofocus>取消</button
+      ><button class="kit-button primary" value="confirm">确定</button>
+    </div>
+  </form>
+</dialog>
+<output class="notice" role="status"></output>

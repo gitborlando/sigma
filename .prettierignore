@@ -1,1 +1,6 @@
 pnpm-lock.yaml
+# Generated offline pages, embedded fonts and the preserved editor layout
+design-preview/*.html
+design-preview/src/fonts.css
+design-preview/src/base.css
+design-preview/src/editor.html

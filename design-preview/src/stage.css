@@ -1,0 +1,20 @@
+.sg-guide,
+.sg-measure {
+  position: fixed;
+  pointer-events: none;
+  background: #f14974;
+  z-index: 4;
+}
+.sg-measure {
+  padding: 4px 7px;
+  color: white;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.sg-canvas {
+  display: grid;
+  gap: 10px;
+}
+.sg-canvas label {
+  margin: 0;
+}

@@ -1,0 +1,216 @@
+.inspector .geom-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  gap: 6px;
+  padding: 0;
+}
+.inspector .geom-btn:enabled:hover {
+  background: var(--input);
+  color: var(--blue);
+}
+.inspector .geom-btn[aria-pressed='true'] {
+  background: #e6e7ff;
+  color: var(--blue);
+}
+.inspector .geom-btn[aria-pressed='mixed'] {
+  box-shadow: inset 0 -2px var(--blue);
+  color: var(--blue);
+}
+.inspector .geom-btn:disabled {
+  cursor: default;
+}
+.inspector .geom-btn svg {
+  margin: 0;
+  color: inherit;
+  pointer-events: none;
+}
+.inspector .geom-btn:focus-visible {
+  outline: 1.5px solid var(--blue);
+  outline-offset: 0;
+}
+.selection .alignment {
+  padding: 0;
+  height: 24px;
+}
+.selection .alignment i {
+  width: 1px;
+  background: var(--divider);
+}
+.selection .geom-kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.geom-groups {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.geom-groups .geom-btn {
+  flex: 1;
+  background: var(--input);
+  font-size: 12px;
+  height: 28px;
+}
+.geom-groups .geom-btn:enabled:hover {
+  background: #e6e7ff;
+}
+.layout h3 {
+  gap: 2px;
+}
+.layout .matrix {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.geom-size {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+  gap: 4px;
+  align-items: center;
+}
+.layout .geom-btn[data-geom='ratio'] {
+  color: #666b78;
+}
+.geom-field {
+  position: relative;
+  min-width: 0;
+  gap: 6px;
+  cursor: text;
+  padding-inline: 8px;
+}
+.geom-field input {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  appearance: none;
+}
+.geom-field input::-webkit-inner-spin-button,
+.geom-field input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.geom-field input::placeholder {
+  color: var(--label);
+  font-size: 11px;
+}
+.geom-field em {
+  flex: none;
+  white-space: nowrap;
+}
+.geom-field small {
+  font-size: 13px;
+  color: var(--label);
+}
+.geom-radius {
+  position: relative;
+  min-width: 0;
+}
+.geom-radius .field {
+  padding-right: 30px;
+}
+.geom-radius .geom-btn {
+  position: absolute;
+  right: 4px;
+  top: 5px;
+  color: var(--label);
+}
+.layout .clipping {
+  height: 22px;
+}
+.layout .clipping small {
+  font-size: 12px;
+  color: var(--label);
+}
+.geom-corners,
+.geom-type,
+.geom-params {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.geom-corners .geom-field em {
+  width: 25px;
+}
+.geom-menu {
+  display: grid;
+  max-height: min(55vh, 360px);
+  overflow: auto;
+}
+.extra-geom[hidden] {
+  display: none !important;
+}
+.extra-geom {
+  padding-block: 14px;
+}
+.geom-type,
+.geom-params {
+  margin-top: 12px;
+}
+.geom-params .geom-field {
+  grid-column: 1/-1;
+  gap: 12px;
+}
+.geom-params .geom-field em {
+  width: 38px;
+  justify-content: start;
+}
+.geom-select {
+  min-width: 0;
+  width: 100%;
+  font-size: 12.8px;
+}
+.geom-select:not([name='textTransform']) {
+  grid-column: 1/-1;
+}
+.geom-type .geom-btn[data-geom='auto-line'] {
+  font-size: 12px;
+  background: var(--input);
+  height: 34px;
+}
+.geom-type .geom-btn[data-geom='auto-line'][aria-pressed='true'] {
+  color: var(--blue);
+  background: #e6e7ff;
+}
+.geom-strip {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  border-radius: 8px;
+  background: var(--input);
+  padding: 3px;
+}
+.geom-strip .geom-btn {
+  height: 28px;
+  flex: 1;
+  min-width: 0;
+}
+.geom-strip .geom-btn:hover {
+  background: #ffffffaa;
+}
+.geom-strip .geom-btn[aria-pressed='true'] {
+  color: var(--blue);
+  background: white;
+  box-shadow: 0 1px 3px #2529401a;
+}
+.geom-strip strong {
+  font:
+    italic 600 16px Georgia,
+    serif;
+}

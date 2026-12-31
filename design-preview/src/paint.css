@@ -1,0 +1,284 @@
+.sp-btn {
+  position: relative;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  cursor: pointer;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  border-radius: 5px;
+  min-width: 18px;
+  min-height: 20px;
+}
+.sp-btn:not(.swatch):hover {
+  color: var(--blue);
+  background: #8281f01a;
+  box-shadow: 0 0 0 3px #8281f01a;
+}
+.sp-btn svg {
+  pointer-events: none;
+}
+.sp-btn.sp-off::after {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 1.5px;
+  transform: rotate(45deg);
+  background: currentColor;
+  box-shadow: 0 -1px white;
+}
+.sp-muted .field {
+  opacity: 0.52;
+}
+:where(section.appearance, section.fill, section.collapsed, .sp-editor)
+  input[data-sp-key] {
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  border-radius: 5px;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.sp-blend,
+.sp-stroke .field:has(sg-select) {
+  position: relative;
+  min-width: 0;
+}
+.field.sp-blend sg-select,
+.sp-stroke .field sg-select {
+  position: absolute;
+  inset: 0;
+  padding-inline: 10px;
+}
+.field.sp-blend sg-select {
+  padding-inline: 32px 10px;
+}
+.sp-blend svg {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.sp-blend + .field {
+  gap: 3px;
+  justify-content: space-between;
+}
+.sp-pct {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 100%;
+  gap: 1px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sp-pct input[data-sp-key] {
+  text-align: right;
+  width: 29px;
+}
+.sp-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.sp-presets .sp-btn {
+  height: var(--row);
+  background: var(--input);
+}
+[data-sp-index] .colors {
+  gap: 12px;
+}
+[data-sp-index] .colors .field {
+  min-width: 0;
+  gap: 7px;
+  padding-right: 9px;
+}
+[data-sp-index] .colors .field i {
+  margin: 0 0 0 auto;
+}
+[data-sp-index] .colors .field input[type='text'] {
+  flex: 1;
+  letter-spacing: 0;
+}
+.sp-btn.sp-name {
+  flex: 1;
+  justify-content: space-between;
+  white-space: nowrap;
+  height: 26px;
+}
+.sp-name svg {
+  margin-left: auto;
+  color: var(--label);
+}
+.sp-stroke.style-row {
+  margin-top: 7px;
+  gap: 5px;
+}
+.sp-stroke .field {
+  min-width: 0;
+  gap: 2px;
+  flex: 1;
+  padding: 0 5px;
+}
+.sp-stroke.style-row .field:has(sg-select) {
+  flex: 1.24;
+  padding: 0;
+}
+.sp-stroke .field input {
+  text-align: center;
+}
+.sp-stroke .sp-btn {
+  letter-spacing: 1px;
+  font-size: 10px;
+}
+.sp-mixed {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.sp-mixed .sp-btn {
+  color: var(--active);
+  padding: 4px 7px;
+  background: var(--tint);
+}
+.sp-mixed,
+section.appearance h3 small {
+  font-size: 12px;
+  color: var(--label);
+  margin: 9px 0 0;
+  font-weight: 450;
+}
+section.appearance h3 small {
+  margin: 0 8px 0 0;
+}
+.sp-outline,
+.sp-vector-fill {
+  position: absolute;
+  inset: var(--sp-inset, 0);
+  width: calc(100% - 2 * var(--sp-inset, 0px));
+  height: calc(100% - 2 * var(--sp-inset, 0px));
+  pointer-events: none;
+  overflow: visible;
+  fill: none;
+}
+.sp-outline {
+  z-index: 1;
+}
+.sp-btn.swatch,
+.sp-editor > .sp-preview {
+  background: conic-gradient(#e1e3eb 25%, white 0 50%, #e1e3eb 0 75%, white 0) 0 0 /
+    10px 10px;
+  box-shadow: 0 0 0 1px #d8dae1;
+  overflow: hidden;
+}
+.sp-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.sp-editor > .sp-preview {
+  height: 84px;
+  border-radius: 8px;
+}
+.sp-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+  max-height: min(650px, calc(100dvh - 116px));
+  overflow: auto;
+  padding: 2px;
+  font:
+    500 12px/1.4 Inter,
+    'Microsoft YaHei',
+    sans-serif;
+  color: var(--ink);
+}
+.sp-editor label > input[data-sp-key],
+.sp-editor .sp-btn,
+.sp-upload {
+  border-radius: 7px;
+  height: 31px;
+  background: var(--input);
+  padding: 0 8px;
+}
+.sp-editor :is(label:not(sg-color *), .sp-line) {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  justify-content: space-between;
+}
+.sp-editor label:not(sg-color *) {
+  color: var(--label);
+}
+.sp-editor label :is(input[data-sp-key], sg-select) {
+  color: var(--ink);
+}
+.sp-editor label sg-select {
+  width: 75%;
+}
+.sp-editor .sg-unit {
+  width: 72px;
+}
+.sp-track {
+  height: 19px;
+  position: relative;
+  margin: 6px 10px 8px;
+  cursor: crosshair;
+  touch-action: none;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #151a3014;
+}
+.sp-track button {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  touch-action: none;
+  border-radius: 5px;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 1px #151a3044,
+    0 1px 3px #151a3030;
+}
+.sp-track button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--blue);
+  z-index: 1;
+}
+.sp-track button:active {
+  cursor: grabbing;
+}
+.sp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sp-grid label input {
+  width: 70%;
+}
+.sp-editor label.sp-upload {
+  position: relative;
+  justify-content: center;
+  color: var(--blue);
+  background: #eeefff;
+  cursor: pointer;
+}
+.sp-upload input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}

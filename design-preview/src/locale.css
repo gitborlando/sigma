@@ -1,0 +1,140 @@
+.locale {
+  color: var(--label);
+  font: 600 11px var(--ui);
+  cursor: pointer;
+  letter-spacing: 0.25px;
+  border-radius: 7px;
+  border: 1px solid var(--edge);
+  width: 30px;
+  height: 25px;
+  padding: 0;
+  background: white;
+}
+.locale:hover {
+  color: var(--active);
+  background: var(--tint);
+  border-color: transparent;
+}
+.index > .locale {
+  position: absolute;
+  top: 29px;
+  right: 15px;
+}
+:lang(en) .inspector .collaboration b {
+  font-size: 12px;
+  letter-spacing: 0;
+  min-width: 68px;
+}
+:lang(en) .inspector .collaboration b svg {
+  width: 14px;
+}
+:lang(en) .geom-type [name='fontWeight'] {
+  font-size: 12px;
+  gap: 4px;
+}
+@media (max-width: 1100px) {
+  :lang(en) .geom-type [name='fontWeight'] {
+    font-size: 11.5px;
+    padding-inline: 8px;
+  }
+}
+:lang(en) .geom-groups button {
+  font-size: 11.5px;
+}
+:lang(en) .geom-groups [data-geom='frame'] {
+  flex: 1.5;
+}
+:lang(en) .geom-corners em {
+  width: 16px;
+}
+:lang(en) .inspector .sp-stroke sg-select {
+  font-size: 11.5px;
+}
+:lang(en) .sp-stroke.style-row .field:has([name='edge']) {
+  flex-basis: 4px;
+}
+:lang(en) .sp-stroke:has(sg-select) label.field {
+  flex: 0 0 46px;
+  padding-inline: 3px;
+}
+:lang(en) .ag-dock .ag-modes [data-mode] {
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+:lang(en) .ag-dock .ag-tabs {
+  gap: 7px;
+  font-size: 11px;
+}
+:lang(en) .ag-dock .ag-cards button {
+  padding: 6px 10px;
+}
+:lang(en) .ag-dock .ag-actions button {
+  padding: 8px;
+  font-size: 11.5px;
+}
+:lang(en) .ag-dock .ag-status small {
+  font-size: 10.5px;
+}
+:lang(en) .ag-dock .ag-grid {
+  font-size: 11.5px;
+}
+:lang(en) .ag-dock .ag-tool {
+  display: block;
+}
+:lang(en) .tm-box sg-select {
+  width: 128px;
+}
+:lang(en) .tm-box [name='access'] {
+  width: 200px;
+}
+:lang(en) .tm-share .tm-row input {
+  font-size: 12px;
+}
+:lang(en) .tm-share .tm-row {
+  gap: 5px;
+}
+:lang(en) .index nav div {
+  font-weight: 550;
+}
+:lang(en) .kit-field {
+  width: 113px;
+}
+:lang(en) .tree button[data-locked='true']:after {
+  content: 'Locked';
+}
+:lang(en) .kit-scroll .editor-link {
+  font-size: 12.5px;
+}
+:lang(en) .sp-editor .sp-line input {
+  max-width: 56px;
+}
+:lang(en) .sp-editor .sp-line .sp-btn {
+  padding-inline: 7px;
+}
+@media (min-width: 821px) and (max-width: 1040px) {
+  .identity {
+    padding: 0;
+    gap: 4px;
+    font-size: 15px;
+  }
+  .identity svg {
+    width: 24px;
+  }
+  .index > .locale {
+    right: 12px;
+  }
+}
+@media (max-width: 820px) {
+  .index > .locale {
+    position: static;
+    grid-area: 1/2;
+    align-self: center;
+  }
+  .index {
+    grid-template-columns: 1fr auto auto;
+  }
+  .index nav {
+    margin: 0;
+    grid-column: 1/4;
+  }
+}

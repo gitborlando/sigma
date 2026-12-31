@@ -1,0 +1,509 @@
+.sg-body:has(> sigma-agent) {
+  padding: 0;
+}
+sigma-agent {
+  display: grid;
+  grid-template-columns: 39% minmax(0, 1fr);
+  height: clamp(370px, calc(100dvh - 94px), 646px);
+  font:
+    500 13px/1.52 Inter,
+    'Microsoft YaHei',
+    sans-serif;
+  letter-spacing: 0;
+  color: var(--ink);
+  --ag-tint: #eeedff;
+  --ag-line: 1px solid var(--divider);
+}
+sigma-agent :is(.ag-compose, .ag-content, .ag-tags) {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+sigma-agent :is(.ag-compose, .ag-content) {
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+sigma-agent .ag-compose {
+  background: var(--paper);
+  border-right: var(--ag-line);
+}
+sigma-agent :is(strong, summary) {
+  font-weight: 650;
+}
+sigma-agent small {
+  font-size: 11.5px;
+  color: #747987;
+  display: block;
+}
+sigma-agent .ag-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+sigma-agent button {
+  padding: 8px 14px;
+  font-weight: 600;
+  border-radius: var(--r-field);
+  transition:
+    background 0.14s,
+    color 0.14s,
+    box-shadow 0.14s;
+}
+sigma-agent .ag-primary {
+  color: #fff;
+  background: var(--blue);
+}
+sigma-agent .ag-primary:hover:enabled {
+  background: #433ee4;
+}
+sigma-agent .ag-soft {
+  background: var(--input);
+}
+sigma-agent .ag-soft:hover {
+  background: var(--ag-tint);
+  color: var(--blue);
+}
+sigma-agent .ag-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr 28px;
+  gap: 4px;
+  align-items: center;
+}
+sigma-agent .ag-modes button {
+  padding: 7px;
+  color: #67687c;
+}
+sigma-agent .ag-modes button[aria-pressed='true'] {
+  background: var(--input);
+  color: var(--ink);
+  opacity: 1;
+}
+sigma-agent .ag-modes [data-act='close'] {
+  font: 18px/20px Arial;
+  padding: 4px;
+}
+sigma-agent .ag-modes button:hover {
+  background: var(--input);
+}
+sigma-agent .ag-context {
+  margin: 14px 0 12px;
+  line-height: 1.8;
+  font-size: 12px;
+}
+sigma-agent .ag-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+  max-height: 88px;
+}
+sigma-agent .ag-tags > span {
+  padding: 2px 8px;
+  border: 1px solid #d9d8ff;
+  background: var(--ag-tint);
+  color: #5349d2;
+  border-radius: 7px;
+  font-size: 12px;
+  max-width: 100%;
+}
+sigma-agent .ag-tags .ag-locked {
+  border-color: #e7ded0;
+  color: #986325;
+  background: #fff8ee;
+}
+sigma-agent .ag-input {
+  background: #fff;
+  border-radius: var(--r-popup);
+  border: 1px solid #ddddea;
+  padding: 12px;
+  box-shadow: 0 3px 10px #20213f05;
+}
+sigma-agent .ag-input:focus-within {
+  border-color: #928bff;
+  box-shadow: 0 0 0 3px #665fff12;
+}
+sigma-agent textarea {
+  display: block;
+  resize: none;
+  width: 100%;
+  line-height: 1.65;
+  height: 80px;
+  background: none;
+  padding: 0 2px;
+  margin-bottom: 8px;
+}
+sigma-agent textarea:focus-visible {
+  outline: none;
+}
+sigma-agent .ag-input button {
+  padding: 6px 13px;
+}
+sigma-agent .ag-cards {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+}
+sigma-agent .ag-cards button {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  text-align: left;
+  padding: 11px 12px;
+  background: none;
+  color: #767c94;
+  font-weight: 400;
+}
+sigma-agent .ag-cards button:enabled:hover {
+  background: var(--input);
+  color: var(--blue);
+}
+sigma-agent .ag-cards div {
+  flex: 1;
+  color: var(--ink);
+  font-size: 12px;
+}
+sigma-agent .ag-tags button,
+sigma-agent [data-act='reload'] {
+  color: var(--active);
+  padding: 0 4px;
+}
+sigma-agent .ag-grid .ag-locate {
+  padding: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+sigma-agent .ag-grid .ag-locate:hover {
+  color: var(--active);
+  text-decoration: underline;
+}
+.ag-check {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 9px 0;
+  border-bottom: var(--ag-line);
+  font-size: 10.5px;
+  color: var(--label);
+  text-align: center;
+  margin-bottom: 8px;
+}
+.ag-check strong {
+  display: block;
+  font-size: 16px;
+  color: var(--ink);
+}
+.ag-check span:last-child strong {
+  color: var(--positive);
+}
+.ag-check[data-invalid='true'] span:last-child strong {
+  color: var(--danger);
+}
+sigma-agent .ag-work {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+sigma-agent .ag-tabs {
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  margin: 0 21px;
+  border-bottom: var(--ag-line);
+  overflow: auto;
+}
+sigma-agent .ag-tabs button {
+  color: #76798a;
+  padding: 16px 1px 13px;
+  white-space: nowrap;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+sigma-agent .ag-tabs button[aria-pressed='true'] {
+  color: var(--blue);
+  border-color: var(--blue);
+}
+sigma-agent .ag-tabs button:hover {
+  color: var(--blue);
+}
+sigma-agent .ag-content {
+  user-select: text;
+  min-width: 0;
+}
+sigma-agent .ag-preview {
+  margin: 14px 0;
+  aspect-ratio: 1.6;
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: 11px;
+  border: var(--ag-line);
+  box-shadow: 0 3px 11px #16184e0a;
+}
+sigma-agent iframe {
+  display: block;
+  border: 0;
+  pointer-events: none;
+  width: 960px;
+  height: 600px;
+  transform: scale(calc(100cqw / 960px));
+  transform-origin: top left;
+}
+sigma-agent .ag-empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 9px;
+  height: 100%;
+  color: var(--label);
+}
+sigma-agent .ag-block {
+  border-radius: 11px;
+  background: #f7f8fb;
+  padding: 12px 14px;
+  margin: 9px 0 17px;
+  line-height: 1.8;
+}
+sigma-agent .ag-prompt {
+  white-space: pre-wrap;
+}
+sigma-agent .ag-step {
+  position: relative;
+  margin-left: 6px;
+  border-left: 1px solid #dcdcf9;
+  padding: 0 0 14px 18px;
+}
+sigma-agent .ag-step:last-child {
+  border: none;
+}
+sigma-agent .ag-step:before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 6px;
+  background: var(--blue);
+  box-shadow: 0 0 0 3px var(--ag-tint);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+sigma-agent .ag-step small {
+  float: right;
+}
+sigma-agent .ag-tool {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+}
+sigma-agent code {
+  font:
+    600 12px/1.65 Consolas,
+    monospace;
+  color: #5650cc;
+}
+sigma-agent .ag-log {
+  background: #202235;
+  color: #c2dcff;
+  white-space: pre-wrap;
+  padding: 14px;
+  border-radius: 11px;
+  margin-top: 8px;
+  font:
+    12px/1.8 Consolas,
+    monospace;
+}
+sigma-agent .ag-online {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 50px;
+  background: #def7ef;
+  color: #11775f;
+}
+sigma-agent .ag-online:before {
+  content: '●';
+  padding-right: 5px;
+}
+sigma-agent .ag-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  align-items: center;
+  gap: 12px;
+  border-bottom: var(--ag-line);
+  padding: 11px 8px;
+  font-size: 12px;
+}
+sigma-agent .ag-grid > div:last-child {
+  color: var(--blue);
+  font-weight: 600;
+}
+sigma-agent .ag-grid:first-child {
+  background: #f6f7fa;
+  border: none;
+  border-radius: 8px;
+  color: #747987;
+  padding: 9px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+sigma-agent .ag-swatch {
+  display: block;
+  width: 52px;
+  height: 38px;
+  margin-bottom: 5px;
+  background: #7366ff;
+  border: 1px solid #2827541f;
+}
+sigma-agent .ag-footer {
+  border-top: var(--ag-line);
+  padding: 13px 21px 16px;
+}
+sigma-agent .ag-actions {
+  margin-top: 11px;
+  justify-content: flex-end;
+}
+sigma-agent .ag-actions button + button {
+  margin-left: auto;
+}
+.ag-dock {
+  position: absolute;
+  inset: var(--space) var(--space) var(--space) auto;
+  width: var(--rail);
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ag-dock sigma-agent {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  height: auto;
+  font: 460 12px/1.5 var(--ui);
+}
+.ag-dock .ag-compose {
+  padding: 14px 14px 12px;
+  background: none;
+  border: none;
+  flex: none;
+  max-height: 55%;
+  min-height: 0;
+}
+.ag-dock .ag-work {
+  flex: 1;
+  height: auto;
+}
+.ag-dock .ag-modes [data-mode] {
+  padding: 4px;
+  font-weight: 520;
+  border-radius: 6px;
+}
+.ag-dock .ag-input {
+  border-radius: var(--r-popup);
+  padding: 9px;
+}
+.ag-dock textarea {
+  font-size: 12px;
+  height: 58px;
+  margin-bottom: 4px;
+  outline: none;
+}
+.ag-dock .ag-input:focus-within {
+  box-shadow: var(--ring);
+  border-color: transparent;
+}
+.ag-dock .ag-context {
+  margin: 12px 0;
+}
+.ag-dock .ag-cards {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.ag-dock .ag-cards button {
+  padding: 6px 7px;
+  background: var(--input);
+  border: 0;
+  border-radius: 7px;
+  gap: 0;
+  font-size: 0;
+}
+.ag-dock .ag-cards button:hover {
+  background: var(--tint);
+}
+.ag-dock .ag-cards button strong {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.ag-dock .ag-cards small,
+.ag-dock sigma-agent:is([data-phase='running'], [data-phase='review']) .ag-cards {
+  display: none;
+}
+.ag-dock .ag-tabs {
+  gap: 4px;
+  justify-content: space-between;
+  margin: 0 14px;
+}
+.ag-dock .ag-tabs button {
+  padding: 9px 0;
+  font-weight: 540;
+}
+.ag-dock .ag-content {
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+.ag-dock .ag-empty {
+  font-size: 12px;
+  padding: 16px 0;
+  height: auto;
+}
+.ag-dock .ag-footer {
+  padding: 10px 14px 13px;
+}
+.ag-dock .ag-footer .ag-line {
+  gap: 6px;
+}
+.ag-dock .ag-footer small {
+  font-size: 11px;
+}
+.ag-dock .ag-grid {
+  grid-template-columns: minmax(0, 1fr) 58px 58px;
+  gap: 6px;
+  font-size: 11.5px;
+  padding: 8px 4px;
+}
+.ag-dock .ag-tool {
+  flex-wrap: wrap;
+}
+.ag-dock pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ag-dock button:disabled {
+  opacity: 0.54;
+}
+.ag-dock .ag-actions button {
+  padding: 8px 10px;
+}
+.ag-dock sigma-agent[data-phase='idle'] .ag-footer {
+  display: none;
+}
+.ag-dock .ag-actions [data-act='compare'] {
+  color: var(--active);
+  background: var(--tint);
+}
+.ag-dock .ag-actions:has([data-act='compare']) button + button {
+  margin: 0;
+}
+.ag-dock .ag-actions [data-act='compare']:first-child {
+  margin-right: auto;
+}
+.surface:has(.ag-dock) .inspector,
+.surface.sg-clean .ag-dock {
+  visibility: hidden;
+}
