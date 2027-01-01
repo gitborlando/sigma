@@ -2,20 +2,21 @@ import type { GuideLine, SpacingGuide } from 'src/editor/stage/guides'
 import { snapHalfPixel } from 'src/editor/utils'
 
 type ToScreen = (position: number, axis: GuideLine['axis']) => number
+export type GuideColors = { lineColor: string; labelTextColor: string }
 
 export class GuideRenderer {
-  private static readonly guideColor = '#ff3b5c'
   private static readonly tickRadius = 3
   static draw(
     ctx: CanvasRenderingContext2D,
     toScreen: ToScreen,
     lines: GuideLine[],
     distances: SpacingGuide[],
+    colors: GuideColors,
   ) {
     if (!lines.length && !distances.length) return
 
     ctx.save()
-    ctx.strokeStyle = this.guideColor
+    ctx.strokeStyle = colors.lineColor
     ctx.lineWidth = 1
     ctx.font = '10px sans-serif'
     ctx.textAlign = 'center'
@@ -23,7 +24,8 @@ export class GuideRenderer {
 
     for (const line of lines) this.drawGuideLine(ctx, toScreen, line)
     for (const guide of distances) this.drawDistanceLine(ctx, toScreen, guide)
-    for (const guide of distances) this.drawDistanceLabel(ctx, toScreen, guide)
+    for (const guide of distances)
+      this.drawDistanceLabel(ctx, toScreen, guide, colors)
     ctx.restore()
   }
 
@@ -64,6 +66,7 @@ export class GuideRenderer {
     ctx: CanvasRenderingContext2D,
     toScreen: ToScreen,
     guide: SpacingGuide,
+    colors: GuideColors,
   ) {
     const { axis, start, end, cross, distance } = guide
     const center = toScreen((start + end) / 2, axis)
@@ -76,9 +79,9 @@ export class GuideRenderer {
 
     ctx.beginPath()
     ctx.roundRect(x - width / 2, y - height / 2, width, height, height / 2)
-    ctx.fillStyle = this.guideColor
+    ctx.fillStyle = colors.lineColor
     ctx.fill()
-    ctx.fillStyle = 'white'
+    ctx.fillStyle = colors.labelTextColor
     ctx.fillText(text, x, y)
   }
 

@@ -1,7 +1,7 @@
 import { Service, inject } from '@gitborlando/di-service'
 import { XY } from '@gitborlando/geo'
 import { comparer, reaction, toJS } from 'mobx'
-import { GuideRenderer } from 'src/editor/render/draw-guides'
+import { type GuideColors, GuideRenderer } from 'src/editor/render/draw-guides'
 import { ElemDrawer } from 'src/editor/render/elem/drawer'
 import { RenderPipeline } from 'src/editor/render/pipeline'
 import { RenderTree } from 'src/editor/render/tree'
@@ -15,11 +15,8 @@ import { StageTransformer } from 'src/editor/stage/transformer'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { snapHalfPixel } from 'src/editor/utils'
 import { YAware } from 'src/editor/y-adapter/y-aware'
-import { rgbToRgba, rgba, themeColor } from 'src/shared/color'
+import { readCssColor, rgbToRgba } from 'src/shared/color'
 
-const outlineColor = themeColor()
-const marqueeFill = rgbToRgba(themeColor(55), 0.05)
-const rulerColor = '#9f9f9f'
 const tickSize = 4
 const tickTextGap = 2
 
@@ -32,6 +29,12 @@ type RulerTicks = {
 }
 
 export class TopOverlay extends Service {
+  private outlineColor!: string
+  private marqueeFill!: string
+  private rulerColor!: string
+  private gridColor!: string
+  private guideColors!: GuideColors
+
   constructor(
     private readonly renderPipeline = inject(RenderPipeline),
     private readonly renderTree = inject(RenderTree),
@@ -50,6 +53,15 @@ export class TopOverlay extends Service {
   }
 
   onCanvasInited() {
+    this.outlineColor = readCssColor('--accent', '#554cf2')
+    this.marqueeFill = rgbToRgba(this.outlineColor, 0.08)
+    this.rulerColor = readCssColor('--canvas-ruler', '#9f9f9f')
+    this.gridColor = readCssColor('--canvas-grid', '#cccccc')
+    this.guideColors = {
+      lineColor: readCssColor('--canvas-guide', '#ff3b5c'),
+      labelTextColor: readCssColor('--bg-surface', '#ffffff'),
+    }
+
     const requestRender = this.renderPipeline.requestRenderTopCanvas
     this.effect(
       this.renderPipeline.renderTopCanvas$.hook(this.draw),
@@ -105,6 +117,7 @@ export class TopOverlay extends Service {
         position * sceneMatrix.a + (axis === 'x' ? sceneMatrix.tx : sceneMatrix.ty),
       [...alignLines, ...measureExtensions],
       [...spacingGuides, ...measureGuides],
+      this.guideColors,
     )
     this.drawRuler(ctx, 'x')
     this.drawRuler(ctx, 'y')
@@ -127,7 +140,10 @@ export class TopOverlay extends Service {
       ctx.lineTo(bound.width, screenY)
     }
     ctx.lineWidth = 1
-    ctx.strokeStyle = rgba(204, 204, 204, 0.08 + 0.25 * Math.min(1, (zoom - 8) / 4))
+    ctx.strokeStyle = rgbToRgba(
+      this.gridColor,
+      0.08 + 0.25 * Math.min(1, (zoom - 8) / 4),
+    )
     ctx.stroke()
   }
 
@@ -147,6 +163,7 @@ export class TopOverlay extends Service {
   }
 
   private getOutlines() {
+    const { outlineColor } = this
     const outlines = new Map<ID, { color: string; width: number }>()
     const { hoverId, hintId } = this.stageEvent
 
@@ -169,10 +186,10 @@ export class TopOverlay extends Service {
     const { x, y, width, height } = this.stageSelect.marquee
     if (width <= 0 || height <= 0) return
 
-    ctx.fillStyle = marqueeFill
+    ctx.fillStyle = this.marqueeFill
     ctx.fillRect(x, y, width, height)
     ctx.lineWidth = 1 / this.stageViewport.zoom
-    ctx.strokeStyle = outlineColor
+    ctx.strokeStyle = this.outlineColor
     ctx.strokeRect(x, y, width, height)
   }
 
@@ -204,7 +221,7 @@ export class TopOverlay extends Service {
     ctx.font = '10px Arial'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
-    ctx.fillStyle = ctx.strokeStyle = rulerColor
+    ctx.fillStyle = ctx.strokeStyle = this.rulerColor
     ctx.lineWidth = 1
     this.drawTicks(ctx, axis === 'y' ? -1 : 1, { origin, zoom, start, end, step })
     ctx.stroke()

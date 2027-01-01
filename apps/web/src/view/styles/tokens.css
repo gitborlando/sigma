@@ -17,9 +17,12 @@
   --accent: #554cf2;
   --accent-strong: #4941d9;
   --accent-soft: #eeedff;
-  --selection: #5955fa;
+  --selection: var(--accent);
   --selection-bg: #dbd9ff;
   --selection-text: #201b63;
+  --canvas-ruler: #9f9f9f;
+  --canvas-grid: #cccccc;
+  --canvas-guide: #ff3b5c;
   --scrollbar-thumb: rgba(137, 146, 170, 0.45);
   --scrollbar-thumb-active: rgba(105, 114, 136, 0.72);
   --positive: #138365;

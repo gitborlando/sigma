@@ -4,7 +4,7 @@ import { type IXY, XY } from '@gitborlando/geo'
 import { getSet, miniId } from '@gitborlando/utils'
 import { MRect } from 'src/editor/geometry'
 import { createLine } from 'src/editor/geometry/point'
-import { COLOR, themeColor } from 'src/shared/color'
+import { COLOR } from 'src/shared/color'
 import { mergeOverrideArray } from 'src/shared/export'
 import { t } from 'src/shared/i18n'
 import { OrderKey } from '@sigma/doc-core'
@@ -204,7 +204,7 @@ export class DocCreator extends Service {
   }
 
   textDecoration(option?: Partial<S.TextDecoration>): S.TextDecoration {
-    return { style: 'underline', color: themeColor(), width: 1, ...option }
+    return { style: 'underline', color: COLOR.black, width: 1, ...option }
   }
 
   private createNodeMeta(): S.NodeMeta {

@@ -99,23 +99,24 @@ component/
 
 唯一真相源：`src/view/styles/tokens.css`，在 `app.css` 中全局引入。
 
-| 类别       | Token                                                                                            | 默认值 / 用途                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| 高度       | `--size-xs / sm / md / lg`，`--row-height`                                                       | 24 / 30 / 34 / 38px，行高 32px（视口高度 ≤ 660px 时为 28px）    |
-| 间距       | `--space-xs / sm / md / lg / xl / 2xl`                                                           | 4 / 6 / 8 / 10 / 14 / 22px                                      |
-| 悬浮岛     | `--island-width / gap / head-height`                                                             | 272 / 16 / 60px                                                 |
-| 排版       | `--font-sans`、`--font-size-xs / sm / md / lg / xl / section`                                    | Inter 优先，11 / 12 / 13 / 14 / 15 / 22px；页面基准 13px / 1.45 |
-| 圆角       | `--radius-sm / md / lg / island`                                                                 | 6 / 8 / 14 / 18px                                               |
-| 阴影       | `--shadow-sm / raised / popup / island / dock`                                                   | 描边、抬升、浮层、悬浮岛、工具栏                                |
-| 表面       | `--bg-canvas / surface / subtle / hover / scrim`                                                 | 画布 / 白底 / 控件 / 悬停 / 遮罩                                |
-| 深色工具条 | `--bg-dock / dock-hover / dock-active`、`--text-on-dock / on-dock-muted`、`--border-dock`        | 底色、悬停、激活、两级文字与边框                                |
-| 边框       | `--border-subtle / strong`                                                                       | 分割、描边                                                      |
-| 文字       | `--text-primary / body / secondary / muted`                                                      | 主文字 / 正文 / 次文字 / 弱化文字                               |
-| 强调       | `--accent / accent-strong / accent-soft`，`--positive / danger`                                  | 品牌、状态                                                      |
-| 品牌动效   | `--brand-ink / cyan / violet`                                                                    | 加载标志主色与分色层                                            |
-| 焦点与选区 | `--focus-ring`、`--selection`、`--selection-bg / text`                                           | 聚焦阴影、画布选区、文本选中背景 #dbd9ff 与文字 #201b63         |
-| 滚动条     | `--scrollbar-thumb / thumb-active`                                                               | rgba(137, 146, 170, 0.45) / rgba(105, 114, 136, 0.72)           |
-| 层级       | `--z-stage / island / banner / floating (panel) / dialog / dropdown / popover / tooltip / toast` | 0 / 20 / 30 / 100 / 900 / 1000 / 1100 / 1500 / 1600             |
+| 类别       | Token                                                                                            | 默认值 / 用途                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| 高度       | `--size-xs / sm / md / lg`，`--row-height`                                                       | 24 / 30 / 34 / 38px，行高 32px（视口高度 ≤ 660px 时为 28px）     |
+| 间距       | `--space-xs / sm / md / lg / xl / 2xl`                                                           | 4 / 6 / 8 / 10 / 14 / 22px                                       |
+| 悬浮岛     | `--island-width / gap / head-height`                                                             | 272 / 16 / 60px                                                  |
+| 排版       | `--font-sans`、`--font-size-xs / sm / md / lg / xl / section`                                    | Inter 优先，11 / 12 / 13 / 14 / 15 / 22px；页面基准 13px / 1.45  |
+| 圆角       | `--radius-sm / md / lg / island`                                                                 | 6 / 8 / 14 / 18px                                                |
+| 阴影       | `--shadow-sm / raised / popup / island / dock`                                                   | 描边、抬升、浮层、悬浮岛、工具栏                                 |
+| 表面       | `--bg-canvas / surface / subtle / hover / scrim`                                                 | 画布 / 白底 / 控件 / 悬停 / 遮罩                                 |
+| 深色工具条 | `--bg-dock / dock-hover / dock-active`、`--text-on-dock / on-dock-muted`、`--border-dock`        | 底色、悬停、激活、两级文字与边框                                 |
+| 边框       | `--border-subtle / strong`                                                                       | 分割、描边                                                       |
+| 文字       | `--text-primary / body / secondary / muted`                                                      | 主文字 / 正文 / 次文字 / 弱化文字                                |
+| 强调       | `--accent / accent-strong / accent-soft`，`--positive / danger`                                  | 品牌、状态                                                       |
+| 品牌动效   | `--brand-ink / cyan / violet`                                                                    | 加载标志主色与分色层                                             |
+| 焦点与选区 | `--focus-ring`、`--selection`、`--selection-bg / text`                                           | 聚焦阴影、选区随 `--accent`、文本选中背景 #dbd9ff 与文字 #201b63 |
+| 画布覆层   | `--canvas-ruler`、`--canvas-grid`、`--canvas-guide`                                              | 标尺、像素网格、对齐辅助线与间距标签背景                         |
+| 滚动条     | `--scrollbar-thumb / thumb-active`                                                               | rgba(137, 146, 170, 0.45) / rgba(105, 114, 136, 0.72)            |
+| 层级       | `--z-stage / island / banner / floating (panel) / dialog / dropdown / popover / tooltip / toast` | 0 / 20 / 30 / 100 / 900 / 1000 / 1100 / 1500 / 1600              |
 
 以下列出全部组件，关键 Props 为**当前**接口。工具文件 `utils/field-box.ts` 提供共享输入壳样式，`utils/merge-refs.ts` 合并 ref。
 

@@ -24,10 +24,5 @@ test-html
 *.sln
 *.sw?
 
-# Tencent Cloud EdgeOne
 .env
 apps/server/.data/uploads/
-.edgeone/*
-!.edgeone/project.json
-.tef_dist/*
-  

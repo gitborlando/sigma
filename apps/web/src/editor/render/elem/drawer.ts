@@ -16,7 +16,7 @@ import { Setting } from 'src/editor/setting'
 import { StageViewport } from 'src/editor/stage/viewport'
 import { ImageMgr } from 'src/global/resource/image-mgr'
 import { DEFAULT_FILL_IMAGE } from 'src/shared/assets'
-import { rgba, themeColor } from 'src/shared/color'
+import { COLOR, rgba } from 'src/shared/color'
 
 const dpr = devicePixelRatio
 
@@ -539,7 +539,7 @@ export class ElemDrawer extends Service {
 
     this.ctx.save()
     this.ctx.lineWidth = width
-    this.ctx.strokeStyle = color || themeColor()
+    this.ctx.strokeStyle = color || COLOR.black
     this.ctx.stroke(getUnderlinePath(this.node.style, this.splitTexts))
     this.ctx.restore()
   }

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "prepare": "simple-git-hooks",
+    "dev": "pnpm --parallel --filter @sigma/web --filter @sigma/server dev",
     "dev:web": "pnpm --filter @sigma/web dev",
     "dev:server": "pnpm --filter @sigma/server dev",
     "typecheck:doc-core": "pnpm --filter @sigma/doc-core typecheck",
@@ -14,8 +15,7 @@
     "build:web": "pnpm --filter @sigma/web build",
     "typecheck": "pnpm -r --if-present typecheck",
     "typecheck:web": "pnpm --filter @sigma/web typecheck",
-    "test:web": "pnpm --filter @sigma/web test",
-    "edgeone": "pnpm --filter @sigma/web edgeone"
+    "test:web": "pnpm --filter @sigma/web test"
   },
   "devDependencies": {
     "@sigma/doc-core": "workspace:*",

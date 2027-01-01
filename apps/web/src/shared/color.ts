@@ -26,7 +26,12 @@ export const rgbaFromObject = (object: IRGBA) =>
 export const rgbToRgba = (rgbString: string, alpha: number) =>
   Color(rgbString).alpha(alpha).rgb().string()
 
-export const themeColor = (lightness = 50) => hslRgb(280, 100, lightness)
+export const readCssColor = (token: string, fallback: string): string => {
+  if (typeof document === 'undefined') return fallback
+
+  const rootStyle = getComputedStyle(document.documentElement)
+  return rootStyle.getPropertyValue(token).trim() || fallback
+}
 
 export const makeLinearGradientCss = ({ start, end, stops }: S.FillLinear) => {
   const degree = Angle.sweep(XY.vector(end, start)) + 90
