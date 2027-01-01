@@ -78,7 +78,7 @@ const cls = classes(css`
     &-list {
       position: relative;
       display: flex;
-      border-bottom: var(--border-width) solid var(--border-color);
+      border-bottom: var(--border-width) solid var(--border-subtle);
     }
     &-trigger {
       height: var(--tabs-height);
@@ -89,22 +89,24 @@ const cls = classes(css`
       font-size: var(--font-size-sm);
       cursor: pointer;
       &[data-selected] {
-        color: var(--color);
+        color: var(--accent-strong);
+        background: var(--accent-soft);
+        border-radius: var(--radius-sm);
       }
       &[data-disabled] {
         opacity: 0.4;
         cursor: not-allowed;
       }
       &:focus-visible {
-        outline: var(--border-width) solid var(--color);
-        outline-offset: calc(-1 * var(--border-width));
+        outline: none;
+        box-shadow: var(--focus-ring);
       }
     }
     &-indicator {
       bottom: 0;
       height: var(--border-width);
       width: var(--width);
-      background: var(--color);
+      background: var(--accent);
       transition:
         left 0.15s ease,
         width 0.15s ease;

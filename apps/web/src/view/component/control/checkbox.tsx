@@ -79,18 +79,17 @@ const cls = classes(css`
       justify-content: center;
       width: var(--checkbox-size);
       height: var(--checkbox-size);
-      border: var(--border-width) solid var(--border-color);
+      border: var(--border-width) solid var(--border-strong);
       border-radius: var(--radius-sm);
       background: var(--bg-surface);
       &[data-state='checked'],
       &[data-state='indeterminate'] {
-        background: var(--color);
-        border-color: var(--color);
+        background: var(--accent);
+        border-color: var(--accent);
         color: var(--bg-surface);
       }
       &[data-focus-visible] {
-        outline: var(--border-width) solid var(--color);
-        outline-offset: var(--space-xs);
+        box-shadow: var(--focus-ring);
       }
     }
     &-indicator {

@@ -1,13 +1,11 @@
-import { type IXY, XY } from '@gitborlando/geo'
-import { makeAutoObservable } from 'mobx'
+import { makeAutoObservable, observable } from 'mobx'
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { PaintChannel } from 'src/editor/action/style'
 import { useEditorServices } from 'src/view/hooks/use-services'
 import { createViewState } from 'src/view/hooks/use-view-state'
 
 export class DesignPickerState {
-  isOpen = false
-  pos: IXY = XY.$(0, 0)
+  trigger?: HTMLElement
   channel: PaintChannel = 'fill'
   fillIndex = -1
   openedSelectionKey = ''
@@ -15,33 +13,32 @@ export class DesignPickerState {
   readonly fillCache = new Map<S.Fill['type'], S.Fill>()
 
   constructor() {
-    makeAutoObservable(this, { fillCache: false })
+    makeAutoObservable(this, { fillCache: false, trigger: observable.ref })
   }
 
   open(
     channel: PaintChannel,
     index: number,
-    pos: IXY,
+    trigger: HTMLElement,
     selectionKey: string,
     fillCount: number,
   ) {
     this.fillCache.clear()
     this.channel = channel
     this.fillIndex = index
-    this.pos = pos
+    this.trigger = trigger
     this.openedSelectionKey = selectionKey
     this.openedFillCount = fillCount
-    this.isOpen = true
   }
 
   close() {
-    this.isOpen = false
+    this.trigger = undefined
     this.fillCache.clear()
   }
 
   isSessionValid(selectionKey: string, fillCount: number) {
     return (
-      this.isOpen &&
+      !!this.trigger &&
       this.openedSelectionKey === selectionKey &&
       this.openedFillCount === fillCount &&
       Number.isInteger(this.fillIndex) &&

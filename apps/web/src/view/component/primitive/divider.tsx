@@ -37,7 +37,7 @@ const cls = classes(css`
   @layer local-components {
     flex-shrink: 0;
     border: none;
-    background-color: var(--border-color);
+    background-color: var(--border-subtle);
     &[data-orientation='horizontal'] {
       width: var(--length);
       height: var(--divider-width);

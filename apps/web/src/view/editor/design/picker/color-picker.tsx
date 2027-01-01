@@ -14,7 +14,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import { IRGBA } from 'src/shared/color'
+import { COLOR, type IRGBA } from 'src/shared/color'
+import { t } from 'src/shared/i18n'
 import { Btn } from 'src/view/component/primitive/btn'
 import { Lucide } from 'src/view/component/primitive/lucide'
 
@@ -37,43 +38,42 @@ const Context = createContext<{
 export const ColorPicker: FC<{
   color: Parameters<typeof Color>[0]
   onChange: (color: IRGBA) => void
-  onEnd: () => void
+  onEnd: (color: IRGBA) => void
   className?: string
-}> = observer(({ color, onChange, onEnd, className }) => {
+  opaque?: boolean
+}> = observer(({ color, onChange, onEnd, className, opaque }) => {
   const [state, setState] = useState(() => createColorState(color))
-  const editing = useRef(false)
+  const editing = useRef<IRGBA>()
 
   useEffect(() => {
     if (!editing.current) setState(createColorState(color))
   }, [color])
 
   const changeColor = (next: typeof state) => {
-    editing.current = true
     setState(next)
     const { hue, saturation, value, alpha } = next
     const { r, g, b } = Color.hsv(hue, saturation, value).rgb().round().object()
-    onChange({ r, g, b, a: alpha })
+    editing.current = { r, g, b, a: alpha }
+    onChange(editing.current)
   }
 
   const finishEdit = () => {
-    editing.current = false
-    onEnd()
+    const finalColor = editing.current
+    editing.current = undefined
+    if (finalColor) onEnd(finalColor)
   }
 
   return (
     <Context.Provider value={{ state, changeColor, onEnd: finishEdit }}>
       <G className={cx(cls(), className)}>
         <SquareComp />
-        <G
-          horizontal='auto 1fr'
-          gap={12}
-          style={{ height: 36, alignItems: 'center' }}>
-          <EyeDropperComp />
-          <G style={{ alignContent: 'space-around' }}>
+        <div className={cls('controls')}>
+          {'EyeDropper' in window && <EyeDropperComp />}
+          <G ac='space-around'>
             <HueComp />
-            <AlphaComp />
+            {!opaque && <AlphaComp />}
           </G>
-        </G>
+        </div>
       </G>
     </Context.Provider>
   )
@@ -102,8 +102,8 @@ const SquareComp: FC<{}> = observer(({}) => {
   const ref = useRef<HTMLDivElement>(null)
 
   const backgroundGradient = useMemo(() => {
-    return `linear-gradient(0deg, rgba(0,0,0,1), rgba(0,0,0,0)),
-            linear-gradient(90deg, rgba(255,255,255,1), rgba(255,255,255,0)),
+    return `linear-gradient(0deg, ${COLOR.black}, transparent),
+            linear-gradient(90deg, ${COLOR.white}, transparent),
             hsl(${hue}, 100%, 50%)`
   }, [hue])
 
@@ -155,7 +155,8 @@ const HueComp: FC<{}> = observer(({}) => {
         className={cls('pointer')}
         style={{
           left: `${(hue / 360) * 100}%`,
-          transform: `translate(-50%, -3px)`,
+          top: '50%',
+          transform: 'translate(-50%, -50%)',
           backgroundColor: Color.hsl(hue, 100, 50).string(),
         }}
       />
@@ -165,16 +166,23 @@ const HueComp: FC<{}> = observer(({}) => {
 
 const AlphaComp: FC<{}> = observer(({}) => {
   const { state, changeColor, onEnd } = useContext(Context)
-  const { alpha } = state
+  const { alpha, hue, saturation, value } = state
+  const color = Color.hsv(hue, saturation, value).rgb()
   const slider = useSlider((alpha) => changeColor({ ...state, alpha }), onEnd)
   return (
-    <G className={cls('alpha')} {...slider}>
+    <G
+      className={cls('alpha')}
+      style={{
+        background: `linear-gradient(to right, transparent, ${color.string()})`,
+      }}
+      {...slider}>
       <G
         className={cls('pointer')}
         style={{
           left: `${alpha * 100}%`,
-          transform: `translate(-50%, -3px)`,
-          backgroundColor: Color.hsl(0, 0, 50, alpha).string(),
+          top: '50%',
+          transform: 'translate(-50%, -50%)',
+          backgroundColor: color.alpha(alpha).string(),
         }}
       />
     </G>
@@ -205,7 +213,8 @@ const EyeDropperComp: FC<{}> = observer(({}) => {
     <Btn
       size='sm'
       icon={<Lucide icon={PipetteIcon} />}
-      style={{ border: '1px solid var(--border-color)' }}
+      variant='outline'
+      title={t('eye dropper')}
       onClick={handleEyeDropper}
     />
   )
@@ -213,45 +222,47 @@ const EyeDropperComp: FC<{}> = observer(({}) => {
 
 const cls = classes(css`
   @layer local-components {
-    width: 216px;
-    row-gap: 8px;
+    row-gap: var(--space-md);
     touch-action: none;
+    &-controls {
+      display: flex;
+      align-items: center;
+      gap: var(--space-lg);
+      height: var(--size-lg);
+    }
+    &-controls > button {
+      flex: none;
+    }
     &-pointer {
-      width: 14px;
-      height: 14px;
+      width: var(--space-xl);
+      height: var(--space-xl);
       border-radius: 50%;
-      border: 2px solid white;
+      border: calc(2 * var(--border-width)) solid var(--bg-surface);
       position: absolute;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      box-shadow: var(--shadow-raised);
       z-index: 3;
       cursor: pointer;
     }
     &-square {
-      width: 216px;
-      height: 172px;
+      height: auto;
+      aspect-ratio: 5 / 4;
       z-index: 0;
       &-background {
-        border-radius: 3px;
+        border-radius: var(--radius-md);
       }
     }
+    &-hue,
+    &-alpha {
+      height: var(--space-md);
+      border-radius: var(--radius-md);
+    }
     &-hue {
-      height: 8px;
-      border-radius: 99px;
       background: linear-gradient(
         90deg,
-        #ff0000,
-        #ffff00,
-        #00ff00,
-        #00ffff,
-        #0000ff,
-        #ff00ff,
-        #ff0000
+        ${[0, 60, 120, 180, 240, 300, 360]
+          .map((hue) => Color.hsl(hue, 100, 50).rgb().string())
+          .join(', ')}
       );
-    }
-    &-alpha {
-      height: 8px;
-      border-radius: 99px;
-      background: linear-gradient(to right, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.5));
     }
   }
 `)

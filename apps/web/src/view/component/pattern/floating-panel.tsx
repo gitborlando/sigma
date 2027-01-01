@@ -39,11 +39,16 @@ export interface FloatingPanelProps extends Omit<
   closeLabel?: string
 }
 
-const panels = new Set<HTMLDivElement>()
 const raisePanel = (panel: HTMLDivElement) => {
-  panels.delete(panel)
-  panels.add(panel)
-  Array.from(panels).forEach((node, index) =>
+  const siblings = panel.parentElement!.querySelectorAll<HTMLElement>(
+    ':scope > [data-floating-panel]',
+  )
+  const order = (node: HTMLElement) =>
+    Number(node.style.getPropertyValue('--panel-order'))
+  const panels = Array.from(siblings).filter((node) => node !== panel)
+  panels.sort((a, b) => order(a) - order(b))
+  panels.push(panel)
+  panels.forEach((node, index) =>
     node.style.setProperty('--panel-order', `${index}`),
   )
 }
@@ -71,13 +76,13 @@ export const FloatingPanel = forwardRef<HTMLDivElement, FloatingPanelProps>(
       children,
       style,
       onMouseDown,
-      onMouseDownCapture,
+      onPointerDownCapture,
       ...rest
     },
     ref,
   ) => {
     const panelRef = useRef<HTMLDivElement>(null)
-    const insideTree = useRef(false)
+    const pendingOutsidePress = useRef<PointerEvent | null>(null)
     const [localPosition, setLocalPosition] = useState(
       defaultPosition ?? XY.$(480, 240),
     )
@@ -91,10 +96,7 @@ export const FloatingPanel = forwardRef<HTMLDivElement, FloatingPanelProps>(
       const panel = panelRef.current
       if (!open || !panel) return
       raisePanel(panel)
-      return () => {
-        panels.delete(panel)
-      }
-    }, [open])
+    }, [open, portalContainer])
 
     useLayoutEffect(() => {
       const panel = panelRef.current
@@ -108,20 +110,23 @@ export const FloatingPanel = forwardRef<HTMLDivElement, FloatingPanelProps>(
     useEffect(() => {
       if (!open || !clickAwayClose) return
       let timer: ReturnType<typeof setTimeout> | undefined
-      const handleMouseDown = (event: MouseEvent) => {
+      const handlePointerDown = (event: PointerEvent) => {
         clearTimeout(timer)
-        insideTree.current = false
-        const insidePanel =
-          !!panelRef.current && event.composedPath().includes(panelRef.current)
+        if (panelRef.current && event.composedPath().includes(panelRef.current))
+          return
+        pendingOutsidePress.current = event
+        // React capture includes descendants rendered through Ark portals, even if
+        // the popup unmounts before the corresponding mousedown.
         timer = setTimeout(() => {
-          if (!insidePanel && !insideTree.current) close()
-          insideTree.current = false
+          if (pendingOutsidePress.current === event) close()
+          pendingOutsidePress.current = null
         }, 0)
       }
-      document.addEventListener('mousedown', handleMouseDown, true)
+      document.addEventListener('pointerdown', handlePointerDown, true)
       return () => {
-        document.removeEventListener('mousedown', handleMouseDown, true)
+        document.removeEventListener('pointerdown', handlePointerDown, true)
         clearTimeout(timer)
+        pendingOutsidePress.current = null
       }
     }, [open, clickAwayClose, onOpenChange, onClose])
 
@@ -130,6 +135,7 @@ export const FloatingPanel = forwardRef<HTMLDivElement, FloatingPanelProps>(
     return createPortal(
       <div
         {...rest}
+        data-floating-panel=''
         ref={mergeRefs(ref, panelRef)}
         className={cx(cls(), className)}
         style={{
@@ -143,10 +149,10 @@ export const FloatingPanel = forwardRef<HTMLDivElement, FloatingPanelProps>(
           onMouseDown?.(event)
           event.stopPropagation()
         }}
-        onMouseDownCapture={(event) => {
-          insideTree.current = true
+        onPointerDownCapture={(event) => {
+          pendingOutsidePress.current = null
           if (panelRef.current) raisePanel(panelRef.current)
-          onMouseDownCapture?.(event)
+          onPointerDownCapture?.(event)
         }}>
         <FieldRow
           variant='header'
@@ -202,17 +208,17 @@ const cls = classes(css`
       color: var(--text-primary);
       position: fixed;
       overflow: hidden;
-      box-shadow: var(--shadow-md);
-      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-popup);
+      border-radius: var(--radius-lg);
       z-index: min(
         calc(var(--z-panel) + var(--panel-order, 0)),
-        calc(var(--z-dropdown) - 1)
+        calc(var(--z-dialog) - 1)
       );
     }
     &-header {
       gap: var(--space-md);
       padding-inline: var(--space-lg) var(--space-sm);
-      border-bottom: var(--border-width) solid var(--border-color);
+      border-bottom: var(--border-width) solid var(--border-subtle);
       cursor: move;
     }
     &-actions {

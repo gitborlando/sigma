@@ -45,8 +45,11 @@ const cls = classes(css`
     width: fit-content;
     height: fit-content;
     position: absolute;
-    top: var(--space-2xl);
-    right: var(--space-lg);
+    top: var(--island-gap);
+    right: var(--shell-side);
+    @media (width < 470px), (960px <= width < 1050px) {
+      top: calc(var(--island-gap) + var(--toolbar-height));
+    }
     font-size: var(--font-size-section);
     color: var(--text-primary);
     pointer-events: none;

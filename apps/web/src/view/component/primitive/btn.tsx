@@ -3,13 +3,14 @@ import { css, cx } from '@emotion/css'
 import { forwardRef, type ReactNode } from 'react'
 import { classes } from 'src/view/styles/classes'
 
-type BtnVariant = 'solid' | 'outline' | 'ghost' | 'danger'
+type BtnVariant = 'solid' | 'soft' | 'outline' | 'ghost' | 'danger'
 type BtnSize = 'xs' | 'sm' | 'md' | 'lg'
 
 export const Btn = forwardRef<
   HTMLButtonElement,
   HTMLArkProps<'button'> & {
     variant?: BtnVariant
+    tone?: 'light' | 'dark'
     size?: BtnSize
     active?: boolean
     icon?: ReactNode
@@ -19,6 +20,7 @@ export const Btn = forwardRef<
     {
       className,
       variant = 'ghost',
+      tone = 'light',
       size,
       active = false,
       icon,
@@ -38,6 +40,7 @@ export const Btn = forwardRef<
         data-icon-only={isIconOnly || undefined}
         data-size={size ?? (isIconOnly ? 'xs' : 'md')}
         data-variant={variant}
+        data-tone={tone}
         className={cx(cls(), className)}>
         {icon}
         {children}
@@ -53,10 +56,12 @@ const cls = classes(css`
     justify-content: center;
     gap: var(--space-sm);
     cursor: pointer;
-    border: var(--border-width) solid transparent;
+    border: none;
     border-radius: var(--radius-md);
     background: transparent;
     color: inherit;
+    white-space: nowrap;
+    font-weight: var(--font-weight-semibold);
     transition:
       background-color 0.15s ease,
       border-color 0.15s ease,
@@ -71,49 +76,57 @@ const cls = classes(css`
       height: var(--size-sm);
       padding-inline: var(--space-lg);
       font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-medium);
     }
     &[data-size='md'] {
-      height: var(--size-md);
-      padding-inline: var(--space-xl);
-      font-size: var(--font-size-lg);
+      height: var(--btn-md-height);
+      padding-inline: var(--btn-padding);
+      gap: var(--control-gap);
+      font-size: var(--font-size-control);
     }
     &[data-size='lg'] {
       height: var(--size-lg);
       padding-inline: var(--space-2xl);
       font-size: var(--font-size-xl);
     }
-    &[data-variant='ghost'] {
+    &[data-tone='dark'] {
+      --bg-subtle: var(--bg-dock-hover);
+      --accent-soft: var(--bg-dock-active);
+      --border-strong: var(--border-dock);
+      color: var(--text-on-dock);
+    }
+    &[data-variant='ghost'],
+    &[data-variant='outline'],
+    &[data-variant='danger'] {
       &:hover {
-        background: var(--bg-hover);
+        background: var(--bg-subtle);
       }
-      &[data-active='true'] {
-        color: var(--bg-surface);
-        background: var(--color);
+    }
+    &[data-variant='ghost'][data-active='true'],
+    &[data-variant='soft'] {
+      color: var(--accent-strong);
+      background: var(--accent-soft);
+      &[data-tone='dark'] {
+        color: var(--text-on-dock);
       }
     }
     &[data-variant='solid'] {
-      background: var(--color);
+      background: var(--accent);
       color: var(--bg-surface);
       &:hover {
-        opacity: 0.9;
+        background: var(--accent-strong);
       }
     }
     &[data-variant='outline'] {
-      border-color: var(--border-color);
-      &:hover {
-        border-color: var(--color);
-      }
+      border: var(--border-width) solid var(--border-strong);
     }
     &[data-variant='danger'] {
-      background: var(--color-danger);
-      color: var(--bg-surface);
-      &:hover {
-        opacity: 0.9;
-      }
+      background: var(--danger-soft);
+      color: var(--danger);
     }
     &:focus-visible {
-      outline: var(--border-width) solid var(--color);
-      outline-offset: var(--border-width);
+      outline: none;
+      box-shadow: var(--focus-ring);
     }
     &:disabled {
       opacity: 0.4;
@@ -122,6 +135,7 @@ const cls = classes(css`
     }
     &[data-icon-only] {
       padding: 0;
+      border-radius: var(--radius-sm);
       aspect-ratio: 1;
       flex-shrink: 0;
     }

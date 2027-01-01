@@ -107,7 +107,7 @@ const labelCls = classes(css`
       pointer-events: auto;
     }
     &[data-tone][data-active] {
-      color: var(--color);
+      color: var(--accent);
     }
   }
 `)

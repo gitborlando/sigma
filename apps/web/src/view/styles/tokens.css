@@ -1,18 +1,68 @@
 :root {
   --font-sans:
-    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  --hue: 280;
-  --color: hsl(280, 100%, 70%);
-  --color-bg: rgb(243, 219, 255);
-  --color-bg-half: rgb(252, 245, 255);
+  --bg-canvas: #eceef1;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4f5f8;
+  --bg-hover: #eef0f5;
+  --bg-tooltip: #232632;
+  --bg-dock: linear-gradient(177deg, #30313d, #22232d);
+  --bg-dock-hover: rgba(255, 255, 255, 0.12);
+  --bg-dock-active: rgba(116, 109, 255, 0.28);
+  --text-on-dock: #f7f8ff;
+  --text-on-dock-muted: #b8bccb;
+  --border-dock: rgba(255, 255, 255, 0.18);
 
+  --accent: #554cf2;
+  --accent-strong: #4941d9;
+  --accent-soft: #eeedff;
+  --selection: #5955fa;
+  --selection-bg: #dbd9ff;
+  --selection-text: #201b63;
+  --scrollbar-thumb: rgba(137, 146, 170, 0.45);
+  --scrollbar-thumb-active: rgba(105, 114, 136, 0.72);
+  --positive: #138365;
+  --danger: #cb354a;
+  --danger-soft: #fff0f2;
+  --brand-ink: #7778ff;
+  --brand-cyan: #80ccff;
+  --brand-violet: #b6acff;
+
+  --text-primary: #1d202c;
+  --text-body: #414656;
+  --text-secondary: #666d80;
+  --text-muted: #868da0;
+  --border-subtle: #e8eaf0;
+  --border-strong: #dadee8;
+
+  --size-swatch: 18px;
   --size-xs: 24px;
-  --size-sm: 28px;
-  --size-md: 32px;
-  --size-lg: 36px;
+  --size-sm: 30px;
+  --size-md: 34px;
+  --size-lg: 38px;
+  --btn-md-height: 32px;
+  --btn-compact-height: 27px;
+  --row-height: 32px;
+  --island-width: 272px;
+  --island-gap: 16px;
+  --island-head-height: 60px;
+  --toolbar-height: 46px;
+  --toolbar-button: 36px;
+  --toolbar-arrow: 19px;
+  --tree-branch-radius: 5px;
+  --toolbar-gap: 2px;
+  --toolbar-padding: 5px;
+  --toolbar-radius: 16px;
+  --zoom-radius: 12px;
+  --zoom-label-width: 61px;
+  --aurora-hover: linear-gradient(135deg, #e2faff, #edeaff 55%, #faeaff);
+  --aurora-shadow: 0 2px 3px #6655ff30;
 
+  --space-2xs: 2px;
   --space-xs: 4px;
+  --control-gap: 7px;
+  --btn-padding: 13px;
   --space-sm: 6px;
   --space-md: 8px;
   --space-lg: 10px;
@@ -20,11 +70,16 @@
   --space-2xl: 22px;
   --font-size-xs: 11px;
   --font-size-sm: 12px;
+  --font-size-control: 12.5px;
   --font-size-md: 13px;
   --font-size-lg: 14px;
   --font-size-xl: 15px;
   --font-size-section: 22px;
-  --gallery-card-width: 240px;
+  --gallery-card-width: 260px;
+  --home-width: min(1320px, 90%);
+  --home-header-height: 70px;
+  --home-control-height: 39px;
+  --home-dialog-width: 380px;
   --palette-width: 560px;
   --palette-height: 340px;
   --bg-scrim: rgba(12, 14, 25, 0.38);
@@ -32,27 +87,44 @@
   --menu-width: 180px;
   --menu-max-width: 280px;
   --floating-panel-width: 240px;
-  --font-weight-heading: 600;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 560;
+  --font-weight-heading: 640;
+  --font-weight-title: 670;
   --line-height-head: 12px;
   --border-width: 1px;
   --divider-width: 0.5px;
 
-  --radius-sm: 3px;
-  --radius-md: 6px;
-  --shadow-sm: 0px 0px 0px 1px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0px 0px 0px 1px rgba(0, 0, 0, 0.05), 0px 4px 10px rgba(0, 0, 0, 0.1);
+  --radius-swatch: 5px;
+  --radius-sm: 6px;
+  --radius-control-sm: 7px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-island: 18px;
+  --shadow-sm: 0 0 0 1px #242c4710;
+  --shadow-tooltip: 0 3px 10px #10162926;
+  --shadow-raised: 0 0 0 1px #222c4609, 0 1px 3px #222c4614;
+  --shadow-popup:
+    0 0 0 1px #242c471a, 0 3px 8px #10183908, 0 8px 24px -6px #20284c1a;
+  --shadow-island:
+    0 0 0 1px #242c4710, 0 2px 5px #2129460a, 0 10px 28px -10px #21294622;
+  --shadow-dock: 0 2px 6px #10183926, 0 12px 28px -6px #1018394d;
+  --focus-ring: 0 0 0 1.5px var(--accent);
 
-  --bg-surface: #ffffff;
-  --bg-subtle: rgba(242, 243, 244, 1);
-  --bg-hover: rgba(232, 234, 237, 1);
-  --border-color: rgba(138, 138, 138, 0.15);
-  --text-primary: rgba(0, 0, 0, 0.85);
-  --text-secondary: rgba(0, 0, 0, 0.65);
-  --text-muted: rgba(0, 0, 0, 0.45);
-  --color-danger: #e5484d;
-
+  --z-stage: 0;
+  --z-island: 20;
+  --z-banner: 30;
+  --z-floating: 100;
+  --z-panel: 100;
+  --z-dialog: 900;
   --z-dropdown: 1000;
   --z-popover: 1100;
-  --z-panel: 100;
   --z-tooltip: 1500;
+  --z-toast: 1600;
+}
+
+@media (max-height: 660px) {
+  :root {
+    --row-height: 28px;
+  }
 }

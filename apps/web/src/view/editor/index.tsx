@@ -1,5 +1,4 @@
 import { type FC, useEffect, useState } from 'react'
-import { G } from 'src/view/component/primitive/grid'
 import { observer } from 'mobx-react-lite'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { t } from 'src/shared/i18n'
@@ -8,11 +7,8 @@ import { Editor } from 'src/editor'
 import type { EditorDemo } from 'src/editor/doc/demos'
 import { findDesignTemplate } from 'src/editor/doc/templates'
 import { CommandPalette } from 'src/view/editor/command-palette'
-import { EditorHeaderComp } from 'src/view/editor/header'
-import { LeftPanelComp } from 'src/view/editor/left-panel'
-import { RightPanelComp } from 'src/view/editor/right-panel'
+import { EditorShell } from 'src/view/editor/shell/editor-shell'
 import { SkeletonLoading } from 'src/view/editor/skeleton-loading'
-import { StageComp } from 'src/view/editor/stage/stage'
 import { EditorContext, useGlobal } from 'src/view/hooks/use-services'
 
 export const EditorComp: FC<{ demo?: EditorDemo }> = ({ demo }) => {
@@ -119,14 +115,7 @@ const EditorWorkspace = observer(
 const EditorLayout = ({ editor }: { editor: Editor }) => {
   return (
     <EditorContext.Provider value={editor}>
-      <G vertical='auto 1fr'>
-        <EditorHeaderComp />
-        <G horizontal='auto 1fr auto' style={{ minHeight: 0 }}>
-          <LeftPanelComp />
-          <StageComp />
-          <RightPanelComp />
-        </G>
-      </G>
+      <EditorShell />
       <CommandPalette />
     </EditorContext.Provider>
   )

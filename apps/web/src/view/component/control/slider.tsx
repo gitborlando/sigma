@@ -96,19 +96,19 @@ const cls = classes(css`
     }
     &-range {
       height: 100%;
-      background: var(--color);
+      background: var(--accent);
     }
     &-thumb {
       width: calc(var(--slider-height) / 2);
       height: calc(var(--slider-height) / 2);
-      border: var(--border-width) solid var(--color);
+      border: var(--border-width) solid var(--accent);
       border-radius: 50%;
       background: var(--bg-surface);
-      box-shadow: var(--shadow-sm);
+      box-shadow: var(--shadow-raised);
       cursor: grab;
       &:focus-visible {
-        outline: var(--border-width) solid var(--color);
-        outline-offset: var(--space-xs);
+        outline: none;
+        box-shadow: var(--focus-ring);
       }
       &[data-dragging] {
         cursor: grabbing;

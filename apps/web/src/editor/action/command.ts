@@ -2,7 +2,7 @@ import autoBind from 'auto-bind'
 import { action, makeObservable, observable } from 'mobx'
 import { t } from 'src/shared/i18n'
 import { Service, inject } from '@gitborlando/di-service'
-import { type IXY, XY } from '@gitborlando/geo'
+import type { IXY } from '@gitborlando/geo'
 import { Disposer } from '@gitborlando/toolkit'
 import { listen } from '@gitborlando/utils/browser'
 import hotkeys, { type KeyHandler } from 'hotkeys-js'
@@ -16,6 +16,7 @@ import { DocExporter } from 'src/editor/io/exporter'
 import { GraphicAsset } from 'src/editor/io/graphic-asset'
 import { GraphicImporter } from 'src/editor/io/graphic-importer'
 import { RenderTree } from 'src/editor/render/tree'
+import { LayerNodeTree } from 'src/editor/projection/layer-tree'
 import { Select } from 'src/editor/select'
 import { Session } from 'src/editor/session'
 import { Setting } from 'src/editor/setting'
@@ -68,6 +69,7 @@ export class Command extends Service {
     private readonly stageEvent = inject(StageEvent),
     private readonly session = inject(Session),
     private readonly yDoc = inject(YDoc),
+    private readonly layerNodeTree = inject(LayerNodeTree),
   ) {
     super()
     autoBind(makeObservable(this))
@@ -101,6 +103,22 @@ export class Command extends Service {
 
     event.preventDefault()
     if (!event.repeat) this.togglePalette()
+  }
+
+  private onRenameKey(event: KeyboardEvent) {
+    if (
+      this.yDoc.readOnly ||
+      this.paletteOpen ||
+      this.stageTextEditor.editingNodeId ||
+      isEditableElement(document.activeElement) ||
+      this.select.selectIds.length !== 1
+    )
+      return
+
+    event.preventDefault()
+    const [id] = this.select.selectIds
+    this.layerNodeTree.revealNode(id)
+    this.nodeAction.renamingNodeId = id
   }
 
   private onPenKey(event: KeyboardEvent) {
@@ -143,9 +161,7 @@ export class Command extends Service {
   }
 
   private viewportCenter() {
-    return this.stageViewport.sceneMatrix.invertXY(
-      XY.center(this.stageViewport.bound),
-    )
+    return this.stageViewport.sceneMatrix.invertXY(this.stageViewport.safeCenter)
   }
 
   async importFiles(files: File[], dropClientXY?: IXY) {
@@ -211,7 +227,8 @@ export class Command extends Service {
     const commands: ICommand[] = [
       {
         name: t('delete page'),
-        when: () => !this.yDoc.readOnly,
+        when: () =>
+          !this.yDoc.readOnly && this.yDoc.observedMeta('pageIds').length > 1,
         callback: ({ id }: IDPayload) => {
           this.pageAction.removePage(this.docFinder.findPage(id))
         },
@@ -476,6 +493,9 @@ export class Command extends Service {
 
   private bindHotkeys() {
     const bindings: [string, KeyHandler][] = []
+    bindings.push(['f2', this.onRenameKey])
+    hotkeys('f2', this.onRenameKey)
+
     this.categorizedCommands.forEach(({ shortcut, callback, when }) => {
       if (!shortcut || shortcut === 'ctrl+v') return
 

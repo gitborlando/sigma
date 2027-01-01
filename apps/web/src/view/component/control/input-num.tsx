@@ -213,6 +213,9 @@ const SliderWrapperComp = ({
 const numberCls = css`
   @layer local-components {
     display: contents;
+    & input {
+      font-variant-numeric: tabular-nums;
+    }
   }
 `
 

@@ -2,6 +2,7 @@ import 'src/view/app.css'
 
 import 'src/shared/i18n'
 import { observer } from 'mobx-react-lite'
+import { AppToaster } from 'src/view/component/control/toast'
 import { G } from 'src/view/component/primitive/grid'
 
 import { preventDefault } from '@gitborlando/utils/browser'
@@ -16,6 +17,7 @@ import { queryClient } from 'src/view/query'
 export const App = observer(() => {
   return (
     <G onContextMenuCapture={preventDefault()}>
+      <AppToaster />
       <QueryClientProvider client={queryClient}>
         <ContextMenuProvider>
           <ErrorBoundary>

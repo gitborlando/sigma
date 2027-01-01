@@ -49,7 +49,7 @@ const cls = classes(css`
     &-card {
       height: auto;
       justify-items: start;
-      border: var(--border-width) solid var(--border-color);
+      border: var(--border-width) solid var(--border-subtle);
       border-radius: var(--radius-md);
       padding: var(--space-xl);
     }

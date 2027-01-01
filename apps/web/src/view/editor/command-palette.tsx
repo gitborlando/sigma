@@ -14,19 +14,6 @@ import { Lucide } from 'src/view/component/primitive/lucide'
 import { Text } from 'src/view/component/primitive/text'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
-export const CommandPaletteButton = observer(() => {
-  const { command } = useEditorServices()
-  return (
-    <Btn
-      variant='ghost'
-      aria-label={t('search commands')}
-      onClick={command.openPalette}
-      icon={<Lucide icon={Search} />}>
-      <Kbd keys={formatShortcutKeys('ctrl+k')} separator={isMac ? '' : '+'} />
-    </Btn>
-  )
-})
-
 export const CommandPalette = observer(() => {
   const { command } = useEditorServices()
   const input = useRef<HTMLInputElement>(null)
@@ -161,7 +148,7 @@ const paletteCls = classes(css`
       text-align: start;
       &[aria-selected='true'],
       &[aria-selected='true']:hover {
-        background: var(--color-bg);
+        background: var(--accent-soft);
       }
     }
     &-category {

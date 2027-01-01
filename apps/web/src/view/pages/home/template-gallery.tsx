@@ -1,8 +1,10 @@
+import { ArrowUpRight } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import { t } from 'src/shared/i18n'
 import { Link } from 'react-router'
 import { designTemplates } from 'src/editor/doc/templates'
 import { Text } from 'src/view/component/primitive/text'
+import { Lucide } from 'src/view/component/primitive/lucide'
 import { useGlobalServices } from 'src/view/hooks/use-services'
 import { cardCls, gridCls, sectionCls } from 'src/view/pages/home/gallery-styles'
 
@@ -22,9 +24,12 @@ export const TemplateGallery = observer(() => {
             <div className={cardCls('cover')}>
               <img src={templatePreview.get(template)} alt='' draggable={false} />
             </div>
-            <div className={cardCls('caption')}>
-              <Text variant='head'>{t(`${template.id} title`)}</Text>
-              <Text tone='muted'>{t(`${template.id} description`)}</Text>
+            <div className={cardCls('template-caption')}>
+              <div>
+                <strong>{t(`${template.id} title`)}</strong>
+                <Text tone='secondary'>{t(`${template.id} description`)}</Text>
+              </div>
+              <Lucide icon={ArrowUpRight} className={cardCls('arrow')} />
             </div>
           </Link>
         ))}

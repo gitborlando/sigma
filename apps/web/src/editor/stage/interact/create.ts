@@ -23,13 +23,16 @@ import { StageViewport } from 'src/editor/stage/viewport'
 import { snapGridRoundRect, snapGridRoundXY } from 'src/editor/utils'
 import { YDoc } from 'src/editor/y-adapter/y-doc'
 
-const createTypes = ['frame', 'rect', 'ellipse', 'line', 'text'] as const
+const shapeTypes = ['rect', 'ellipse', 'line'] as const
+const createTypes = ['frame', ...shapeTypes, 'text'] as const
 export type IStageCreateType = (typeof createTypes)[number]
 
 const defaultCreateSize = 100
 
 export class StageCreate extends Service {
   createTypes = createTypes
+  readonly shapeTypes = shapeTypes
+  @observable lastShape: (typeof shapeTypes)[number] = 'rect'
   @observable createType: IStageCreateType = 'frame'
 
   private node!: S.Node
@@ -56,6 +59,7 @@ export class StageCreate extends Service {
 
   @action setCreateType(type: IStageCreateType) {
     this.createType = type
+    if (type !== 'frame' && type !== 'text') this.lastShape = type
   }
 
   startInteract(onFinish?: () => void) {

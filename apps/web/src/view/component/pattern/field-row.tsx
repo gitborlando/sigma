@@ -12,16 +12,7 @@ export interface FieldRowProps extends ComponentPropsWithoutRef<'div'> {
 
 export const FieldRow = forwardRef<HTMLDivElement, FieldRowProps>(
   (
-    {
-      label,
-      left,
-      right,
-      children,
-      variant = 'default',
-      size = 'md',
-      className,
-      ...rest
-    },
+    { label, left, right, children, variant = 'default', size, className, ...rest },
     ref,
   ) => (
     <div
@@ -47,7 +38,7 @@ const cls = classes(css`
       gap: var(--space-md);
       width: 100%;
       min-width: 0;
-      height: var(--size-md);
+      height: var(--row-height);
       font-size: var(--font-size-sm);
     }
     &[data-size='xs'] {

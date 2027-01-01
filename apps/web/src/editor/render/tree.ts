@@ -165,6 +165,7 @@ export class RenderTree extends Service {
     const elem = this.findElem(node.id)
 
     elem.node = node
+    elem.hidden = !node.visible
     elem.optimize = true
     elem.clip = node.variant === 'frame'
     elem.dirty()

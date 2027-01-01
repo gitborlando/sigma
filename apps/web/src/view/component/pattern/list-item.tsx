@@ -72,6 +72,8 @@ export const ListItem = forwardRef<HTMLDivElement, ListItemProps>(
 const cls = classes(css`
   @layer local-components {
     & {
+      min-height: var(--row-height);
+      height: var(--row-height);
       padding-inline: var(--space-sm) var(--space-md);
       border-radius: var(--radius-sm);
       cursor: pointer;
@@ -81,9 +83,16 @@ const cls = classes(css`
       opacity: 0.5;
       cursor: not-allowed;
     }
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    &[data-checked='true'] {
+      color: var(--accent-strong);
+    }
     &[data-hoverable='true']:not([data-disabled='true']):hover {
-      color: var(--bg-surface);
-      background: var(--color);
+      color: var(--accent-strong);
+      background: var(--accent-soft);
     }
     &-label {
       display: flex;
@@ -117,7 +126,7 @@ const cls = classes(css`
       }
     }
     &[data-checked='true'] &-icon {
-      color: var(--color);
+      color: var(--accent-strong);
     }
     &[data-hoverable='true']:not([data-disabled='true']):hover &-icon {
       color: inherit;

@@ -58,13 +58,13 @@ const cls = classes(css`
       min-width: var(--kbd-size);
       padding-inline: var(--space-sm);
       background-color: var(--bg-subtle);
-      border: var(--border-width) solid var(--border-color);
+      border: var(--border-width) solid var(--border-subtle);
       border-radius: var(--radius-sm);
       box-shadow: var(--shadow-sm);
       font-size: var(--kbd-font-size);
       font-weight: 500;
       line-height: 1;
-      color: var(--text-primary);
+      color: var(--text-body);
       text-transform: lowercase;
     }
     &-separator {

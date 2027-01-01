@@ -1,4 +1,8 @@
 import { css } from '@emotion/css'
+import { FlipHorizontal, FlipVertical, Link2, RotateCw, Scan } from 'lucide-react'
+import { PanelSection } from 'src/view/component/pattern/panel-section'
+import { Tooltip } from 'src/view/component/control/tooltip'
+import { Lucide } from 'src/view/component/primitive/lucide'
 import { observer } from 'mobx-react-lite'
 import { type FC, type ReactNode, useRef } from 'react'
 import { t } from 'src/shared/i18n'
@@ -14,7 +18,7 @@ import { InputNum, type InputNumProps } from 'src/view/component/control/input-n
 import { Icon } from 'src/view/component/primitive/svg-icon'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
-export const DesignGeomComp: FC<{}> = observer(({}) => {
+export const DesignGeomComp = observer(() => {
   const { selectionProjection, geometryAction, stageViewport } = useEditorServices()
   const { currentFields, currentGeometry } = selectionProjection
   const currentKeys = new Set(currentFields.map(({ key }) => key))
@@ -23,100 +27,110 @@ export const DesignGeomComp: FC<{}> = observer(({}) => {
   if (!currentFields.length) return null
 
   return (
-    <G className={geomCls()} horizontal='auto auto' gap={8}>
-      <GeomItem
-        label={<Icon src={Assets.editor.design.geom.x} />}
-        geomKey='x'
-        value={currentGeometry.x as number | typeof MIXED_VALUE}
-        slideRate={1 / zoom}
-      />
-      <GeomItem
-        label={<Icon src={Assets.editor.design.geom.y} />}
-        geomKey='y'
-        value={currentGeometry.y as number | typeof MIXED_VALUE}
-        slideRate={1 / zoom}
-      />
-      <G
-        className={geomCls('size')}
-        horizontal='minmax(0, 1fr) minmax(0, 1fr)'
-        gap={8}>
+    <PanelSection
+      className={geomCls('section')}
+      title={t('layout')}
+      actions={<FlipComp />}>
+      <div className={geomCls()}>
         <GeomItem
-          label={<Icon src={Assets.editor.design.geom.width} />}
-          geomKey='width'
-          value={currentGeometry.width as number | typeof MIXED_VALUE}
+          label='X'
+          geomKey='x'
+          value={currentGeometry.x as number | typeof MIXED_VALUE}
           slideRate={1 / zoom}
         />
-        <Btn
-          type='button'
-          className={geomCls('lock-aspect-ratio')}
-          title={t('lock aspect ratio')}
-          active={currentGeometry.aspectRatio === true}
-          onClick={() => {
-            geometryAction.setGeometry(
-              'aspectRatio',
-              currentGeometry.aspectRatio !== true,
-            )
-          }}
-          icon={<Icon src={Assets.editor.design.geom.lockAspectRatio} />}
-        />
         <GeomItem
-          label={<Icon src={Assets.editor.design.geom.height} />}
-          geomKey='height'
-          value={currentGeometry.height as number | typeof MIXED_VALUE}
+          label='Y'
+          geomKey='y'
+          value={currentGeometry.y as number | typeof MIXED_VALUE}
           slideRate={1 / zoom}
         />
-      </G>
-      <GeomItem
-        label={<Icon src={Assets.editor.design.geom.rotate} />}
-        geomKey='rotation'
-        value={currentGeometry.rotation as number | typeof MIXED_VALUE}
-        formatter={angleFormatter}
-        parser={angleParser}
-      />
-      <FlipComp />
-      {currentKeys.has('radius') && (
+        <div className={geomCls('size')}>
+          <GeomItem
+            label='W'
+            geomKey='width'
+            value={currentGeometry.width as number | typeof MIXED_VALUE}
+            slideRate={1 / zoom}
+          />
+          <Btn
+            type='button'
+            size='xs'
+            className={geomCls('lock-aspect-ratio')}
+            title={t('lock aspect ratio')}
+            active={currentGeometry.aspectRatio === true}
+            aria-pressed={currentGeometry.aspectRatio === true}
+            onClick={() => {
+              geometryAction.setGeometry(
+                'aspectRatio',
+                currentGeometry.aspectRatio !== true,
+              )
+            }}
+            icon={<Lucide icon={Link2} />}
+          />
+          <GeomItem
+            label='H'
+            geomKey='height'
+            value={currentGeometry.height as number | typeof MIXED_VALUE}
+            slideRate={1 / zoom}
+          />
+        </div>
         <GeomItem
-          label={<Icon src={Assets.editor.design.geom.cornerRadius} />}
-          geomKey='radius'
-          value={currentGeometry.radius as number | typeof MIXED_VALUE}
-          slideRate={1 / zoom}
+          label={<Lucide icon={RotateCw} />}
+          geomKey='rotation'
+          value={currentGeometry.rotation as number | typeof MIXED_VALUE}
+          formatter={angleFormatter}
+          parser={angleParser}
         />
-      )}
-      {currentKeys.has('startAngle') && <ArcGeomComp />}
-    </G>
+        {currentKeys.has('radius') && (
+          <GeomItem
+            label={<Lucide icon={Scan} />}
+            geomKey='radius'
+            value={currentGeometry.radius as number | typeof MIXED_VALUE}
+            slideRate={1 / zoom}
+          />
+        )}
+        {currentKeys.has('startAngle') && <ArcGeomComp />}
+      </div>
+    </PanelSection>
   )
 })
 
-const FlipComp: FC<{}> = observer(({}) => {
+const FlipComp = observer(() => {
   const { geometryAction } = useEditorServices()
+  const actions = [
+    {
+      title: t('flip horizontal'),
+      icon: FlipHorizontal,
+      run: () => geometryAction.flipSelected('x'),
+    },
+    {
+      title: t('flip vertical'),
+      icon: FlipVertical,
+      run: () => geometryAction.flipSelected('y'),
+    },
+  ]
 
   return (
-    <G className={flipCls()} horizontal='repeat(3, minmax(0, 1fr))'>
-      <Btn
-        type='button'
-        size='sm'
-        className={flipCls('button')}
-        title='flipX'
-        onClick={() => geometryAction.flipSelected('x')}
-        icon={<Icon src={Assets.editor.design.geom.flipHorizontal} />}
-      />
-      <Btn
-        type='button'
-        size='sm'
-        className={flipCls('button')}
-        title='flipY'
-        onClick={() => geometryAction.flipSelected('y')}
-        icon={<Icon src={Assets.editor.design.geom.flipVertical} />}
-      />
-      <Btn
-        type='button'
-        size='sm'
-        className={flipCls('button')}
-        title='rotate90'
-        onClick={() => geometryAction.rotateSelected90()}
-        icon={<Icon src={Assets.editor.design.geom.rotate90} />}
-      />
-    </G>
+    <>
+      {actions.map(({ title, icon, run }) => (
+        <Tooltip key={title} content={title}>
+          <Btn
+            className={geomCls('header-action')}
+            size='xs'
+            aria-label={title}
+            onClick={run}
+            icon={<Lucide icon={icon} />}
+          />
+        </Tooltip>
+      ))}
+      <Tooltip content={t('rotate 90')}>
+        <Btn
+          size='xs'
+          aria-label={t('rotate 90')}
+          onClick={() => geometryAction.rotateSelected90()}>
+          +90°
+        </Btn>
+      </Tooltip>
+    </>
   )
 })
 
@@ -135,7 +149,7 @@ const ArcGeomComp: FC<{}> = observer(({}) => {
   const innerRate = currentGeometry.innerRate as ArcGeomValue
 
   return (
-    <G className={arcGeomCls()} horizontal='1.2fr 1fr 1fr'>
+    <G className={arcGeomCls()} horizontal='repeat(3, minmax(0, 1fr))'>
       <GeomItem
         className={arcGeomCls('input')}
         label={<Icon src={Assets.editor.design.geom.innerRadiusRatio} />}
@@ -200,7 +214,8 @@ const GeomItem: FC<{
     return (
       <InputNum
         className={className}
-        prefix={label}
+        variant={className ? 'plain' : 'filled'}
+        prefix={<span className={geomCls('prefix')}>{label}</span>}
         value={value}
         formatter={formatter}
         parser={parser}
@@ -222,41 +237,38 @@ const GeomItem: FC<{
 
 const geomCls = classes(css`
   @layer local-components {
-    padding: 12px;
-    height: fit-content;
-    border-bottom: var(--border-width) solid var(--border-color);
-
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-sm) var(--space-md);
+    margin-top: 1px;
+    &-section > [data-part='content'] {
+      display: flow-root;
+    }
+    &-header-action {
+      margin-block: -1px;
+      width: var(--size-sm);
+    }
+    & > *,
+    &-size > * {
+      min-width: 0;
+    }
     &-size {
       grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--size-xs) minmax(0, 1fr);
+      gap: var(--space-xs);
+      align-items: center;
+    }
+    &-prefix {
+      display: inline-flex;
+      color: var(--text-secondary);
     }
     &-lock-aspect-ratio {
-      position: absolute;
-      z-index: 1;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      background: transparent;
-      color: rgba(0, 0, 0, 0.65);
-      &:hover,
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
       &[data-active='true'] {
-        background: transparent;
-        color: var(--color);
-      }
-    }
-  }
-`)
-
-const flipCls = classes(css`
-  @layer local-components {
-    overflow: hidden;
-    border-radius: var(--radius-md);
-
-    &-button {
-      width: 100%;
-      border-radius: 0;
-      background: var(--bg-subtle);
-      & + & {
-        border-left: 1px solid var(--border-color);
+        background: var(--accent-soft);
+        color: var(--accent-strong);
       }
     }
   }
@@ -269,27 +281,22 @@ const arcGeomCls = classes(css`
     background: var(--bg-subtle);
     border-radius: var(--radius-md);
     &:focus-within {
-      background: white;
-      outline: 1px solid var(--color);
-      outline-offset: -1px;
+      background: var(--bg-surface);
+      box-shadow: var(--focus-ring);
     }
 
-    &-input {
+    & > &-input {
+      min-width: 0;
+      padding-inline: var(--space-xs);
+      gap: var(--space-xs);
       border-radius: 0;
-      background: transparent;
-      &:focus-within {
-        position: relative;
-        z-index: 1;
-        outline: none;
-        background: transparent;
-      }
-      & + & {
-        border-left: 1px solid var(--border-color);
+      &:not(:first-child) {
+        border-left: var(--border-width) solid var(--border-subtle);
       }
     }
     &-slide-handle {
-      width: 4px;
-      height: 16px;
+      width: var(--space-sm);
+      height: var(--icon-size-sm);
     }
   }
 `)

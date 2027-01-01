@@ -89,18 +89,18 @@ const cls = classes(css`
       isolation: isolate;
       height: var(--size-sm);
       font-size: var(--font-size-sm);
-      color: var(--text-primary);
+      color: var(--text-secondary);
       background: var(--bg-subtle);
       border-radius: var(--radius-md);
-      padding: var(--space-xs);
-      gap: var(--space-xs);
+      padding: calc(var(--space-sm) / 2);
+      gap: var(--space-2xs);
     }
     &[data-size='xs'] {
       height: var(--size-xs);
       font-size: var(--font-size-xs);
     }
     &[data-size='sm'] {
-      height: var(--size-sm);
+      height: calc(var(--size-sm) + var(--border-width));
       font-size: var(--font-size-sm);
     }
     &[data-size='md'] {
@@ -118,28 +118,19 @@ const cls = classes(css`
       flex: 1;
       min-width: 0;
     }
-    &[data-variant='solid'] &-indicator {
-      background: var(--color);
-    }
-    &[data-variant='solid'] &-item[data-state='checked'] {
-      color: var(--bg-surface);
-    }
     &[data-variant='outline'] {
       background: transparent;
-      border: var(--border-width) solid var(--border-color);
+      border: var(--border-width) solid var(--border-subtle);
     }
-    &[data-variant='outline'] &-indicator {
-      background: var(--bg-surface);
-      box-shadow: var(--shadow-sm);
-    }
-    &[data-variant='outline'] &-item[data-state='checked'] {
+    &-item[data-state='checked'] {
       color: var(--text-primary);
+      font-weight: var(--font-weight-semibold);
     }
     &-item {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding-inline: var(--space-lg);
+      padding-inline: var(--control-gap);
       cursor: pointer;
       position: relative;
       z-index: 1;
@@ -148,10 +139,10 @@ const cls = classes(css`
       height: 100%;
       border-radius: var(--radius-sm);
       &:hover:not([data-state='checked']):not([data-disabled]) {
-        color: var(--color);
+        color: var(--accent-strong);
       }
       &:has(input:focus-visible) {
-        outline: var(--border-width) solid var(--color);
+        box-shadow: var(--focus-ring);
       }
       &[data-disabled] {
         opacity: 0.4;
@@ -173,6 +164,8 @@ const cls = classes(css`
       height: 100%;
     }
     &-indicator {
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-raised);
       position: absolute;
       left: var(--left);
       top: var(--top);

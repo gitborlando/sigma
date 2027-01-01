@@ -56,8 +56,8 @@ const cls = classes(css`
       padding: var(--space-lg);
       background: var(--bg-surface);
       color: var(--text-primary);
-      border-radius: var(--radius-md);
-      box-shadow: var(--shadow-md);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-popup);
       outline: none;
       z-index: var(--z-popover);
     }

@@ -80,6 +80,16 @@ export class NodeAction extends Service {
     this.renamingNodeId = ''
   }
 
+  toggleNodeVisible(id: ID) {
+    if (this.yDoc.readOnly) return
+    const node = this.yDoc.doc.graphs[id]
+    if (!DocGuards.isNode(node)) return
+
+    this.undo.runStep(t('toggle visibility'), () =>
+      this.docMutator.setNodeFields(id, { visible: !node.visible }),
+    )
+  }
+
   selectAllNodes() {
     const selectIds = this.docIndex
       .childIds(this.select.getSelectedPage().id)

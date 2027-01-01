@@ -2,16 +2,41 @@ import { css } from '@emotion/css'
 import { observer } from 'mobx-react-lite'
 import { type FC } from 'react'
 import { t } from 'src/shared/i18n'
-import { G } from 'src/view/component/primitive/grid'
+import { Island } from 'src/view/component/pattern/island'
+import { Btn } from 'src/view/component/primitive/btn'
+import { shell } from 'src/view/editor/shell/layout'
 import { classes } from 'src/view/styles/classes'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Minus, Plus } from 'lucide-react'
 import { ListItem } from 'src/view/component/pattern/list-item'
 import { InputNum } from 'src/view/component/control/input-num'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { Menu, MenuItem } from 'src/view/component/control/menu'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
-export const EditorHeaderZoomComp: FC<{}> = observer(({}) => {
+type ZoomProps = { togglePanels: () => void }
+
+export const ZoomPill = observer(({ togglePanels }: ZoomProps) => {
+  const { stageViewport } = useEditorServices()
+  return (
+    <Island variant='bar' className={shell('zoom')}>
+      <Btn
+        size='sm'
+        aria-label={t('zoom out')}
+        icon={<Lucide icon={Minus} />}
+        onClick={() => stageViewport.updateZoom(stageViewport.zoom / 1.2)}
+      />
+      <EditorHeaderZoomComp togglePanels={togglePanels} />
+      <Btn
+        size='sm'
+        aria-label={t('zoom in')}
+        icon={<Lucide icon={Plus} />}
+        onClick={() => stageViewport.updateZoom(stageViewport.zoom * 1.2)}
+      />
+    </Island>
+  )
+})
+
+const EditorHeaderZoomComp = observer(({ togglePanels }: ZoomProps) => {
   const { stageViewport } = useEditorServices()
   const zoom = ~~((stageViewport.zoom || 0) * 100)
 
@@ -19,14 +44,15 @@ export const EditorHeaderZoomComp: FC<{}> = observer(({}) => {
     [{ name: 'input zoom', render: () => <InputZoomComp /> }],
     [{ name: 'zooming options', render: () => <ZoomingOptionsComp /> }],
     [{ name: 'other options', render: () => <OtherOptionsComp /> }],
+    [{ name: t('toggle panels'), shortcut: 'ctrl+\\', callback: togglePanels }],
   ]
 
   return (
-    <Menu positioning={{ placement: 'bottom' }} menus={menus}>
-      <G center horizontal className={zoomCls()}>
-        <G>{zoom}%</G>
+    <Menu positioning={{ placement: 'top' }} menus={menus}>
+      <Btn size='sm' className={zoomCls()}>
+        {zoom}%
         <Lucide icon={ChevronDown} size={16} />
-      </G>
+      </Btn>
     </Menu>
   )
 })
@@ -79,15 +105,14 @@ const OtherOptionsComp: FC<{}> = observer(({}) => {
 
 const zoomCls = classes(css`
   @layer local-components {
-    width: fit-content;
-    height: 32px;
-    padding: 8px;
-    cursor: pointer;
-    &:hover {
-      background-color: var(--bg-subtle);
+    &[data-size] {
+      min-width: var(--zoom-label-width);
+      padding-inline: 5px;
+      font-variant-numeric: tabular-nums;
+      font-size: var(--font-size-control);
+      font-weight: 550;
+      gap: var(--space-xs);
     }
-    border-radius: var(--radius-md);
-    font-size: var(--font-size-md);
   }
 `)
 

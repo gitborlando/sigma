@@ -1,14 +1,13 @@
 import { css } from '@emotion/css'
-import { type IXY, XY } from '@gitborlando/geo'
 import { observer } from 'mobx-react-lite'
 import { t } from 'src/shared/i18n'
 import { Assets } from 'src/view/assets/assets'
 import { G } from 'src/view/component/primitive/grid'
 import { classes } from 'src/view/styles/classes'
-import { Minus, Plus } from 'lucide-react'
+import { Plus, Settings2 } from 'lucide-react'
 import { type FC, Fragment, type ReactNode, useRef, useState } from 'react'
 import { Btn } from 'src/view/component/primitive/btn'
-import { EditorPanel } from 'src/view/editor/common/editor-panel'
+import { InspectorPanel } from 'src/view/editor/design/share/inspector-panel'
 import { InputNum } from 'src/view/component/control/input-num'
 import { Lucide } from 'src/view/component/primitive/lucide'
 import { Menu, MenuItem } from 'src/view/component/control/menu'
@@ -16,12 +15,8 @@ import { Segments } from 'src/view/component/control/segments'
 import { Select } from 'src/view/component/control/select'
 import { Icon } from 'src/view/component/primitive/svg-icon'
 import { Text } from 'src/view/component/primitive/text'
-import { DesignFillItemComp } from 'src/view/editor/design/fill'
-import {
-  DesignFieldComp,
-  DesignFieldContentComp,
-  DesignFieldHeaderComp,
-} from 'src/view/editor/design/share/field'
+import { PaintRow } from 'src/view/editor/design/share/paint-row'
+import { PanelSection } from 'src/view/component/pattern/panel-section'
 import { useEditorServices } from 'src/view/hooks/use-services'
 
 const alignOptions = [
@@ -54,8 +49,6 @@ const strokeSideOptions = [
   value: Exclude<S.StrokeSide['type'], 'custom'>
   icon: string
 }[]
-
-const strokeSettingsPanelWidth = 202
 
 const capOptions = [
   {
@@ -98,66 +91,52 @@ export const DesignStrokeComp: FC<{}> = observer(({}) => {
   const { stroke } = selectionProjection
 
   return (
-    <DesignFieldComp>
-      <DesignFieldHeaderComp
-        title={t('stroke')}
-        headerSlot={
-          <Fragment>
-            {(stroke?.fills?.length || 0) > 0 && <StrokeSideSelect />}
-            <Btn
-              size='sm'
-              title={t('add stroke fill')}
-              icon={<Lucide icon={Plus} />}
-              onClick={() => styleAction.addStrokeFill()}
-            />
-          </Fragment>
-        }
-      />
+    <PanelSection
+      title={t('stroke')}
+      actions={
+        <Fragment>
+          {(stroke?.fills?.length || 0) > 0 && <StrokeSideSelect />}
+          <Btn
+            className={cls('header-action')}
+            size='xs'
+            title={t('add stroke fill')}
+            icon={<Lucide icon={Plus} />}
+            onClick={() => styleAction.addStrokeFill()}
+          />
+        </Fragment>
+      }>
       {stroke && stroke.fills.length > 0 && (
-        <DesignFieldContentComp>
-          <G vertical gap={8} className={cls('body')}>
-            <G horizontal='minmax(0, 1fr) minmax(0, 1fr) 30px' gap={8}>
-              <StrokeNumberInput
-                field='width'
-                value={stroke.width}
-                onCommit={(width) => styleAction.setStrokeField('width', width)}
-              />
-              <Select
-                className={cls('align')}
-                options={alignOptions.map((option) => ({
-                  ...option,
-                  label: t(option.label),
-                }))}
-                value={stroke.align}
-                onChange={(value) =>
-                  styleAction.setStrokeField('align', value as S.Stroke['align'])
-                }
-              />
-              <StrokeSettingsPanel stroke={stroke} />
-            </G>
-
-            <G vertical gap={8}>
-              {stroke.fills.map((fill, index) => (
-                <G horizontal='1fr auto' center gap={8} key={index}>
-                  <DesignFillItemComp fill={fill} index={index} channel='stroke' />
-                  <Btn
-                    size='sm'
-                    title={t('delete stroke fill')}
-                    icon={<Lucide icon={Minus} />}
-                    onClick={() => styleAction.deleteFill('stroke', index)}
-                  />
-                </G>
-              ))}
-            </G>
+        <G vertical gap='7px'>
+          <G
+            horizontal='minmax(0, 1fr) minmax(0, 1.24fr) auto'
+            gap='var(--space-xs)'>
+            <StrokeNumberInput
+              field='width'
+              value={stroke.width}
+              onCommit={(width) => styleAction.setStrokeField('width', width)}
+            />
+            <Select
+              options={alignOptions.map((option) => ({
+                ...option,
+                label: t(option.label),
+              }))}
+              value={stroke.align}
+              onChange={(value) =>
+                styleAction.setStrokeField('align', value as S.Stroke['align'])
+              }
+            />
+            <StrokeSettingsPanel stroke={stroke} />
           </G>
-        </DesignFieldContentComp>
+
+          <div>
+            {stroke.fills.map((fill, index) => (
+              <PaintRow key={index} fill={fill} index={index} channel='stroke' />
+            ))}
+          </div>
+        </G>
       )}
-      {!stroke && (
-        <DesignFieldContentComp>
-          <Text className={cls('mixed-strokes')}>{t('mixed strokes')}</Text>
-        </DesignFieldContentComp>
-      )}
-    </DesignFieldComp>
+      {!stroke && <Text tone='secondary'>{t('mixed strokes')}</Text>}
+    </PanelSection>
   )
 })
 
@@ -207,12 +186,10 @@ const StrokeSideSelect: FC<{}> = observer(({}) => {
   ]
 
   return (
-    <Menu
-      positioning={{ placement: 'bottom-end' }}
-      menus={menus}
-      className={cls('side-menu')}>
+    <Menu positioning={{ placement: 'bottom-end' }} menus={menus}>
       <Btn
-        size='sm'
+        className={cls('header-action')}
+        size='xs'
         title={t('stroke side')}
         icon={<Icon src={selectedOption.icon} />}
       />
@@ -221,46 +198,26 @@ const StrokeSideSelect: FC<{}> = observer(({}) => {
 })
 
 const StrokeSettingsPanel: FC<{ stroke: S.Stroke }> = observer(({ stroke }) => {
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [show, setShow] = useState(false)
-  const [panelXY, setPanelXY] = useState<IXY>()
-
-  const togglePanel = () => {
-    if (show) {
-      setShow(false)
-      return
-    }
-
-    const bounds = triggerRef.current!.getBoundingClientRect()
-    setPanelXY(
-      XY.$(
-        Math.max(8, bounds.left - strokeSettingsPanelWidth - 8),
-        Math.max(8, Math.min(bounds.top, innerHeight - 320)),
-      ),
-    )
-    setShow(true)
-  }
+  const { yDoc } = useEditorServices()
+  const [trigger, setTrigger] = useState<HTMLButtonElement>()
 
   return (
     <>
       <Btn
-        ref={triggerRef}
         size='sm'
         title={t('stroke settings')}
-        active={show}
-        icon={<Icon src={Assets.editor.design.misc.config} />}
-        onClick={togglePanel}
+        active={!!trigger}
+        icon={<Lucide icon={Settings2} />}
+        onClick={(event) => setTrigger(trigger ? undefined : event.currentTarget)}
       />
-      <EditorPanel
-        show={show}
-        title={t('stroke settings')}
-        width={strokeSettingsPanelWidth}
-        xy={panelXY}
-        clickAwayClose
-        className={cls('settings-panel')}
-        onShow={setShow}>
-        <StrokeSettings stroke={stroke} />
-      </EditorPanel>
+      {trigger && !yDoc.readOnly && (
+        <InspectorPanel
+          trigger={trigger}
+          title={t('stroke settings')}
+          onShow={(open) => !open && setTrigger(undefined)}>
+          <StrokeSettings stroke={stroke} />
+        </InspectorPanel>
+      )}
     </>
   )
 })
@@ -269,7 +226,7 @@ const StrokeSettings: FC<{ stroke: S.Stroke }> = observer(({ stroke }) => {
   const { styleAction } = useEditorServices()
 
   return (
-    <G vertical gap={8} className={cls('settings-body')}>
+    <G vertical gap='var(--space-md)' className={cls('settings-body')}>
       <StrokeSettingRow label={t('style')}>
         <Select
           options={styleOptions.map((option) => ({
@@ -305,12 +262,11 @@ const StrokeSettings: FC<{ stroke: S.Stroke }> = observer(({ stroke }) => {
 
       <StrokeSettingRow label={t('cap')}>
         <Segments
-          className={cls('segments')}
+          fullWidth
           options={capOptions.map((option) => ({
             ...option,
             title: t(option.title),
           }))}
-          itemWidth={32}
           value={stroke.cap}
           onChange={(value) =>
             styleAction.setStrokeField('cap', value as S.Stroke['cap'])
@@ -320,12 +276,11 @@ const StrokeSettings: FC<{ stroke: S.Stroke }> = observer(({ stroke }) => {
 
       <StrokeSettingRow label={t('join')}>
         <Segments
-          className={cls('segments')}
+          fullWidth
           options={joinOptions.map((option) => ({
             ...option,
             title: t(option.title),
           }))}
-          itemWidth={32}
           value={stroke.join}
           onChange={(value) =>
             styleAction.setStrokeField('join', value as S.Stroke['join'])
@@ -340,7 +295,7 @@ const StrokeSettingRow: FC<{ label: string; children: ReactNode }> = ({
   label,
   children,
 }) => (
-  <G horizontal='64px 106px' center gap={8}>
+  <G horizontal='minmax(0, 1fr) minmax(0, 2fr)' ai='center' gap='var(--space-md)'>
     <span className={cls('field-label')}>{label}</span>
     {children}
   </G>
@@ -348,34 +303,17 @@ const StrokeSettingRow: FC<{ label: string; children: ReactNode }> = ({
 
 const cls = classes(css`
   @layer local-components {
-    &-body {
-      width: 100%;
-    }
-    &-mixed-strokes {
-      opacity: 0.65;
-    }
-    &-align {
-      width: 100%;
-      height: 30px;
-    }
-    &-side-menu {
-      width: 120px;
-    }
-    &-segments {
-      width: fit-content;
-      height: 30px;
-      justify-self: end;
+    &-header-action {
+      margin-block: -1px;
+      width: var(--size-sm);
     }
     &-field-label {
-      color: rgba(0, 0, 0, 0.5);
-      font-size: 12px;
-    }
-    &-settings-panel {
-      max-height: calc(100vh - 16px);
+      color: var(--text-secondary);
+      font-size: var(--font-size-sm);
     }
     &-settings-body {
-      padding: 12px;
-      overflow-y: auto;
+      padding: var(--space-lg);
+      height: auto;
     }
   }
 `)

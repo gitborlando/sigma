@@ -74,18 +74,18 @@ export class ViewportAction extends Service {
   zoomToFit(aabbList: AABB[], { animate = true } = {}) {
     if (!aabbList.length) return
 
-    const { bound } = this.stageViewport
+    const { safeRect, safeCenter } = this.stageViewport
     const bounds = AABB.merge(aabbList)
     const rect = AABB.rect(bounds)
     const padding = Math.max(rect.width, rect.height) / 10
     const zoom = this.stageViewport.limitZoom(
       Math.min(
-        bound.width / (rect.width + 2 * padding),
-        bound.height / (rect.height + 2 * padding),
+        safeRect.width / (rect.width + 2 * padding),
+        safeRect.height / (rect.height + 2 * padding),
       ),
     )
     const rectCenter = XY.center(rect).plus(rect)
-    const offset = XY.center(bound).minus(rectCenter.multiplyNum(zoom))
+    const offset = XY.of(safeCenter).minus(rectCenter.multiplyNum(zoom))
     const endMatrix = new Matrix(zoom, 0, 0, zoom, offset.x, offset.y)
 
     if (animate) return this.stageViewport.animateTo(endMatrix)

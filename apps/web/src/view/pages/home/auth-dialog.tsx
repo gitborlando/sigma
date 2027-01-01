@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { observer } from 'mobx-react-lite'
 import { t } from 'src/shared/i18n'
 import { Dialog } from 'src/view/component/control/dialog'
+import { BrandMark } from 'src/view/component/primitive/brand-mark'
+import { dialogCls } from 'src/view/pages/home/gallery-styles'
 import { Btn } from 'src/view/component/primitive/btn'
 import { Divider } from 'src/view/component/primitive/divider'
 import { G } from 'src/view/component/primitive/grid'
@@ -33,31 +35,47 @@ export const AuthDialog = observer(({ open, onOpenChange }: AuthProps) => {
   })
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={t('sign in')}>
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      className={dialogCls()}
+      closeLabel={t('close')}
+      title={
+        <>
+          <BrandMark />
+          {t('sign in')}
+        </>
+      }>
       <G vertical gap='var(--space-xl)'>
         {capabilities.isPending && <Text>{t('loading auth')}</Text>}
         {capabilities.data?.googleEnabled && (
           <Btn
             variant='solid'
+            size='lg'
             disabled={login.isPending}
             onClick={() => login.mutate('google')}>
             {t('google login')}
           </Btn>
         )}
         {capabilities.data?.googleEnabled === false && (
-          <Text>{t('local only')}</Text>
+          <Text tone='secondary' variant='common'>
+            {t('local only')}
+          </Text>
         )}
         {capabilities.data?.devLoginEnabled && (
           <>
             <Divider />
             <Text tone='secondary'>{t('dev login')}</Text>
-            <G horizontal gap='var(--space-md)'>
-              <Btn disabled={login.isPending} onClick={() => login.mutate('alice')}>
-                Alice
-              </Btn>
-              <Btn disabled={login.isPending} onClick={() => login.mutate('bob')}>
-                Bob
-              </Btn>
+            <G horizontal='1fr 1fr' gap='var(--space-md)'>
+              {(['alice', 'bob'] as const).map((account) => (
+                <Btn
+                  key={account}
+                  variant='outline'
+                  disabled={login.isPending}
+                  onClick={() => login.mutate(account)}>
+                  {account === 'alice' ? 'Alice' : 'Bob'}
+                </Btn>
+              ))}
             </G>
           </>
         )}
@@ -66,7 +84,6 @@ export const AuthDialog = observer(({ open, onOpenChange }: AuthProps) => {
             {t('login failed')}
           </Text>
         )}
-        <Btn onClick={() => onOpenChange(false)}>{t('close')}</Btn>
       </G>
     </Dialog>
   )

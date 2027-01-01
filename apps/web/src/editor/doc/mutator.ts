@@ -59,6 +59,14 @@ export class DocMutator extends Service {
     this.yDoc.transact(() => this.yDoc.set(['meta', 'name'], name))
   }
 
+  renamePage(pageId: ID, name: string) {
+    this.assertWritable()
+    const page = this.requirePage(pageId)
+    if (page.name === name) return
+
+    this.yDoc.transact(() => this.yDoc.set<S.Page>([GRAPHS, pageId, 'name'], name))
+  }
+
   setPageBackground(pageId: ID, background: string) {
     this.assertWritable()
     const page = this.requirePage(pageId)

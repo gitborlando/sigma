@@ -109,11 +109,11 @@ const cls = classes(css`
       width: 100%;
       height: 36px;
       padding-inline: 12px 8px;
-      border-bottom: 1px solid var(--border-color);
+      border-bottom: var(--border-width) solid var(--border-subtle);
       font-size: var(--font-size-sm);
       &[data-active='true'] {
-        background-color: var(--color-bg-half);
-        color: var(--color);
+        background-color: var(--accent-soft);
+        color: var(--accent);
       }
     }
     &-copy {

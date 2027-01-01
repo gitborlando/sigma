@@ -48,6 +48,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
 const cls = classes(css`
   @layer local-components {
     & {
+      position: relative;
       width: 100%;
       height: 100%;
       min-height: 0;
@@ -55,6 +56,7 @@ const cls = classes(css`
       overflow: hidden;
     }
     &-viewport {
+      overscroll-behavior: contain;
       width: 100%;
       height: 100%;
       scrollbar-width: none;
@@ -72,13 +74,18 @@ const cls = classes(css`
       width: max-content;
     }
     &-scrollbar {
+      position: absolute;
+      right: 0;
+      bottom: 0;
       padding: calc(var(--space-xs) / 2);
       opacity: 0;
       transition: opacity 150ms;
       &[data-orientation='vertical'] {
+        top: 0;
         width: var(--space-lg);
       }
       &[data-orientation='horizontal'] {
+        left: 0;
         height: var(--space-lg);
       }
       &[data-orientation='vertical']:not([data-overflow-y]),
@@ -93,7 +100,7 @@ const cls = classes(css`
     }
     &-thumb {
       border-radius: var(--radius-md);
-      background: var(--text-muted);
+      background: var(--scrollbar-thumb);
       &[data-orientation='vertical'] {
         width: 100%;
       }
@@ -102,7 +109,7 @@ const cls = classes(css`
       }
       &:hover,
       &[data-dragging] {
-        background: var(--text-secondary);
+        background: var(--scrollbar-thumb-active);
       }
     }
   }

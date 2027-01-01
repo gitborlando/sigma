@@ -43,8 +43,8 @@ const cls = classes(css`
     translate: -50% 0;
     padding: var(--space-sm) var(--space-lg);
     background: var(--bg-surface);
-    border: var(--border-width) solid var(--border-color);
+    border: var(--border-width) solid var(--border-subtle);
     border-radius: var(--radius-md);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-popup);
   }
 `)

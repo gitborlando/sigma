@@ -66,10 +66,10 @@ const StopsBar: FC<{
             <G
               key={index}
               className={cls('stopBar-stop')}
+              data-active={stopIndex === index}
               style={{
                 backgroundColor: `${stop.color}`,
                 left: `${stop.offset * 100}%`,
-                ...(stopIndex === index && { outline: '2px solid var(--color)' }),
               }}
               onPointerDown={(e) => {
                 setStopIndex(index)
@@ -88,31 +88,31 @@ const StopsBar: FC<{
 
 const cls = classes(css`
   @layer local-components {
-    row-gap: 8px;
+    row-gap: var(--space-md);
     &-stopBar {
-      width: 216px;
-      height: 20px;
-      border-radius: 99px;
+      height: var(--size-xs);
+      border-radius: var(--radius-md);
       position: relative;
       &-background {
-        height: 8px;
-        border-radius: 99px;
+        height: var(--space-md);
+        border-radius: var(--radius-md);
       }
       &-track {
-        height: 8px;
-        width: calc(100% - 14px);
+        height: var(--space-md);
+        width: calc(100% - var(--space-xl));
       }
       &-stop {
         touch-action: none;
-        width: 14px;
-        height: 14px;
-        border-radius: 99px;
+        width: var(--space-xl);
+        height: var(--space-xl);
+        border-radius: 50%;
         position: absolute;
-        border: 2px solid white;
+        border: calc(2 * var(--border-width)) solid var(--bg-surface);
         cursor: pointer;
-        box-shadow:
-          0 0 3px 0px rgba(0, 0, 0, 0.7),
-          inset 0 0 5px -2px rgba(0, 0, 0, 0.7);
+        box-shadow: var(--shadow-raised);
+        &[data-active='true'] {
+          box-shadow: var(--focus-ring);
+        }
       }
     }
   }

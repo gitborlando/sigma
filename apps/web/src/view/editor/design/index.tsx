@@ -21,9 +21,9 @@ export const DesignPanelComp = observer(() => {
   const readOnly = yDoc.readOnly
 
   return (
-    <ScrollArea>
+    <ScrollArea className={cls()}>
       <fieldset
-        className={cls()}
+        className={cls('edits')}
         disabled={readOnly}
         data-read-only={readOnly || undefined}>
         {selectIds.length ? (
@@ -32,7 +32,7 @@ export const DesignPanelComp = observer(() => {
             <DesignGeomComp />
             <DesignFillComp />
             <DesignStrokeComp />
-            <DesignPickerComp />
+            {!readOnly && <DesignPickerComp />}
           </DesignPickerProvider>
         ) : (
           <DesignCanvasPanelComp />
@@ -45,15 +45,25 @@ export const DesignPanelComp = observer(() => {
 
 const cls = classes(css`
   @layer local-components {
-    min-inline-size: 0;
-    margin: 0;
-    padding: 0;
-    border: none;
+    & [data-part='content'][data-scope='scroll-area'] {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      & > * {
+        flex: none;
+      }
+    }
+    &-edits {
+      min-inline-size: 0;
+      margin: 0;
+      padding: 0;
+      border: none;
 
-    &[data-read-only] {
-      color: var(--text-secondary);
-      opacity: 0.75;
-      pointer-events: none;
+      &[data-read-only] {
+        color: var(--text-secondary);
+        opacity: 0.75;
+        pointer-events: none;
+      }
     }
   }
 `)

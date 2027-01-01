@@ -33,7 +33,7 @@ export const StageComp: FC<{}> = observer(({}) => {
   }, [session])
 
   return (
-    <G>
+    <G className={stageCls()}>
       <SurfaceComp />
       <FPSComp />
       <CooperateObservingBorderComp />
@@ -157,25 +157,34 @@ const CooperateObservingBorderComp = observer<{}>(({}) => {
     <G
       className={observingBorderCls()}
       style={withCssVars(undefined, {
-        '--color': yAware.getClientColor(observingClientId),
+        '--selection': yAware.getClientColor(observingClientId),
       })}></G>
   )
 })
 
+const stageCls = classes(css`
+  @layer local-components {
+    && {
+      position: absolute;
+      inset: 0;
+    }
+  }
+`)
+
 const readOnlyNoticeCls = classes(css`
   @layer local-components {
     position: absolute;
-    top: var(--space-xl);
-    z-index: var(--z-panel);
+    top: calc(var(--island-gap) + var(--toolbar-height) + var(--space-md));
+    z-index: var(--z-banner);
     left: 50%;
     transform: translateX(-50%);
     width: max-content;
-    max-width: calc(100% - 2 * var(--space-xl));
+    max-width: calc(100% - 2 * var(--shell-side));
     padding: var(--space-md) var(--space-xl);
-    border: var(--border-width) solid var(--border-color);
+    border: var(--border-width) solid var(--border-subtle);
     border-radius: var(--radius-md);
     background: var(--bg-surface);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-popup);
     color: var(--text-primary);
     font-size: var(--font-size-md);
     text-align: center;
@@ -189,13 +198,13 @@ const readOnlyNoticeCls = classes(css`
 
 const surfaceCls = classes(css`
   @layer local-components {
-    background-color: var(--bg-subtle);
+    background-color: var(--bg-canvas);
     &[data-image-drop]::after {
       content: '';
       position: absolute;
       inset: 0;
       pointer-events: none;
-      border: calc(2 * var(--border-width)) dashed var(--color);
+      border: calc(2 * var(--border-width)) dashed var(--selection);
     }
   }
 `)
@@ -222,6 +231,6 @@ const observingBorderCls = classes(css`
     position: absolute;
     inset: 0;
     pointer-events: none;
-    border: calc(2 * var(--border-width)) solid var(--color);
+    border: calc(2 * var(--border-width)) solid var(--selection);
   }
 `)

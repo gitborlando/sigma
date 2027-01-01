@@ -110,7 +110,7 @@ const overlayCls = classes(css`
     height: 100%;
     pointer-events: none;
     fill: none;
-    stroke: var(--color);
+    stroke: var(--accent);
     stroke-width: var(--border-width);
 
     [data-pen-anchor],
@@ -122,7 +122,7 @@ const overlayCls = classes(css`
       r: var(--space-xs);
     }
     [data-selected] {
-      fill: var(--color);
+      fill: var(--accent);
     }
     [data-pen-snap] {
       r: var(--space-md);

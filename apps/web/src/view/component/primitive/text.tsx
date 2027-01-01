@@ -4,7 +4,14 @@ import { classes } from 'src/view/styles/classes'
 
 export type TextProps = ComponentPropsWithRef<'span'> & {
   variant?: 'label' | 'head' | 'common'
-  tone?: 'primary' | 'secondary' | 'muted' | 'danger'
+  tone?:
+    | 'primary'
+    | 'body'
+    | 'secondary'
+    | 'muted'
+    | 'accent'
+    | 'positive'
+    | 'danger'
   truncate?: boolean
 }
 
@@ -27,7 +34,7 @@ const cls = classes(css`
     align-items: center;
     font-size: var(--font-size-sm);
     &[data-variant='head'] {
-      font-weight: 600;
+      font-weight: var(--font-weight-heading);
       line-height: var(--line-height-head);
     }
     &[data-variant='common'] {
@@ -42,8 +49,17 @@ const cls = classes(css`
     &[data-tone='muted'] {
       color: var(--text-muted);
     }
+    &[data-tone='body'] {
+      color: var(--text-body);
+    }
+    &[data-tone='accent'] {
+      color: var(--accent);
+    }
+    &[data-tone='positive'] {
+      color: var(--positive);
+    }
     &[data-tone='danger'] {
-      color: var(--color-danger);
+      color: var(--danger);
     }
     &[data-truncate] {
       display: block;

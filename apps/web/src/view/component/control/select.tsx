@@ -2,6 +2,7 @@ import { Portal, Select as ArkSelect, createListCollection } from '@ark-ui/react
 import { css, cx } from '@emotion/css'
 import { Check, ChevronDown } from 'lucide-react'
 import { forwardRef, useMemo, type ComponentPropsWithoutRef } from 'react'
+import { DropdownShield } from 'src/view/component/utils/dropdown-shield'
 import { classes } from 'src/view/styles/classes'
 
 export type SelectOptionItem = { label: string; value: string; disabled?: boolean }
@@ -41,9 +42,6 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
       [options],
     )
 
-    const itemHeight = { xs: 24, sm: 28, md: 32, lg: 36 }[size]
-    const gutter = -(itemHeight * (options.length <= 2 ? 1 : 2) + 6)
-
     return (
       <ArkSelect.Root
         {...rest}
@@ -55,10 +53,10 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
         positioning={{
           placement: 'bottom-start',
           strategy: 'fixed',
-          gutter,
+          gutter: 6,
           sameWidth: true,
           fitViewport: true,
-          flip: false,
+          flip: true,
           slide: true,
           overflowPadding: 8,
         }}
@@ -77,8 +75,11 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
         </ArkSelect.Control>
         <ArkSelect.HiddenSelect />
         <Portal disabled={!portalled}>
+          <ArkSelect.Context>
+            {({ open }) => open && <DropdownShield />}
+          </ArkSelect.Context>
           <ArkSelect.Positioner className={cls('positioner')}>
-            <ArkSelect.Content className={cls('content')} data-size={size}>
+            <ArkSelect.Content className={cls('content')}>
               {options.map((option) => (
                 <ArkSelect.Item
                   item={option}
@@ -103,25 +104,15 @@ const cls = classes(css`
     & {
       width: 100%;
       min-width: 0;
-    }
-    &,
-    &-content {
       --select-height: var(--size-sm);
     }
-    &[data-size='xs'],
-    &-content[data-size='xs'] {
+    &[data-size='xs'] {
       --select-height: var(--size-xs);
     }
-    &[data-size='sm'],
-    &-content[data-size='sm'] {
-      --select-height: var(--size-sm);
-    }
-    &[data-size='md'],
-    &-content[data-size='md'] {
+    &[data-size='md'] {
       --select-height: var(--size-md);
     }
-    &[data-size='lg'],
-    &-content[data-size='lg'] {
+    &[data-size='lg'] {
       --select-height: var(--size-lg);
     }
     &-trigger {
@@ -142,7 +133,7 @@ const cls = classes(css`
       &:focus-visible,
       &[data-state='open'] {
         background: var(--bg-surface);
-        outline: var(--border-width) solid var(--color);
+        box-shadow: var(--focus-ring);
       }
       &[data-disabled] {
         opacity: 0.4;
@@ -173,23 +164,28 @@ const cls = classes(css`
       outline: none;
       background: var(--bg-surface);
       color: var(--text-primary);
-      box-shadow: var(--shadow-md);
-      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-popup);
+      border-radius: var(--radius-lg);
+      overscroll-behavior: contain;
     }
     &-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: var(--space-md);
-      height: var(--select-height);
+      height: var(--row-height);
       padding-inline: var(--space-md);
       border-radius: var(--radius-sm);
       outline: none;
       font-size: var(--font-size-sm);
       cursor: pointer;
+      &[data-state='checked'] {
+        color: var(--accent-strong);
+        font-weight: var(--font-weight-heading);
+      }
       &[data-highlighted] {
-        color: var(--bg-surface);
-        background: var(--color);
+        color: var(--accent-strong);
+        background: var(--accent-soft);
       }
       &[data-disabled] {
         opacity: 0.4;
@@ -200,7 +196,7 @@ const cls = classes(css`
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      color: var(--color);
+      color: var(--accent-strong);
       &[data-state='unchecked'] {
         display: none;
       }

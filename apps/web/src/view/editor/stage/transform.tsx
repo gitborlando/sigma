@@ -300,7 +300,7 @@ const transformCls = classes(css`
 
 const visibleEdgeCls = classes(css`
   @layer local-components {
-    stroke: var(--color);
+    stroke: var(--accent);
     stroke-width: var(--border-width);
   }
 `)
@@ -320,7 +320,7 @@ const vertexCls = classes(css`
     height: var(--space-md);
     rx: var(--radius-sm);
     fill: var(--bg-surface);
-    stroke: var(--color);
+    stroke: var(--accent);
     stroke-width: var(--border-width);
   }
 `)
@@ -345,7 +345,7 @@ const sizeLabelCls = classes(css`
       font-size: var(--font-size-xs);
       padding: var(--border-width) var(--space-xs);
       border-radius: var(--radius-sm);
-      background: var(--color);
+      background: var(--accent);
       color: var(--bg-surface);
     }
   }

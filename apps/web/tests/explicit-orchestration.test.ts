@@ -1,3 +1,4 @@
+import { AABB } from '@gitborlando/geo'
 import { getServicesProxy, ServiceContainer } from '@gitborlando/di-service'
 import { AuthAPI } from 'src/global/api/auth'
 import hotkeys from 'hotkeys-js'
@@ -146,11 +147,63 @@ const setup = () => {
   return { editor, page, other, text, path, session, importer }
 }
 
+describe('full canvas and safe viewport', () => {
+  it('keeps physical edges in sync across resizes', () => {
+    const { viewport } = setup().editor
+    expect(viewport.bound).toEqual({
+      left: 0,
+      top: 0,
+      right: 1280,
+      bottom: 720,
+      width: 1280,
+      height: 720,
+    })
+    expect(viewport.inViewport({ x: 1279, y: 719 })).toBe(true)
+    for (const [x, y] of [
+      [0, 1],
+      [1, 0],
+      [1280, 1],
+      [1, 720],
+    ]) {
+      expect(viewport.inViewport({ x, y })).toBe(false)
+    }
+    Object.assign(window, { innerWidth: 900, innerHeight: 600 })
+    window.dispatchEvent(new Event('resize'))
+    expect(viewport.bound).toMatchObject({
+      right: 900,
+      bottom: 600,
+      width: 900,
+      height: 600,
+    })
+    expect(viewport.inViewport({ x: 901, y: 1 })).toBe(false)
+  })
+
+  it('fits offset content in asymmetric insets and preserves the default pivot', () => {
+    const { viewport, viewportAction } = setup().editor
+    viewport.setSafeInsets({ left: 300, right: 260, top: 40, bottom: 80 })
+    expect(viewport.safeRect).toEqual({
+      left: 300,
+      top: 40,
+      width: 720,
+      height: 600,
+    })
+    expect(viewport.safeCenter).toMatchObject({ x: 660, y: 340 })
+    viewportAction.zoomToFit([new AABB(100, 50, 400, 250)], { animate: false })
+    expect(viewport.zoom).toBe(2)
+    const center = { x: 250, y: 150 }
+    expect(viewport.sceneXYToClientXY(center)).toEqual(viewport.safeCenter)
+    viewport.updateZoom(3)
+    expect(viewport.sceneXYToClientXY(center)).toEqual(viewport.safeCenter)
+    viewport.setSafeInsets({ left: 700, right: 700, top: 360, bottom: 360 })
+    expect(viewport.safeRect).toMatchObject({ width: 1, height: 1 })
+  })
+})
+
 const stageMouse = (type: string, x = 0, y = 0) =>
   Object.assign(new Event(type), {
     button: 0,
-    clientX: 240 + x,
-    clientY: 48 + y,
+    clientX: x,
+    clientY: y,
     movementX: x,
     movementY: y,
   }) as MouseEvent
@@ -676,6 +729,25 @@ describe('graphic IO', () => {
 })
 
 describe('node action undo boundaries', () => {
+  it('keeps rendered visibility in sync through toggle, undo and redo', () => {
+    const { editor, path } = setup()
+    const { nodeAction, finder, render, history } = editor
+    const expectVisible = (visible: boolean) => {
+      expect(finder.findNode(path.id).visible).toBe(visible)
+      expect(render.findElem(path.id).hidden).toBe(!visible)
+    }
+
+    expectVisible(true)
+    nodeAction.toggleNodeVisible(path.id)
+    expectVisible(false)
+    history.undo()
+    expectVisible(true)
+    history.redo()
+    expectVisible(false)
+    nodeAction.toggleNodeVisible(path.id)
+    expectVisible(true)
+  })
+
   it.each(['page', 'frame'])('undoes an SVG insert into a %s', (parent) => {
     const { editor, page } = setup()
     const { creator, mutator, select, nodeAction, index, yDoc, undo } = editor
@@ -900,6 +972,24 @@ describe('node action undo boundaries', () => {
 })
 
 describe('page and history actions', () => {
+  it('skips blank page names and records a trimmed rename as one edit', () => {
+    const { editor, other } = setup()
+    const { pageAction, finder, undo, history } = editor
+    const originalName = finder.findPage(other.id).name
+
+    pageAction.renamePage(other.id, '  \t ')
+    expect(finder.findPage(other.id).name).toBe(originalName)
+    expect(undo.stack).toHaveLength(0)
+
+    pageAction.renamePage(other.id, '  Cover page  ')
+    expect(finder.findPage(other.id).name).toBe('Cover page')
+    expect(undo.stack).toHaveLength(1)
+    history.undo()
+    expect(finder.findPage(other.id).name).toBe(originalName)
+    history.redo()
+    expect(finder.findPage(other.id).name).toBe('Cover page')
+  })
+
   it('keeps the active page when removing a background page and otherwise selects the previous page', () => {
     const { editor, page, other } = setup()
     const {

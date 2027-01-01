@@ -7,7 +7,7 @@ import { rgbToRgba } from 'src/shared/color'
 import { t } from 'src/shared/i18n'
 import { Segments } from 'src/view/component/control/segments'
 import { G } from 'src/view/component/primitive/grid'
-import { EditorPanel } from 'src/view/editor/common/editor-panel'
+import { InspectorPanel } from 'src/view/editor/design/share/inspector-panel'
 import { ColorPicker } from 'src/view/editor/design/picker/color-picker'
 import { PickerImageComp } from 'src/view/editor/design/picker/image'
 import { PickerLinearComp } from 'src/view/editor/design/picker/linear'
@@ -18,17 +18,17 @@ import { classes } from 'src/view/styles/classes'
 export const DesignPickerComp = observer(() => {
   const picker = useDesignPicker()
   const { selectionProjection, styleAction } = useEditorServices()
-  const { channel, fillIndex, isOpen } = picker
+  const { channel, fillIndex, trigger } = picker
   const { selectionKey } = selectionProjection
   const fillCount = selectionProjection.getFillCount(channel)
   const fill = selectionProjection.getFill(channel, fillIndex)
   const valid = picker.isSessionValid(selectionKey, fillCount) && !!fill
 
   useEffect(() => {
-    if (isOpen && !valid) picker.close()
-  }, [picker, isOpen, valid])
+    if (trigger && !valid) picker.close()
+  }, [picker, trigger, valid])
 
-  if (!valid || !fill) return null
+  if (!valid || !fill || !trigger) return null
 
   const handleChangeFill = (type: S.Fill['type']) => {
     picker.fillCache.set(fill.type, fill)
@@ -37,19 +37,17 @@ export const DesignPickerComp = observer(() => {
 
   const slot = { channel, index: fillIndex }
   return (
-    <EditorPanel
+    <InspectorPanel
       title={t('color picker')}
-      clickAwayClose
-      xy={picker.pos}
-      className={cls()}
-      show={isOpen}
+      trigger={trigger}
       onShow={(show) => !show && picker.close()}>
       <G
         vertical
         className={cls('content')}
-        gap={12}
+        gap='var(--space-lg)'
         key={`${channel}:${fillIndex}`}>
         <Segments
+          fullWidth
           options={[
             { label: t('solid color'), value: 'color' },
             { label: t('linear'), value: 'linear' },
@@ -64,7 +62,7 @@ export const DesignPickerComp = observer(() => {
           image: (fill) => <PickerImageComp fill={fill} {...slot} />,
         })}
       </G>
-    </EditorPanel>
+    </InspectorPanel>
   )
 })
 
@@ -89,7 +87,8 @@ export const PickerSolidComp: FC<{
 const cls = classes(css`
   @layer local-components {
     &-content {
-      padding: 12px;
+      padding: var(--space-lg);
+      height: auto;
     }
   }
 `)

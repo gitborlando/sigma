@@ -114,7 +114,7 @@ const conflictCls = classes(css`
     color: var(--text-primary);
     background: var(--bg-surface);
     border-radius: var(--radius-md);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-popup);
   }
 `)
 
@@ -130,7 +130,7 @@ const editorCls = classes(css`
     border: none;
     padding: 0;
     margin: 0;
-    outline: var(--border-width) dashed var(--color);
+    outline: var(--border-width) dashed var(--accent);
     color: var(--text-primary);
     background: transparent;
   }

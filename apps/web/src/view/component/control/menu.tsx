@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { formatShortcut } from 'src/shared/shortcut'
 import { Kbd } from 'src/view/component/primitive/kbd'
+import { DropdownShield } from 'src/view/component/utils/dropdown-shield'
 import { mergeRefs } from 'src/view/component/utils/merge-refs'
 import { classes } from 'src/view/styles/classes'
 
@@ -20,7 +21,13 @@ export type MenuItem = (
   | { callback: (context: any) => any; shortcut?: string }
   | { checked: boolean; onChecked: (checked: boolean) => void }
   | { render: (item: MenuItem) => ReactNode }
-) & { name: string; when?: () => boolean; children?: MenuItem[][] }
+) & {
+  name: string
+  icon?: ReactNode
+  danger?: boolean
+  when?: () => boolean
+  children?: MenuItem[][]
+}
 
 export interface MenuProps extends Omit<MenuRootProps, 'children'> {
   children?: ReactNode
@@ -85,6 +92,7 @@ export const Menu = forwardRef<HTMLElement, MenuProps>(
                   ))}
                 {!!menus.length && (
                   <MenuContent
+                    shield={triggerType !== 'hover' && menu.open}
                     context={context}
                     className={className}
                     menus={menus}
@@ -101,26 +109,43 @@ export const Menu = forwardRef<HTMLElement, MenuProps>(
 )
 
 type MenuContentProps = ComponentPropsWithoutRef<typeof ArkMenu.Content> & {
+  shield?: boolean
   menus: MenuItem[][]
   context?: unknown
 }
 
-const MenuContent = ({ menus, context, className, ...rest }: MenuContentProps) => (
+const MenuContent = ({
+  menus,
+  context,
+  className,
+  shield,
+  ...rest
+}: MenuContentProps) => (
   <Portal>
+    {shield && <DropdownShield />}
     <ArkMenu.Positioner className={cls('positioner')}>
       <ArkMenu.Content {...rest} className={cx(cls(), 'menu-content', className)}>
         {menus.map((group, groupIndex) => (
           <Fragment key={groupIndex}>
             {group.map((item) => {
               const disabled = item.when ? !item.when() : false
+              const label = (
+                <span className={cls('label')}>
+                  {item.icon && (
+                    <span className={cls('indicator-slot')}>{item.icon}</span>
+                  )}
+                  <span className={cls('text')}>{item.name}</span>
+                </span>
+              )
               if (item.children?.length && disabled)
                 return (
                   <ArkMenu.Item
                     key={item.name}
                     value={item.name}
                     disabled
+                    data-danger={item.danger}
                     className={cls('item')}>
-                    <span>{item.name}</span>
+                    {label}
                     <ChevronRight className={cls('icon')} />
                   </ArkMenu.Item>
                 )
@@ -129,8 +154,10 @@ const MenuContent = ({ menus, context, className, ...rest }: MenuContentProps) =
                   <ArkMenu.Root
                     key={item.name}
                     positioning={{ placement: 'right-start', gutter: 4 }}>
-                    <ArkMenu.TriggerItem className={cls('item')}>
-                      <span>{item.name}</span>
+                    <ArkMenu.TriggerItem
+                      className={cls('item')}
+                      data-danger={item.danger}>
+                      {label}
                       <ChevronRight className={cls('icon')} />
                     </ArkMenu.TriggerItem>
                     <MenuContent context={context} menus={item.children} {...rest} />
@@ -138,7 +165,11 @@ const MenuContent = ({ menus, context, className, ...rest }: MenuContentProps) =
                 )
               if ('render' in item)
                 return (
-                  <div key={item.name} data-disabled={disabled || undefined}>
+                  <div
+                    key={item.name}
+                    data-danger={item.danger}
+                    data-disabled={disabled || undefined}>
+                    {item.icon}
                     {item.render(item)}
                   </div>
                 )
@@ -149,6 +180,7 @@ const MenuContent = ({ menus, context, className, ...rest }: MenuContentProps) =
                     value={item.name}
                     disabled={disabled}
                     checked={item.checked}
+                    data-danger={item.danger}
                     onCheckedChange={(checked) => item.onChecked(checked === true)}
                     className={cls('item')}>
                     <span className={cls('label')}>
@@ -157,7 +189,7 @@ const MenuContent = ({ menus, context, className, ...rest }: MenuContentProps) =
                           <Check className={cls('icon')} />
                         </ArkMenu.ItemIndicator>
                       </span>
-                      <span className={cls('text')}>{item.name}</span>
+                      {label}
                     </span>
                   </ArkMenu.CheckboxItem>
                 )
@@ -167,8 +199,9 @@ const MenuContent = ({ menus, context, className, ...rest }: MenuContentProps) =
                   value={item.name}
                   disabled={disabled}
                   onSelect={() => item.callback(context ?? {})}
+                  data-danger={item.danger}
                   className={cls('item')}>
-                  <span>{item.name}</span>
+                  {label}
                   {item.shortcut && (
                     <Kbd className={cls('shortcut')}>
                       {formatShortcut(item.shortcut)}
@@ -197,8 +230,11 @@ const cls = classes(css`
       outline: none;
       background: var(--bg-surface);
       color: var(--text-primary);
-      border-radius: var(--radius-md);
-      box-shadow: var(--shadow-md);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-popup);
+      max-height: var(--available-height);
+      overflow-y: auto;
+      overscroll-behavior: contain;
       z-index: var(--z-dropdown);
     }
     &-positioner {
@@ -209,20 +245,23 @@ const cls = classes(css`
       align-items: center;
       justify-content: space-between;
       gap: var(--space-md);
-      min-height: var(--size-md);
+      min-height: var(--row-height);
       padding-inline: var(--space-sm) var(--space-md);
       border-radius: var(--radius-sm);
       font-size: var(--font-size-sm);
       outline: none;
       cursor: pointer;
       &[data-highlighted] {
-        color: var(--bg-surface);
-        background: var(--color);
+        color: var(--accent-strong);
+        background: var(--accent-soft);
       }
       &[data-disabled] {
         opacity: 0.4;
         cursor: not-allowed;
       }
+    }
+    & > [data-danger='true'] {
+      color: var(--danger);
     }
     &-label {
       display: inline-flex;
@@ -267,7 +306,7 @@ const cls = classes(css`
     }
     &-separator {
       border: none;
-      border-top: var(--border-width) solid var(--border-color);
+      border-top: var(--border-width) solid var(--border-subtle);
       margin-block: var(--space-xs);
     }
   }

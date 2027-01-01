@@ -6,12 +6,16 @@ export const fieldBoxCls = classes(css`
     & {
       display: inline-flex;
       align-items: center;
-      gap: var(--space-md);
+      gap: var(--space-sm);
       width: 100%;
       height: var(--size-sm);
       padding: 0 var(--space-md);
       border-radius: var(--radius-md);
       color: var(--text-primary);
+      font-size: var(--font-size-control);
+      font-weight: var(--font-weight-medium);
+      letter-spacing: 0;
+      font-variant-numeric: tabular-nums;
     }
 
     &[data-size='xs'] {
@@ -29,10 +33,13 @@ export const fieldBoxCls = classes(css`
 
     &[data-variant='filled'] {
       background: var(--bg-subtle);
-      &:focus-within {
-        background: var(--bg-surface);
-        outline: var(--border-width) solid var(--color);
-      }
+    }
+    &[data-variant='filled']:hover:not(:focus-within) {
+      background: var(--bg-hover);
+    }
+    &[data-variant='filled']:focus-within {
+      background: var(--bg-surface);
+      box-shadow: var(--focus-ring);
     }
 
     &[data-disabled='true'] {
@@ -58,13 +65,15 @@ export const fieldBoxCls = classes(css`
       flex: 1;
       width: 100%;
       min-width: 0;
+      height: 100%;
       border: none;
       outline: none;
       background: transparent;
-      font-size: var(--font-size-sm);
+      font-size: inherit;
+      font-weight: inherit;
       color: inherit;
       &::placeholder {
-        color: var(--text-secondary);
+        color: var(--text-muted);
       }
     }
   }

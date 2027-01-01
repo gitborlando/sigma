@@ -77,11 +77,10 @@ const cls = classes(css`
       background: var(--bg-hover);
       transition: background 0.15s ease;
       &[data-state='checked'] {
-        background: var(--color);
+        background: var(--accent);
       }
       &[data-focus-visible] {
-        outline: var(--border-width) solid var(--color);
-        outline-offset: var(--space-xs);
+        box-shadow: var(--focus-ring);
       }
     }
     &-thumb {
@@ -89,7 +88,7 @@ const cls = classes(css`
       height: calc(var(--switch-height) - var(--space-md) - var(--space-xs));
       border-radius: 50%;
       background: var(--bg-surface);
-      box-shadow: var(--shadow-sm);
+      box-shadow: var(--shadow-raised);
       transition: transform 0.15s ease;
       &[data-state='checked'] {
         transform: translateX(calc(var(--space-lg) + var(--space-md)));

@@ -64,6 +64,15 @@ export class PageAction extends Service {
     this.undo.untrack(() => this.docMutator.setDocName(name))
   }
 
+  renamePage(pageId: ID, name: string) {
+    const trimmedName = name.trim()
+    if (!trimmedName) return
+
+    this.undo.runStep(t('rename page'), () =>
+      this.docMutator.renamePage(pageId, trimmedName),
+    )
+  }
+
   setPageBackground(pageId: ID, color: string) {
     const background = color.trim().toUpperCase()
     if (this.docFinder.findPage(pageId).background === background) return

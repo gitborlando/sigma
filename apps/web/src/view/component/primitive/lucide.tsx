@@ -12,7 +12,7 @@ export const Lucide = forwardRef<
       icon: Icon,
       className,
       size = 'var(--icon-size-sm)',
-      strokeWidth = 1.5,
+      strokeWidth = 1.75,
       active,
       ...rest
     },
@@ -32,7 +32,7 @@ export const Lucide = forwardRef<
 const cls = classes(css`
   @layer local-components {
     &[data-active='true'] {
-      color: var(--color);
+      color: var(--accent-strong);
     }
   }
 `)

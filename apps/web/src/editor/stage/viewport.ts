@@ -10,17 +10,18 @@ import { Select } from 'src/editor/select'
 import { Service, inject } from '@gitborlando/di-service'
 
 const createInitBound = () => ({
-  left: 240,
-  top: 48,
-  right: 240,
-  bottom: 0,
-  width: window.innerWidth - 240 - 240,
-  height: window.innerHeight - 48 - 0,
+  left: 0,
+  top: 0,
+  right: window.innerWidth,
+  bottom: window.innerHeight,
+  width: window.innerWidth,
+  height: window.innerHeight,
 })
 
 export class StageViewport extends Service {
   @observable.ref sceneMatrix = Matrix.identity()
   @observable bound = createInitBound()
+  @observable safeInsets = { left: 0, top: 0, right: 0, bottom: 0 }
 
   @observable zoom = 1
   @observable offset = XY.$(0, 0)
@@ -41,6 +42,25 @@ export class StageViewport extends Service {
     this.effect(this.onBoundChange())
     this.effect(this.onMatrixChange())
     this.effect(this.cancelAnimation)
+  }
+
+  @action setSafeInsets(insets: StageViewport['safeInsets']) {
+    this.safeInsets = insets
+  }
+
+  get safeRect() {
+    const { left, top, right, bottom } = this.safeInsets
+    return {
+      left,
+      top,
+      width: Math.max(1, this.bound.width - left - right),
+      height: Math.max(1, this.bound.height - top - bottom),
+    }
+  }
+
+  get safeCenter() {
+    const { left, top, width, height } = this.safeRect
+    return XY.$(left + width / 2, top + height / 2)
   }
 
   toCanvasXY(xy: IXY) {
@@ -89,7 +109,7 @@ export class StageViewport extends Service {
   updateZoom(newZoom: number, center?: IXY) {
     this.cancelAnimation()
     const deltaZoom = this.limitZoom(newZoom) / this.zoom
-    center ||= XY.center(this.bound)
+    center ||= this.safeCenter
 
     this.sceneMatrix = Matrix.of(this.sceneMatrix)
       .translate(-center.x, -center.y)
@@ -116,7 +136,7 @@ export class StageViewport extends Service {
   }
 
   private animateBetween(startMatrix: Matrix, endMatrix: Matrix, duration: number) {
-    const center = XY.center(this.bound)
+    const center = this.safeCenter
     const startCenter = startMatrix.invertXY(center)
     const centerShift = XY.of(endMatrix.invertXY(center)).minus(startCenter)
     const startedAt = performance.now()
@@ -216,9 +236,7 @@ export class StageViewport extends Service {
 
   private onBoundChange() {
     const setBound = action(() => {
-      const { left, top, right, bottom } = this.bound
-      this.bound.width = window.innerWidth - left - right
-      this.bound.height = window.innerHeight - top - bottom
+      Object.assign(this.bound, createInitBound())
       this.boundAABB = new AABB(0, 0, this.bound.width, this.bound.height)
       this.sceneAABB = this.sceneMatrix.invertAABB(this.boundAABB)
       this.prevSceneAABB = this.prevSceneMatrix.invertAABB(this.boundAABB)

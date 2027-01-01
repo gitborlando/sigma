@@ -58,14 +58,18 @@ const cls = classes(css`
     & {
       display: flex;
       align-items: center;
-      gap: var(--space-md);
-      padding: var(--space-sm) var(--space-md);
-      background: var(--bg-surface);
-      color: var(--text-primary);
+      gap: 12px;
+      padding: 5px 9px;
+      background: var(--bg-tooltip);
+      color: var(--bg-surface);
       font-size: var(--font-size-sm);
-      border-radius: var(--radius-sm);
-      box-shadow: var(--shadow-md);
+      font-weight: 480;
+      border-radius: var(--radius-control-sm);
+      box-shadow: var(--shadow-tooltip);
       z-index: var(--z-tooltip);
+    }
+    &[hidden] {
+      display: none;
     }
     &-positioner {
       z-index: var(--z-tooltip);

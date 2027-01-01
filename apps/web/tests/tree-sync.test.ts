@@ -282,6 +282,78 @@ const setupTrees = () => {
   return { ...services, render, layers }
 }
 
+describe('layer tree rows', () => {
+  it('draws guides in ancestor order and counts children even when folded', () => {
+    const { creator, mutator, layers, first, second, child } = setupTrees()
+    const branch = creator.frame()
+    const leaf = creator.rect()
+    mutator.insertNodes(first.id, [branch])
+    mutator.insertNodes(branch.id, [leaf])
+    layers.toggleNodeExpanded(branch.id, false)
+
+    expect(layers.nodeInfoList).toMatchObject([
+      { id: first.id, guides: [], isLast: false, hasChildren: true },
+      { id: child.id, guides: [true], isLast: false, hasChildren: false },
+      { id: branch.id, guides: [true], isLast: true, hasChildren: true },
+      { id: second.id, guides: [], isLast: true, hasChildren: false },
+    ])
+
+    layers.toggleNodeExpanded(branch.id, true)
+    expect(layers.nodeInfoList[3]).toEqual({
+      id: leaf.id,
+      indent: 2,
+      ancestorIds: [first.id, branch.id],
+      guides: [true, false],
+      isLast: true,
+      hasChildren: false,
+    })
+  })
+
+  it('filters folded paths by name without changing the saved expansion state', () => {
+    const { creator, mutator, layers, first } = setupTrees()
+    const branch = creator.frame({ name: 'Controls' })
+    const leaf = creator.rect({ name: 'Primary Button' })
+    mutator.insertNodes(first.id, [branch, creator.rect()])
+    mutator.insertNodes(branch.id, [leaf])
+    layers.toggleNodeExpanded(branch.id, false)
+    const beforeSearch = layers.nodeInfoList
+
+    layers.setSearchQuery('  bUtToN  ')
+    expect(layers.nodeInfoList).toMatchObject([
+      { id: first.id, guides: [], isLast: true, hasChildren: true },
+      { id: branch.id, guides: [false], isLast: true, hasChildren: true },
+      {
+        id: leaf.id,
+        ancestorIds: [first.id, branch.id],
+        guides: [false, false],
+        isLast: true,
+        hasChildren: false,
+      },
+    ])
+    expect(layers.getNodeExpanded(branch.id)).toBe(false)
+
+    layers.setSearchQuery('Controls')
+    expect(layers.nodeInfoList).toMatchObject([
+      { id: first.id, hasChildren: true },
+      { id: branch.id, hasChildren: false },
+    ])
+    layers.setSearchQuery('   ')
+    expect(layers.nodeInfoList).toEqual(beforeSearch)
+    expect(layers.getNodeExpanded(first.id)).toBe(true)
+    expect(layers.getNodeExpanded(branch.id)).toBe(false)
+  })
+
+  it('clears an unmatched search on reset', () => {
+    const { layers, first, second } = setupTrees()
+    layers.setSearchQuery('no such layer')
+    expect(layers.nodeInfoList).toEqual([])
+
+    layers.reset()
+    expect(layers.searchQuery).toBe('')
+    expect(layers.nodeInfoList.map(({ id }) => id)).toEqual([first.id, second.id])
+  })
+})
+
 describe('incremental render and layer trees', () => {
   it('isolates changes on a background page', () => {
     const { creator, mutator, render, layers, third, first, second } = setupTrees()
@@ -322,6 +394,9 @@ describe('incremental render and layer trees', () => {
       id: child.id,
       indent: 1,
       ancestorIds: [frame.id],
+      guides: [false],
+      isLast: true,
+      hasChildren: false,
     })
   })
 
